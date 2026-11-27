@@ -1,22 +1,43 @@
 import type { AuthorizedHttp } from "../../api/authorized-http";
-import type { TodoProvider } from "../todo-provider";
+import type { CompleteTodoProvider, TaskField } from "../todo-provider";
 import { AnotherToDoClient } from "./another-todo-client";
 import { AnotherToDoGroupRepository } from "./another-todo-group-repository";
 import { AnotherToDoListRepository } from "./another-todo-list-repository";
 import { AnotherToDoTaskRepository } from "./another-todo-task-repository";
 import { AnotherToDoViewSettingsRepository } from "./another-todo-view-settings-repository";
+import { ANOTHER_TODO_PROVIDER_ID, AnotherToDoLinks } from "./another-todo-links";
 
-export class AnotherToDoProvider implements TodoProvider {
+const TASK_FIELDS: readonly TaskField[] = [
+	"title",
+	"completed",
+	"importance",
+	"myDay",
+	"myDayDismissed",
+	"steps",
+	"note",
+	"position",
+	"dueDate",
+	"remindAt",
+	"repeat",
+];
+
+export class AnotherToDoProvider implements CompleteTodoProvider {
+	readonly taskFields = TASK_FIELDS;
 	readonly tasks: AnotherToDoTaskRepository;
 	readonly lists: AnotherToDoListRepository;
 	readonly groups: AnotherToDoGroupRepository;
 	readonly viewSettings: AnotherToDoViewSettingsRepository;
 
-	constructor(http: AuthorizedHttp) {
+	constructor(http: AuthorizedHttp, storesLinks: boolean) {
 		const client = new AnotherToDoClient(http);
-		this.tasks = new AnotherToDoTaskRepository(client);
-		this.lists = new AnotherToDoListRepository(client);
-		this.groups = new AnotherToDoGroupRepository(client);
+		const links = new AnotherToDoLinks(storesLinks);
+		this.tasks = new AnotherToDoTaskRepository(client, links);
+		this.lists = new AnotherToDoListRepository(client, links);
+		this.groups = new AnotherToDoGroupRepository(client, links);
 		this.viewSettings = new AnotherToDoViewSettingsRepository(client);
+	}
+
+	async identify(): Promise<string> {
+		return ANOTHER_TODO_PROVIDER_ID;
 	}
 }

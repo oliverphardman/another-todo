@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AuthorizedHttp, type Fetcher, type TokenProvider } from "../src/api/authorized-http";
 import { ApiError, NetworkError } from "../src/api/errors";
+import { ANOTHER_TODO_PROVIDER_ID } from "../src/providers/another-todo/another-todo-links";
 import { AnotherToDoProvider } from "../src/providers/another-todo/another-todo-provider";
 import {
 	AuthRequiredError,
@@ -16,7 +17,10 @@ interface Recorded {
 	body: unknown;
 }
 
-function setup(respond: () => Response | Error = () => new Response(null, { status: 204 })) {
+function setup(
+	respond: () => Response | Error = () => new Response(null, { status: 204 }),
+	storesLinks = true,
+) {
 	const calls: Recorded[] = [];
 	const provider = connect(
 		async (url, init) => {
@@ -33,6 +37,7 @@ function setup(respond: () => Response | Error = () => new Response(null, { stat
 			return result;
 		},
 		{ getAccessToken: async () => "token-1" },
+		storesLinks,
 	);
 	return { provider, calls };
 }
@@ -40,8 +45,12 @@ function setup(respond: () => Response | Error = () => new Response(null, { stat
 function connect(
 	fetcher?: Fetcher,
 	tokens: TokenProvider = { getAccessToken: async () => "t" },
+	storesLinks = true,
 ): AnotherToDoProvider {
-	return new AnotherToDoProvider(new AuthorizedHttp("https://api.test", tokens, fetcher));
+	return new AnotherToDoProvider(
+		new AuthorizedHttp("https://api.test", tokens, fetcher),
+		storesLinks,
+	);
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -49,7 +58,9 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 describe("AnotherToDoProvider", () => {
 	it("lists lists and tasks with a bearer token", async () => {
 		const lists = setup(() => json({ lists: [{ id: "l", name: "L", createdAt: "x" }] }));
-		expect(await lists.provider.lists.all()).toEqual([{ id: "l", name: "L", createdAt: "x" }]);
+		expect(await lists.provider.lists.all()).toEqual([
+			{ id: "l", name: "L", createdAt: "x", providers: { [ANOTHER_TODO_PROVIDER_ID]: "l" } },
+		]);
 		expect(lists.calls[0]).toMatchObject({
 			method: "GET",
 			url: "https://api.test/lists",
@@ -134,7 +145,13 @@ describe("AnotherToDoProvider", () => {
 			json({ groups: [{ id: "g", name: "G", createdAt: "x", position: 1 }] }),
 		);
 		expect(await groups.provider.groups.all()).toEqual([
-			{ id: "g", name: "G", createdAt: "x", position: 1 },
+			{
+				id: "g",
+				name: "G",
+				createdAt: "x",
+				position: 1,
+				providers: { [ANOTHER_TODO_PROVIDER_ID]: "g" },
+			},
 		]);
 		const { provider, calls } = setup();
 		await provider.groups.create({ id: "g1", name: "Home", createdAt: "x" });
@@ -218,6 +235,45 @@ describe("AnotherToDoProvider", () => {
 	it("leaves unexpected errors alone", async () => {
 		const provider = connect(async () => new Response("not json", { status: 200 }));
 		await expect(provider.tasks.all()).rejects.toBeInstanceOf(SyntaxError);
+	});
+
+	it("adds its own id to the links of everything it returns", async () => {
+		const { provider } = setup(() =>
+			json({ tasks: [taskData({ id: "t", providers: { other: "x" } })] }),
+		);
+		expect((await provider.tasks.all())[0]!.providers).toEqual({
+			other: "x",
+			[ANOTHER_TODO_PROVIDER_ID]: "t",
+		});
+		expect(await provider.identify()).toBe(ANOTHER_TODO_PROVIDER_ID);
+	});
+
+	it("sends other providers' ids, never its own", async () => {
+		const { provider, calls } = setup();
+		const providers = { other: "x", [ANOTHER_TODO_PROVIDER_ID]: "t" };
+		await provider.tasks.create(taskData({ id: "t", providers }));
+		await provider.lists.create({ id: "l", name: "L", createdAt: "x", providers });
+		await provider.groups.create({ id: "g", name: "G", createdAt: "x", providers });
+		await provider.tasks.update("t", { title: "New", providers });
+		await provider.tasks.update("t", { providers });
+		await provider.lists.link("l", providers);
+		expect(calls.map((call) => (call.body as { providers: unknown }).providers)).toEqual(
+			Array(6).fill({ other: "x" }),
+		);
+	});
+
+	it("sends nothing about links to a server that cannot store them", async () => {
+		const { provider, calls } = setup(undefined, false);
+		const providers = { other: "x" };
+		await provider.tasks.create(taskData({ id: "t", providers }));
+		await provider.lists.create({ id: "l", name: "L", createdAt: "x", providers });
+		await provider.tasks.update("t", { providers });
+		await provider.lists.link("l", providers);
+		await provider.tasks.update("t", { title: "New", providers });
+		expect(calls.map((call) => call.method)).toEqual(["POST", "POST", "PATCH"]);
+		for (const call of calls) {
+			expect(call.body).not.toHaveProperty("providers");
+		}
 	});
 
 	it("uses the global fetch by default", async () => {

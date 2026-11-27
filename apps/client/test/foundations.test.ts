@@ -119,6 +119,7 @@ describe("AppConfigReader", () => {
 			maxUploadBytes: 10485760,
 			defaultSettings: null,
 			presetThemes: true,
+			providerLinks: true,
 		} as const;
 		expect(
 			AppConfigReader.compose(build, "https://x", {
@@ -149,6 +150,7 @@ describe("AppConfigReader", () => {
 				maxUploadBytes: 10485760,
 				defaultSettings: null,
 				presetThemes: true,
+				providerLinks: true,
 			},
 		);
 		expect(config).toMatchObject({ authUrl: "https://auth.example.com", clientId: "app" });
@@ -164,6 +166,7 @@ describe("AppConfigReader", () => {
 			maxUploadBytes: 10485760,
 			defaultSettings: null,
 			presetThemes: true,
+			providerLinks: true,
 		} as const;
 		expect(
 			AppConfigReader.compose(build, "https://todo.example.com/", { ...base, realtimeUrl: null }),

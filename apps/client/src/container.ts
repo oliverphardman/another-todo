@@ -8,12 +8,12 @@ import { HttpPhotoGateway } from "./photos/http-photo-gateway";
 import { HttpShareGateway } from "./shares/http-share-gateway";
 import type { ShareGateway } from "./shares/share-gateway";
 import { ExpoMicrosoftAuthorizer } from "./providers/microsoft/expo-microsoft-authorizer";
-import { GraphTodoGateway, type GraphFetcher } from "./providers/microsoft/graph-todo-gateway";
+import { GraphClient, type GraphFetcher } from "./providers/microsoft/graph-client";
+import { LegacyMicrosoftLinks } from "./providers/microsoft/legacy-microsoft-links";
+import { MicrosoftTodoProvider } from "./providers/microsoft/microsoft-todo-provider";
 import type { MicrosoftAuthorizer } from "./providers/microsoft/microsoft-authorizer";
 import { UnavailableMicrosoftAuthorizer } from "./providers/microsoft/unavailable-microsoft-authorizer";
-import { LinkRepository } from "./providers/microsoft/microsoft-links";
 import { MicrosoftSession } from "./providers/microsoft/microsoft-session";
-import { MicrosoftSyncEngine } from "./providers/microsoft/microsoft-sync-engine";
 import { MicrosoftSyncService } from "./providers/microsoft/microsoft-sync-service";
 import { createImageSampler } from "./photos/create-image-sampler";
 import type { ImageSampler } from "./photos/image-sampler";
@@ -53,6 +53,8 @@ import { LocalDatabase } from "./storage/local-database";
 import { createTokenStore } from "./storage/token-store";
 import { RealtimeClient, type SocketFactory, type SocketLike } from "./sync/realtime-client";
 import { SyncCoordinator } from "./sync/sync-coordinator";
+import { LinkLedger } from "./sync/link-ledger";
+import { ProviderMirror } from "./sync/provider-mirror";
 import { SyncEngine } from "./sync/sync-engine";
 
 export interface Container {
@@ -127,6 +129,7 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 	const database = new LocalDatabase(dataStore);
 	const provider = new AnotherToDoProvider(
 		new AuthorizedHttp(config.apiUrl, auth, overrides.fetcher),
+		config.providerLinks,
 	);
 	const connectivity = overrides.connectivity ?? new NetInfoConnectivity();
 	const sync = new SyncCoordinator(new SyncEngine(database, provider), connectivity, clock, auth);
@@ -172,22 +175,22 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 	const authorizer =
 		overrides.microsoftAuthorizer ?? createMicrosoftAuthorizer(config, overrides.platform, clock);
 	const microsoftSession = new MicrosoftSession(tokenStore, authorizer, clock);
-	const microsoftLinks = new LinkRepository(dataStore);
+	const microsoftMirror = new ProviderMirror(
+		store,
+		new MicrosoftTodoProvider(new GraphClient(microsoftSession, overrides.graphFetcher)),
+		new LinkLedger(dataStore, "atd.links.microsoft", new LegacyMicrosoftLinks(dataStore)),
+		ids,
+		clock,
+	);
 	const microsoft = new MicrosoftSyncService(
 		auth,
 		authorizer,
 		microsoftSession,
-		new MicrosoftSyncEngine(
-			store,
-			new GraphTodoGateway(microsoftSession, overrides.graphFetcher),
-			microsoftLinks,
-			ids,
-			clock,
-		),
-		microsoftLinks,
+		microsoftMirror,
 		dataStore,
 		connectivity,
 		settings,
+		() => sync.syncNow(),
 	);
 	return {
 		platform: overrides.platform,

@@ -3,7 +3,7 @@ import {
 	ProviderRejectedError,
 	ProviderUnavailableError,
 } from "../providers/errors";
-import type { TodoProvider } from "../providers/todo-provider";
+import type { CompleteTodoProvider } from "../providers/todo-provider";
 import type { LocalDatabase } from "../storage/local-database";
 import type { Operation } from "./operation";
 import { Outbox } from "./outbox";
@@ -21,7 +21,7 @@ export class SyncEngine {
 
 	constructor(
 		private readonly database: LocalDatabase,
-		private readonly provider: TodoProvider,
+		private readonly provider: CompleteTodoProvider,
 	) {}
 
 	sync(): Promise<SyncReport> {
@@ -102,7 +102,7 @@ export class SyncEngine {
 		}
 	}
 
-	private dispatch(operation: Operation): Promise<void> {
+	private dispatch(operation: Operation): Promise<unknown> {
 		switch (operation.kind) {
 			case "putSettings":
 				return this.provider.viewSettings.put(operation.settings);
@@ -120,6 +120,8 @@ export class SyncEngine {
 				return this.provider.lists.setGroup(operation.listId, operation.groupId);
 			case "moveList":
 				return this.provider.lists.move(operation.listId, operation.position);
+			case "linkList":
+				return this.provider.lists.link(operation.listId, operation.providers);
 			case "deleteList":
 				return this.provider.lists.delete(operation.listId);
 			case "createTask":

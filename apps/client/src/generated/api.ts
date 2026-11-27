@@ -400,6 +400,7 @@ export interface components {
              */
             remindAt: string | null;
             repeat: components["schemas"]["Repeat"];
+            providers?: components["schemas"]["ProviderLinks"];
         };
         TaskList: {
             tasks: components["schemas"]["Task"][];
@@ -427,6 +428,7 @@ export interface components {
              */
             remindAt?: string | null;
             repeat?: components["schemas"]["Repeat"];
+            providers?: components["schemas"]["ProviderLinks"];
         };
         UpdateTask: {
             title?: string;
@@ -449,6 +451,7 @@ export interface components {
              */
             remindAt?: string | null;
             repeat?: components["schemas"]["Repeat"];
+            providers?: components["schemas"]["ProviderLinks"];
         };
         Error: {
             error: string;
@@ -470,6 +473,7 @@ export interface components {
             owned: boolean;
             /** @description True when the list is shared with anyone */
             shared: boolean;
+            providers?: components["schemas"]["ProviderLinks"];
         };
         TodoListCollection: {
             lists: components["schemas"]["TodoList"][];
@@ -478,11 +482,13 @@ export interface components {
             /** @description Optional client generated id that makes creation idempotent */
             id?: string;
             name: string;
+            providers?: components["schemas"]["ProviderLinks"];
         };
         UpdateList: {
             name?: string;
             position?: number;
             groupId?: string | null;
+            providers?: components["schemas"]["ProviderLinks"];
         };
         TaskStep: {
             id: string;
@@ -579,6 +585,7 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             position: number;
+            providers?: components["schemas"]["ProviderLinks"];
         };
         GroupCollection: {
             groups: components["schemas"]["Group"][];
@@ -586,10 +593,12 @@ export interface components {
         CreateGroup: {
             id?: string;
             name: string;
+            providers?: components["schemas"]["ProviderLinks"];
         };
         UpdateGroup: {
             name?: string;
             position?: number;
+            providers?: components["schemas"]["ProviderLinks"];
         };
         Share: {
             id: string;
@@ -624,6 +633,10 @@ export interface components {
         CreatedAttachment: {
             attachment: components["schemas"]["Attachment"];
             upload: components["schemas"]["PhotoUpload"];
+        };
+        /** @description The id this item has in each provider it is synced with, keyed by provider id. An update adds to or replaces these entries */
+        ProviderLinks: {
+            [key: string]: string;
         };
     };
     responses: {
@@ -1270,6 +1283,8 @@ export interface operations {
                             url: string;
                             clientId: string;
                         } | null;
+                        /** @description Whether the server stores the providers map of tasks, lists and groups */
+                        providerLinks: boolean;
                     };
                 };
             };

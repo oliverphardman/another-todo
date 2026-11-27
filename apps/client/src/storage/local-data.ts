@@ -1,6 +1,12 @@
 import type { KeyValueStore } from "./key-value-store";
 
-const DATA_KEYS = ["atd.snapshot", "atd.paneWidths", "atd.msLinks", "atd.msPrefs"];
+const DATA_KEYS = [
+	"atd.snapshot",
+	"atd.paneWidths",
+	"atd.msLinks",
+	"atd.links.microsoft",
+	"atd.msPrefs",
+];
 const TOKEN_KEYS = ["atd.tokens", "atd.msTokens"];
 
 export class LocalData {

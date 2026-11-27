@@ -39,6 +39,7 @@ export class ServerInfoLoader {
 						: UNADVERTISED_UPLOAD_BYTES,
 				defaultSettings: body.defaultSettings ?? null,
 				presetThemes: body.presetThemes === true,
+				providerLinks: body.providerLinks === true,
 			};
 		} catch {
 			throw new ServerUnreachableError(serverUrl);

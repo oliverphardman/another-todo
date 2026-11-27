@@ -38,6 +38,7 @@ describe("SyncEngine", () => {
 			createTask("t"),
 			{ kind: "updateTask", opId: "3", taskId: "t", changes: { completed: true } },
 			{ kind: "deleteTask", opId: "4", taskId: "gone" },
+			{ kind: "linkList", opId: "4b", listId: "l", providers: { other: "x" } },
 			{ kind: "deleteList", opId: "5", listId: "old" },
 		];
 		const { engine, provider, database } = await setup(operations, []);
@@ -54,6 +55,7 @@ describe("SyncEngine", () => {
 			"tasks.create:t",
 			"tasks.update:t",
 			"tasks.delete:gone",
+			"lists.link:l",
 			"lists.delete:old",
 			"lists.all",
 			"groups.all",
@@ -118,8 +120,9 @@ describe("SyncEngine", () => {
 			[createTask("pending")],
 			[taskData({ id: "pending", title: "Local" })],
 		);
-		provider.tasks.create = async () => {
+		provider.tasks.create = async (task) => {
 			provider.failure = null;
+			return task.id;
 		};
 		await engine.sync();
 		expect(database.get().outbox).toEqual([]);

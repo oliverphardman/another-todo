@@ -16,6 +16,7 @@ export interface AppConfig {
 	readonly maxUploadBytes: number;
 	readonly defaultSettings: unknown;
 	readonly presetThemes: boolean;
+	readonly providerLinks: boolean;
 }
 
 export interface BuildConfig {
@@ -38,6 +39,7 @@ export interface ServerInfo {
 	readonly maxUploadBytes: number;
 	readonly defaultSettings: unknown;
 	readonly presetThemes: boolean;
+	readonly providerLinks: boolean;
 }
 
 export interface RuntimeConfig {
@@ -77,6 +79,7 @@ export class AppConfigReader {
 			maxUploadBytes: info.maxUploadBytes,
 			defaultSettings: info.defaultSettings,
 			presetThemes: info.presetThemes,
+			providerLinks: info.providerLinks,
 		};
 	}
 

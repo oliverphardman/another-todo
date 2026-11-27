@@ -49,7 +49,14 @@ describe("LocalData", () => {
 	it("removes the synced data and every token", async () => {
 		const data = new MemoryKeyValueStore();
 		const tokens = new MemoryKeyValueStore();
-		for (const key of ["atd.snapshot", "atd.paneWidths", "atd.msLinks", "atd.msPrefs", "keep"]) {
+		for (const key of [
+			"atd.snapshot",
+			"atd.paneWidths",
+			"atd.msLinks",
+			"atd.links.microsoft",
+			"atd.msPrefs",
+			"keep",
+		]) {
 			await data.set(key, "x");
 		}
 		for (const key of ["atd.tokens", "atd.msTokens"]) {

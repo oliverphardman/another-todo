@@ -24,7 +24,7 @@ export class FakeTodoServer {
 				decodeURIComponent(id ?? ""),
 				body,
 			);
-			return result === undefined
+			return result === undefined || typeof result === "string"
 				? new Response(null, { status: 204 })
 				: FakeTodoServer.json(result);
 		} catch (error) {
@@ -69,6 +69,9 @@ export class FakeTodoServer {
 	}
 
 	private async patchList(id: string, changes: Partial<TodoListData>): Promise<void> {
+		if (changes.providers !== undefined) {
+			await this.data.lists.link(id, changes.providers);
+		}
 		if (changes.name !== undefined) {
 			await this.data.lists.rename(id, changes.name);
 		}

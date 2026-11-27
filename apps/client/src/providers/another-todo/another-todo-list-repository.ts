@@ -1,21 +1,32 @@
+import type { ProviderLinks } from "../../domain/provider-links";
 import type { TodoListData } from "../../domain/todo-list";
 import type { components } from "../../generated/api";
-import type { ListRepository } from "../todo-provider";
+import type { CompleteListRepository } from "../todo-provider";
 import type { AnotherToDoClient } from "./another-todo-client";
+import type { AnotherToDoLinks } from "./another-todo-links";
 
-export class AnotherToDoListRepository implements ListRepository {
-	constructor(private readonly client: AnotherToDoClient) {}
+export class AnotherToDoListRepository implements CompleteListRepository {
+	constructor(
+		private readonly client: AnotherToDoClient,
+		private readonly links: AnotherToDoLinks,
+	) {}
 
 	async all(): Promise<TodoListData[]> {
 		const body = await this.client.request<components["schemas"]["TodoListCollection"]>(
 			"GET",
 			"/lists",
 		);
-		return body.lists.map((list) => ({ ...list }));
+		return body.lists.map((list) => this.links.incoming(list));
 	}
 
-	async create(list: TodoListData): Promise<void> {
-		await this.client.request("POST", "/lists", { id: list.id, name: list.name });
+	async create(list: TodoListData): Promise<string> {
+		const providers = this.links.outgoing(list.providers);
+		await this.client.request("POST", "/lists", {
+			id: list.id,
+			name: list.name,
+			...(providers && { providers }),
+		});
+		return list.id;
 	}
 
 	async rename(id: string, name: string): Promise<void> {
@@ -30,14 +41,18 @@ export class AnotherToDoListRepository implements ListRepository {
 		await this.patch(id, { groupId });
 	}
 
+	async link(id: string, linked: ProviderLinks): Promise<void> {
+		const providers = this.links.outgoing(linked);
+		if (providers !== undefined) {
+			await this.patch(id, { providers });
+		}
+	}
+
 	async delete(id: string): Promise<void> {
 		await this.client.request("DELETE", AnotherToDoListRepository.path(id));
 	}
 
-	private async patch(
-		id: string,
-		changes: { name?: string; position?: number; groupId?: string | null },
-	): Promise<void> {
+	private async patch(id: string, changes: components["schemas"]["UpdateList"]): Promise<void> {
 		await this.client.request("PATCH", AnotherToDoListRepository.path(id), changes);
 	}
 

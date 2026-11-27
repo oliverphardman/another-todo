@@ -36,6 +36,7 @@ export const TEST_CONFIG: AppConfig = {
 	maxUploadBytes: 25 * 1024 * 1024,
 	defaultSettings: null,
 	presetThemes: true,
+	providerLinks: true,
 };
 
 export interface TestContainer {
@@ -116,7 +117,10 @@ export function createTestContainer(
 			microsoftAuthorizer,
 			graphFetcher: async (url, init) => {
 				graphRequests.push(`${init?.method ?? "GET"} ${url}`);
-				return new Response(JSON.stringify({ value: [] }), { status: 200 });
+				const value = url.endsWith("/lists")
+					? [{ id: "default", displayName: "Tasks", wellknownListName: "defaultList" }]
+					: [];
+				return new Response(JSON.stringify({ value }), { status: 200 });
 			},
 			sockets: (url) => {
 				const socket = new FakeSocket(url);

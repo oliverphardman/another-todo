@@ -1,4 +1,5 @@
 import type { GroupData } from "../domain/group";
+import type { ProviderLinks } from "../domain/provider-links";
 import type { TaskChanges, TaskData } from "../domain/task";
 import type { TodoListData } from "../domain/todo-list";
 import type { ViewSettingsData } from "../domain/view-settings";
@@ -47,6 +48,12 @@ export type OperationBody =
 			readonly opId: string;
 			readonly listId: string;
 			readonly position: number;
+	  }
+	| {
+			readonly kind: "linkList";
+			readonly opId: string;
+			readonly listId: string;
+			readonly providers: ProviderLinks;
 	  }
 	| {
 			readonly kind: "deleteList";

@@ -1,6 +1,7 @@
 import type { Clock } from "../../domain/ports";
 import type { KeyValueStore } from "../../storage/key-value-store";
-import type { GraphTokenProvider } from "./graph-todo-gateway";
+import { AuthRequiredError } from "../errors";
+import type { GraphTokenProvider } from "./graph-client";
 import type { MicrosoftAuthorizer, MicrosoftTokens } from "./microsoft-authorizer";
 
 const KEY = "atd.msTokens";
@@ -48,13 +49,13 @@ export class MicrosoftSession implements GraphTokenProvider {
 	async accessToken(): Promise<string> {
 		const tokens = this.tokens;
 		if (tokens === null) {
-			throw new Error("Not connected to Microsoft");
+			throw new AuthRequiredError("Not connected to Microsoft");
 		}
 		if (tokens.expiresAt - SKEW_MS > this.clock.now().getTime()) {
 			return tokens.accessToken;
 		}
 		if (tokens.refreshToken === null) {
-			throw new Error("The Microsoft session has expired");
+			throw new AuthRequiredError("The Microsoft session has expired");
 		}
 		const refreshed = await this.authorizer.refresh(tokens.refreshToken);
 		await this.adopt({ ...refreshed, refreshToken: refreshed.refreshToken ?? tokens.refreshToken });

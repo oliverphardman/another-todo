@@ -27,6 +27,7 @@ describe("ServerInfoLoader", () => {
 			maxUploadBytes: 25 * 1024 * 1024,
 			defaultSettings: null,
 			presetThemes: false,
+			providerLinks: false,
 		});
 		expect(urls).toEqual(["https://todo.example.com/config"]);
 	});
@@ -40,6 +41,17 @@ describe("ServerInfoLoader", () => {
 			reply({ authentication: "none", maxUploadBytes: advertised }),
 		);
 		expect((await loader.load("https://x")).maxUploadBytes).toBe(used);
+	});
+
+	it.each([
+		[true, true],
+		[undefined, false],
+		["yes", false],
+	])("stores provider links only when the server says it does (%s)", async (advertised, used) => {
+		const loader = new ServerInfoLoader(async () =>
+			reply({ authentication: "none", providerLinks: advertised }),
+		);
+		expect((await loader.load("https://x")).providerLinks).toBe(used);
 	});
 
 	it.each([
@@ -79,6 +91,7 @@ describe("ServerInfoLoader", () => {
 			maxUploadBytes: 25 * 1024 * 1024,
 			defaultSettings: null,
 			presetThemes: false,
+			providerLinks: false,
 		});
 	});
 

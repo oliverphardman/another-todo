@@ -3,11 +3,10 @@ import type { AppSettings, MicrosoftPreferences } from "../../state/app-settings
 import type { Connectivity } from "../../state/connectivity";
 import { Observable } from "../../state/observable";
 import type { KeyValueStore } from "../../storage/key-value-store";
+import type { ProviderMirror } from "../../sync/provider-mirror";
 import type { MicrosoftAuthorizer } from "./microsoft-authorizer";
 import { MicrosoftIdentity } from "./microsoft-identity";
-import type { LinkRepository } from "./microsoft-links";
 import type { MicrosoftSession } from "./microsoft-session";
-import type { MicrosoftSyncEngine } from "./microsoft-sync-engine";
 
 export type MicrosoftSyncStatus =
 	"unavailable" | "idle" | "offered" | "connected" | "syncing" | "failed";
@@ -27,11 +26,11 @@ export class MicrosoftSyncService extends Observable<MicrosoftSyncStatus> {
 		private readonly auth: AuthenticationService,
 		private readonly authorizer: MicrosoftAuthorizer,
 		private readonly session: MicrosoftSession,
-		private readonly engine: MicrosoftSyncEngine,
-		private readonly links: LinkRepository,
+		private readonly mirror: ProviderMirror,
 		private readonly preferences: KeyValueStore,
 		private readonly connectivity: Connectivity,
 		private readonly settings: AppSettings,
+		private readonly refresh: () => Promise<void>,
 	) {
 		super(authorizer.available ? "idle" : "unavailable");
 		let applied = settings.get().microsoft;
@@ -118,7 +117,7 @@ export class MicrosoftSyncService extends Observable<MicrosoftSyncStatus> {
 	async disconnect(): Promise<void> {
 		this.stop();
 		await this.session.clear();
-		await this.links.clear();
+		await this.mirror.forget();
 		await this.preferences.set(PREFS_KEY, "declined");
 		this.set("idle");
 	}
@@ -131,7 +130,8 @@ export class MicrosoftSyncService extends Observable<MicrosoftSyncStatus> {
 		this.running = true;
 		this.set("syncing");
 		try {
-			await this.engine.run({ receive, send });
+			await this.refresh();
+			await this.mirror.run({ receive, send });
 			this.set("connected");
 		} catch {
 			this.set("failed");

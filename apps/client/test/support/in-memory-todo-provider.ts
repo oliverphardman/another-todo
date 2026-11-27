@@ -1,13 +1,14 @@
 import type { GroupData } from "../../src/domain/group";
 import { Task, type TaskData } from "../../src/domain/task";
-import type { TodoListData } from "../../src/domain/todo-list";
+import { TodoList, type TodoListData } from "../../src/domain/todo-list";
 import type { ViewSettingsData } from "../../src/domain/view-settings";
 import { ProviderRejectedError } from "../../src/providers/errors";
 import type {
+	CompleteListRepository,
+	CompleteTodoProvider,
 	GroupRepository,
-	ListRepository,
+	TaskField,
 	TaskRepository,
-	TodoProvider,
 	ViewSettingsRepository,
 } from "../../src/providers/todo-provider";
 
@@ -15,7 +16,8 @@ interface Identified {
 	readonly id: string;
 }
 
-export class InMemoryTodoProvider implements TodoProvider {
+export class InMemoryTodoProvider implements CompleteTodoProvider {
+	readonly taskFields: readonly TaskField[] = ["title", "completed"];
 	storedTasks: TaskData[] = [];
 	storedLists: TodoListData[] = [];
 	storedGroups: GroupData[] = [];
@@ -32,6 +34,7 @@ export class InMemoryTodoProvider implements TodoProvider {
 		create: async (task) => {
 			this.guard(`tasks.create:${task.id}`);
 			this.storedTasks = InMemoryTodoProvider.added(this.storedTasks, task);
+			return task.id;
 		},
 		update: async (id, changes) => {
 			this.guard(`tasks.update:${id}`);
@@ -47,7 +50,7 @@ export class InMemoryTodoProvider implements TodoProvider {
 		},
 	};
 
-	readonly lists: ListRepository = {
+	readonly lists: CompleteListRepository = {
 		all: async () => {
 			this.guard("lists.all");
 			return this.storedLists.map((list) => ({ ...list }));
@@ -55,6 +58,7 @@ export class InMemoryTodoProvider implements TodoProvider {
 		create: async (list) => {
 			this.guard(`lists.create:${list.id}`);
 			this.storedLists = InMemoryTodoProvider.added(this.storedLists, list);
+			return list.id;
 		},
 		rename: async (id, name) => {
 			this.guard(`lists.rename:${id}`);
@@ -67,6 +71,14 @@ export class InMemoryTodoProvider implements TodoProvider {
 		setGroup: async (id, groupId) => {
 			this.guard(`lists.setGroup:${id}`);
 			this.changeList(id, { groupId });
+		},
+		link: async (id, providers) => {
+			this.guard(`lists.link:${id}`);
+			this.storedLists = InMemoryTodoProvider.changed(
+				this.storedLists,
+				id,
+				(list) => new TodoList(list).link(providers).data,
+			);
 		},
 		delete: async (id) => {
 			this.guard(`lists.delete:${id}`);
@@ -83,6 +95,7 @@ export class InMemoryTodoProvider implements TodoProvider {
 		create: async (group) => {
 			this.guard(`groups.create:${group.id}`);
 			this.storedGroups = InMemoryTodoProvider.added(this.storedGroups, group);
+			return group.id;
 		},
 		rename: async (id, name) => {
 			this.guard(`groups.rename:${id}`);
@@ -113,6 +126,10 @@ export class InMemoryTodoProvider implements TodoProvider {
 			];
 		},
 	};
+
+	async identify(): Promise<string> {
+		return "in-memory";
+	}
 
 	private changeList(id: string, changes: Partial<TodoListData>): void {
 		this.storedLists = InMemoryTodoProvider.changed(this.storedLists, id, (list) => ({
