@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AuthRequiredError } from "../src/api/errors";
+import { AuthRequiredError } from "../src/providers/errors";
 import { AuthenticationService } from "../src/auth/authentication-service";
 import { TokenRepository } from "../src/auth/token-repository";
 import { MemoryKeyValueStore } from "../src/storage/key-value-store";

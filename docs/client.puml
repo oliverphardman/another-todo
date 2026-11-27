@@ -26,7 +26,8 @@ package "Offline sync" {
 }
 
 package "Adapters" {
-  component "HttpApiGateway" as Gateway
+  interface "TodoProvider\n(tasks, lists, groups, view settings)" as Provider
+  component "AnotherToDoProvider" as OwnApi
   component "ExpoAuthorizationServer\n(Cognito code + PKCE)" as AuthServer
   component "AsyncStorage / SecureStore" as Storage
   component "NetInfo" as NetInfo
@@ -54,9 +55,10 @@ Db --> Storage
 Coordinator --> Engine
 Coordinator --> NetInfo
 Engine --> Db
-Engine --> Gateway
-Gateway --> Auth : access token
-Gateway --> Api : REST, client generated ids
+Engine --> Provider
+Provider <|.. OwnApi
+OwnApi --> Auth : access token
+OwnApi --> Api : REST, client generated ids
 Auth --> AuthServer
 AuthServer --> Cognito
 @enduml

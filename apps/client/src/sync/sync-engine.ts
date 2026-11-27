@@ -1,5 +1,9 @@
-import type { ApiGateway } from "../api/api-gateway";
-import { ApiError, AuthRequiredError, NetworkError } from "../api/errors";
+import {
+	AuthRequiredError,
+	ProviderRejectedError,
+	ProviderUnavailableError,
+} from "../providers/errors";
+import type { TodoProvider } from "../providers/todo-provider";
 import type { LocalDatabase } from "../storage/local-database";
 import type { Operation } from "./operation";
 import { Outbox } from "./outbox";
@@ -17,7 +21,7 @@ export class SyncEngine {
 
 	constructor(
 		private readonly database: LocalDatabase,
-		private readonly gateway: ApiGateway,
+		private readonly provider: TodoProvider,
 	) {}
 
 	sync(): Promise<SyncReport> {
@@ -55,10 +59,10 @@ export class SyncEngine {
 	}
 
 	private static outcomeOf(error: unknown): SyncOutcome {
-		if (error instanceof AuthRequiredError || (error instanceof ApiError && error.status === 401)) {
+		if (error instanceof AuthRequiredError) {
 			return "unauthorized";
 		}
-		if (error instanceof NetworkError || error instanceof ApiError) {
+		if (error instanceof ProviderUnavailableError || error instanceof ProviderRejectedError) {
 			return "offline";
 		}
 		throw error;
@@ -86,7 +90,7 @@ export class SyncEngine {
 			try {
 				await this.dispatch(operation);
 			} catch (error) {
-				if (!(error instanceof ApiError) || !error.isPermanent || error.status === 401) {
+				if (!(error instanceof ProviderRejectedError)) {
 					throw error;
 				}
 				counter.rejected += 1;
@@ -101,38 +105,38 @@ export class SyncEngine {
 	private dispatch(operation: Operation): Promise<void> {
 		switch (operation.kind) {
 			case "putSettings":
-				return this.gateway.putSettings(operation.settings);
+				return this.provider.viewSettings.put(operation.settings);
 			case "createList":
-				return this.gateway.createList(operation.list);
+				return this.provider.lists.create(operation.list);
 			case "renameList":
-				return this.gateway.renameList(operation.listId, operation.name);
+				return this.provider.lists.rename(operation.listId, operation.name);
 			case "createGroup":
-				return this.gateway.createGroup(operation.group);
+				return this.provider.groups.create(operation.group);
 			case "renameGroup":
-				return this.gateway.renameGroup(operation.groupId, operation.name);
+				return this.provider.groups.rename(operation.groupId, operation.name);
 			case "deleteGroup":
-				return this.gateway.deleteGroup(operation.groupId);
+				return this.provider.groups.delete(operation.groupId);
 			case "setListGroup":
-				return this.gateway.setListGroup(operation.listId, operation.groupId);
+				return this.provider.lists.setGroup(operation.listId, operation.groupId);
 			case "moveList":
-				return this.gateway.moveList(operation.listId, operation.position);
+				return this.provider.lists.move(operation.listId, operation.position);
 			case "deleteList":
-				return this.gateway.deleteList(operation.listId);
+				return this.provider.lists.delete(operation.listId);
 			case "createTask":
-				return this.gateway.createTask(operation.task);
+				return this.provider.tasks.create(operation.task);
 			case "updateTask":
-				return this.gateway.updateTask(operation.taskId, operation.changes);
+				return this.provider.tasks.update(operation.taskId, operation.changes);
 			case "deleteTask":
-				return this.gateway.deleteTask(operation.taskId);
+				return this.provider.tasks.delete(operation.taskId);
 		}
 	}
 
 	private async pull(): Promise<void> {
 		const [lists, groups, tasks, settings] = await Promise.all([
-			this.gateway.listLists(),
-			this.gateway.listGroups(),
-			this.gateway.listTasks(),
-			this.gateway.listSettings(),
+			this.provider.lists.all(),
+			this.provider.groups.all(),
+			this.provider.tasks.all(),
+			this.provider.viewSettings.all(),
 		]);
 		await this.database.apply((snapshot) => {
 			const outbox = new Outbox(snapshot.outbox);

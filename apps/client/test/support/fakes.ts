@@ -1,5 +1,4 @@
 import type { ShareGateway, ShareMember } from "../../src/shares/share-gateway";
-import type { GroupData } from "../../src/domain/group";
 import type { SocketLike } from "../../src/sync/realtime-client";
 import type { PhotoData, PickedPhoto } from "../../src/photos/photo";
 import type { AttachmentData, PickedFile } from "../../src/attachments/attachment";
@@ -11,7 +10,6 @@ import type {
 import type { PhotoGateway, PhotoPicker } from "../../src/photos/photo-gateway";
 import type { ListPrinter } from "../../src/print/list-print-document";
 import type { SoundPlayer } from "../../src/audio/sound-player";
-import type { ApiGateway } from "../../src/api/api-gateway";
 import type {
 	AuthorizationServer,
 	IdentityProvider,
@@ -19,9 +17,7 @@ import type {
 } from "../../src/auth/authorization-server";
 import type { TokenSet } from "../../src/auth/token-set";
 import type { Clock, IdGenerator } from "../../src/domain/ports";
-import { Task, type TaskChanges, type TaskData } from "../../src/domain/task";
-import type { TodoListData } from "../../src/domain/todo-list";
-import type { ViewSettingsData } from "../../src/domain/view-settings";
+import type { TaskData } from "../../src/domain/task";
 import type { Connectivity } from "../../src/state/connectivity";
 
 export class FixedClock implements Clock {
@@ -237,120 +233,6 @@ export class ManualConnectivity implements Connectivity {
 
 	get listenerCount(): number {
 		return this.listeners.size;
-	}
-}
-
-export class FakeGateway implements ApiGateway {
-	lists: TodoListData[] = [];
-	groups: GroupData[] = [];
-	tasks: TaskData[] = [];
-	settings: ViewSettingsData[] = [];
-	calls: string[] = [];
-	failure: Error | null = null;
-	failOnce = new Map<string, Error>();
-
-	private guard(name: string): void {
-		this.calls.push(name);
-		const once = this.failOnce.get(name);
-		if (once !== undefined) {
-			this.failOnce.delete(name);
-			throw once;
-		}
-		if (this.failure !== null) {
-			throw this.failure;
-		}
-	}
-
-	async listGroups(): Promise<GroupData[]> {
-		this.guard("listGroups");
-		return this.groups.map((group) => ({ ...group }));
-	}
-
-	async createGroup(group: GroupData): Promise<void> {
-		this.guard(`createGroup:${group.id}`);
-		if (!this.groups.some((existing) => existing.id === group.id)) {
-			this.groups.push({ ...group });
-		}
-	}
-
-	async renameGroup(id: string, name: string): Promise<void> {
-		this.guard(`renameGroup:${id}`);
-		this.groups = this.groups.map((group) => (group.id === id ? { ...group, name } : group));
-	}
-
-	async deleteGroup(id: string): Promise<void> {
-		this.guard(`deleteGroup:${id}`);
-		this.groups = this.groups.filter((group) => group.id !== id);
-		this.lists = this.lists.map((list) =>
-			list.groupId === id ? { ...list, groupId: null } : list,
-		);
-	}
-
-	async setListGroup(listId: string, groupId: string | null): Promise<void> {
-		this.guard(`setListGroup:${listId}`);
-		this.lists = this.lists.map((list) => (list.id === listId ? { ...list, groupId } : list));
-	}
-
-	async listLists(): Promise<TodoListData[]> {
-		this.guard("listLists");
-		return this.lists.map((list) => ({ ...list }));
-	}
-
-	async createList(list: TodoListData): Promise<void> {
-		this.guard(`createList:${list.id}`);
-		if (!this.lists.some((existing) => existing.id === list.id)) {
-			this.lists.push({ ...list });
-		}
-	}
-
-	async renameList(id: string, name: string): Promise<void> {
-		this.guard(`renameList:${id}`);
-		this.lists = this.lists.map((list) => (list.id === id ? { ...list, name } : list));
-	}
-
-	async moveList(id: string, position: number): Promise<void> {
-		this.guard(`moveList:${id}`);
-		this.lists = this.lists.map((list) => (list.id === id ? { ...list, position } : list));
-	}
-
-	async deleteList(id: string): Promise<void> {
-		this.guard(`deleteList:${id}`);
-		this.lists = this.lists.filter((list) => list.id !== id);
-		this.tasks = this.tasks.filter((task) => task.listId !== id);
-	}
-
-	async listSettings(): Promise<ViewSettingsData[]> {
-		this.guard("listSettings");
-		return this.settings.map((entry) => ({ ...entry }));
-	}
-
-	async putSettings(settings: ViewSettingsData): Promise<void> {
-		this.guard(`putSettings:${settings.id}`);
-		this.settings = [...this.settings.filter((entry) => entry.id !== settings.id), { ...settings }];
-	}
-
-	async listTasks(): Promise<TaskData[]> {
-		this.guard("listTasks");
-		return this.tasks.map((task) => ({ ...task }));
-	}
-
-	async createTask(task: TaskData): Promise<void> {
-		this.guard(`createTask:${task.id}`);
-		if (!this.tasks.some((existing) => existing.id === task.id)) {
-			this.tasks.push({ ...task });
-		}
-	}
-
-	async updateTask(id: string, changes: TaskChanges): Promise<void> {
-		this.guard(`updateTask:${id}`);
-		this.tasks = this.tasks.map((task) =>
-			task.id === id ? new Task(task).with(changes).data : task,
-		);
-	}
-
-	async deleteTask(id: string): Promise<void> {
-		this.guard(`deleteTask:${id}`);
-		this.tasks = this.tasks.filter((task) => task.id !== id);
 	}
 }
 

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { ApiError, AuthRequiredError, NetworkError } from "../src/api/errors";
-import { HttpApiGateway } from "../src/api/http-api-gateway";
+import { AuthorizedHttp, type Fetcher, type TokenProvider } from "../src/api/authorized-http";
+import { ApiError, NetworkError } from "../src/api/errors";
+import { AnotherToDoProvider } from "../src/providers/another-todo/another-todo-provider";
+import {
+	AuthRequiredError,
+	ProviderRejectedError,
+	ProviderUnavailableError,
+} from "../src/providers/errors";
 import { taskData } from "./support/fakes";
 
 interface Recorded {
@@ -12,9 +18,7 @@ interface Recorded {
 
 function setup(respond: () => Response | Error = () => new Response(null, { status: 204 })) {
 	const calls: Recorded[] = [];
-	const gateway = new HttpApiGateway(
-		"https://api.test",
-		{ getAccessToken: async () => "token-1" },
+	const provider = connect(
 		async (url, init) => {
 			calls.push({
 				method: init?.method ?? "",
@@ -28,23 +32,31 @@ function setup(respond: () => Response | Error = () => new Response(null, { stat
 			}
 			return result;
 		},
+		{ getAccessToken: async () => "token-1" },
 	);
-	return { gateway, calls };
+	return { provider, calls };
+}
+
+function connect(
+	fetcher?: Fetcher,
+	tokens: TokenProvider = { getAccessToken: async () => "t" },
+): AnotherToDoProvider {
+	return new AnotherToDoProvider(new AuthorizedHttp("https://api.test", tokens, fetcher));
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
-describe("HttpApiGateway", () => {
+describe("AnotherToDoProvider", () => {
 	it("lists lists and tasks with a bearer token", async () => {
 		const lists = setup(() => json({ lists: [{ id: "l", name: "L", createdAt: "x" }] }));
-		expect(await lists.gateway.listLists()).toEqual([{ id: "l", name: "L", createdAt: "x" }]);
+		expect(await lists.provider.lists.all()).toEqual([{ id: "l", name: "L", createdAt: "x" }]);
 		expect(lists.calls[0]).toMatchObject({
 			method: "GET",
 			url: "https://api.test/lists",
 			headers: { authorization: "Bearer token-1" },
 		});
 		const tasks = setup(() => json({ tasks: [taskData({ id: "t" })] }));
-		expect((await tasks.gateway.listTasks())[0]!.id).toBe("t");
+		expect((await tasks.provider.tasks.all())[0]!.id).toBe("t");
 	});
 
 	it("lists and replaces view settings", async () => {
@@ -63,7 +75,7 @@ describe("HttpApiGateway", () => {
 				],
 			}),
 		);
-		expect(await listed.gateway.listSettings()).toEqual([
+		expect(await listed.provider.viewSettings.all()).toEqual([
 			{
 				id: "my-day",
 				sort: "due",
@@ -74,7 +86,7 @@ describe("HttpApiGateway", () => {
 			{ id: "tasks", sort: null, sortDescending: undefined, hideCompleted: false, theme: null },
 		]);
 		const put = setup();
-		await put.gateway.putSettings({
+		await put.provider.viewSettings.put({
 			id: "my day",
 			sort: "created",
 			hideCompleted: false,
@@ -88,9 +100,9 @@ describe("HttpApiGateway", () => {
 	});
 
 	it("sends the client id so creation is idempotent", async () => {
-		const { gateway, calls } = setup();
-		await gateway.createList({ id: "l1", name: "Work", createdAt: "x" });
-		await gateway.createTask(taskData({ id: "t1", title: "A", listId: "l1" }));
+		const { provider, calls } = setup();
+		await provider.lists.create({ id: "l1", name: "Work", createdAt: "x" });
+		await provider.tasks.create(taskData({ id: "t1", title: "A", listId: "l1" }));
 		expect(calls[0]!.body).toEqual({ id: "l1", name: "Work" });
 		expect(calls[0]!.headers["content-type"]).toBe("application/json");
 		expect(calls[1]!.body).toEqual({
@@ -110,9 +122,9 @@ describe("HttpApiGateway", () => {
 	});
 
 	it("sends a repeat only when there is one, so older servers keep accepting tasks", async () => {
-		const { gateway, calls } = setup();
-		await gateway.createTask(taskData({ id: "t1", title: "A", repeat: { frequency: "daily" } }));
-		await gateway.createTask(taskData({ id: "t2", title: "B", repeat: null }));
+		const { provider, calls } = setup();
+		await provider.tasks.create(taskData({ id: "t1", title: "A", repeat: { frequency: "daily" } }));
+		await provider.tasks.create(taskData({ id: "t2", title: "B", repeat: null }));
 		expect(calls[0]!.body).toMatchObject({ repeat: { frequency: "daily" } });
 		expect(calls[1]!.body).not.toHaveProperty("repeat");
 	});
@@ -121,15 +133,15 @@ describe("HttpApiGateway", () => {
 		const groups = setup(() =>
 			json({ groups: [{ id: "g", name: "G", createdAt: "x", position: 1 }] }),
 		);
-		expect(await groups.gateway.listGroups()).toEqual([
+		expect(await groups.provider.groups.all()).toEqual([
 			{ id: "g", name: "G", createdAt: "x", position: 1 },
 		]);
-		const { gateway, calls } = setup();
-		await gateway.createGroup({ id: "g1", name: "Home", createdAt: "x" });
-		await gateway.renameGroup("g/1", "House");
-		await gateway.setListGroup("l1", "g1");
-		await gateway.setListGroup("l1", null);
-		await gateway.deleteGroup("g/1");
+		const { provider, calls } = setup();
+		await provider.groups.create({ id: "g1", name: "Home", createdAt: "x" });
+		await provider.groups.rename("g/1", "House");
+		await provider.lists.setGroup("l1", "g1");
+		await provider.lists.setGroup("l1", null);
+		await provider.groups.delete("g/1");
 		expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
 			"POST https://api.test/groups",
 			"PATCH https://api.test/groups/g%2F1",
@@ -143,12 +155,12 @@ describe("HttpApiGateway", () => {
 	});
 
 	it("updates and deletes with encoded ids", async () => {
-		const { gateway, calls } = setup();
-		await gateway.updateTask("a b", { completed: true });
-		await gateway.renameList("l/1", "New");
-		await gateway.moveList("l/2", 7);
-		await gateway.deleteTask("t1");
-		await gateway.deleteList("l1");
+		const { provider, calls } = setup();
+		await provider.tasks.update("a b", { completed: true });
+		await provider.lists.rename("l/1", "New");
+		await provider.lists.move("l/2", 7);
+		await provider.tasks.delete("t1");
+		await provider.lists.delete("l1");
 		expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
 			"PATCH https://api.test/tasks/a%20b",
 			"PATCH https://api.test/lists/l%2F1",
@@ -160,47 +172,59 @@ describe("HttpApiGateway", () => {
 		expect(calls[3]!.headers["content-type"]).toBeUndefined();
 	});
 
-	it("raises ApiError with the server message", async () => {
-		const { gateway } = setup(() => json({ error: "title is required" }, 400));
-		const error = await gateway
-			.createTask(taskData({ id: "x" }))
+	it.each([400, 403, 404, 409])("rejects a change the server refuses with %i", async (status) => {
+		const { provider } = setup(() => json({ error: "title is required" }, status));
+		const error = await provider.tasks
+			.create(taskData({ id: "x" }))
 			.catch((caught: unknown) => caught);
-		expect(error).toBeInstanceOf(ApiError);
-		expect((error as ApiError).status).toBe(400);
-		expect((error as ApiError).message).toBe("title is required");
+		expect(error).toBeInstanceOf(ProviderRejectedError);
+		expect((error as Error).message).toBe("title is required");
+		expect((error as Error).cause).toMatchObject({ status });
+	});
+
+	it.each([408, 429, 500, 503])("treats status %i as temporary", async (status) => {
+		const { provider } = setup(() => json({ error: "later" }, status));
+		await expect(provider.tasks.delete("x")).rejects.toBeInstanceOf(ProviderUnavailableError);
+	});
+
+	it("asks for sign-in when the server answers 401", async () => {
+		const { provider } = setup(() => json({ error: "expired" }, 401));
+		await expect(provider.tasks.all()).rejects.toBeInstanceOf(AuthRequiredError);
 	});
 
 	it("falls back to the status text when the error body is unusable", async () => {
-		const missing = setup(() => json({}, 404));
-		await expect(missing.gateway.deleteTask("x")).rejects.toMatchObject({ status: 404 });
+		const missing = setup(() => new Response("{}", { status: 404, statusText: "Not Found" }));
+		await expect(missing.provider.tasks.delete("x")).rejects.toThrow("Not Found");
 		const html = setup(() => new Response("<html>", { status: 502, statusText: "Bad Gateway" }));
-		await expect(html.gateway.deleteTask("x")).rejects.toThrow("Bad Gateway");
+		await expect(html.provider.tasks.delete("x")).rejects.toThrow("Bad Gateway");
 	});
 
-	it("maps connection failures to NetworkError", async () => {
-		const { gateway } = setup(() => new TypeError("failed to fetch"));
-		await expect(gateway.listTasks()).rejects.toBeInstanceOf(NetworkError);
+	it("treats a connection failure as temporary", async () => {
+		const { provider } = setup(() => new TypeError("failed to fetch"));
+		const error = await provider.tasks.all().catch((caught: unknown) => caught);
+		expect(error).toBeInstanceOf(ProviderUnavailableError);
+		expect((error as Error).cause).toBeInstanceOf(NetworkError);
 	});
 
 	it("propagates sign-in errors from the token provider", async () => {
-		const gateway = new HttpApiGateway(
-			"https://api.test",
-			{
-				getAccessToken: async () => {
-					throw new AuthRequiredError();
-				},
+		const provider = connect(async () => new Response(null), {
+			getAccessToken: async () => {
+				throw new AuthRequiredError();
 			},
-			async () => new Response(null),
-		);
-		await expect(gateway.listTasks()).rejects.toBeInstanceOf(AuthRequiredError);
+		});
+		await expect(provider.tasks.all()).rejects.toBeInstanceOf(AuthRequiredError);
+	});
+
+	it("leaves unexpected errors alone", async () => {
+		const provider = connect(async () => new Response("not json", { status: 200 }));
+		await expect(provider.tasks.all()).rejects.toBeInstanceOf(SyntaxError);
 	});
 
 	it("uses the global fetch by default", async () => {
 		const original = globalThis.fetch;
 		globalThis.fetch = (async () => json({ tasks: [] })) as typeof fetch;
 		try {
-			const gateway = new HttpApiGateway("https://api.test", { getAccessToken: async () => "t" });
-			expect(await gateway.listTasks()).toEqual([]);
+			expect(await connect().tasks.all()).toEqual([]);
 		} finally {
 			globalThis.fetch = original;
 		}
@@ -219,5 +243,7 @@ describe("ApiError", () => {
 	it("has sensible default messages for the other errors", () => {
 		expect(new NetworkError().message).toBe("The server could not be reached");
 		expect(new AuthRequiredError().message).toBe("Sign in required");
+		expect(new ProviderUnavailableError().message).toBe("The provider is unavailable");
+		expect(new ProviderRejectedError().message).toBe("The provider refused the change");
 	});
 });

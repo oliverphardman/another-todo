@@ -24,7 +24,7 @@ import type { ReminderNotifier } from "./reminders/reminder-notifier";
 import { ReminderService } from "./reminders/reminder-service";
 import { ExpoSoundPlayer } from "./audio/expo-sound-player";
 import type { SoundPlayer } from "./audio/sound-player";
-import { HttpApiGateway } from "./api/http-api-gateway";
+import { AnotherToDoProvider } from "./providers/another-todo/another-todo-provider";
 import { AuthenticationService } from "./auth/authentication-service";
 import type { AuthorizationServer } from "./auth/authorization-server";
 import type { BrowserSession } from "./auth/browser-session";
@@ -113,9 +113,11 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		config.authentication === "none",
 	);
 	const database = new LocalDatabase(dataStore);
-	const gateway = new HttpApiGateway(config.apiUrl, auth, overrides.fetcher);
+	const provider = new AnotherToDoProvider(
+		new AuthorizedHttp(config.apiUrl, auth, overrides.fetcher),
+	);
 	const connectivity = overrides.connectivity ?? new NetInfoConnectivity();
-	const sync = new SyncCoordinator(new SyncEngine(database, gateway), connectivity, clock, auth);
+	const sync = new SyncCoordinator(new SyncEngine(database, provider), connectivity, clock, auth);
 	const photos = new PhotoLibrary(
 		overrides.photoGateway ??
 			new HttpPhotoGateway(

@@ -18,10 +18,3 @@ export class NetworkError extends Error {
 		this.name = "NetworkError";
 	}
 }
-
-export class AuthRequiredError extends Error {
-	constructor(message = "Sign in required") {
-		super(message);
-		this.name = "AuthRequiredError";
-	}
-}
