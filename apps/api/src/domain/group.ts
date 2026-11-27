@@ -1,10 +1,12 @@
 import { ValidationError } from "./errors";
+import { ProviderLinks, type ProviderLinksRecord } from "./provider-links";
 
 export interface GroupRecord {
 	readonly ownerId: string;
 	readonly id: string;
 	readonly name: string;
 	readonly createdAt: string;
+	readonly providers?: ProviderLinksRecord;
 	readonly position?: number;
 }
 
@@ -13,6 +15,7 @@ interface GroupFields {
 	readonly id: string;
 	readonly name: string;
 	readonly createdAt: Date;
+	readonly providers: ProviderLinks;
 	readonly position: number;
 }
 
@@ -25,6 +28,7 @@ export class Group {
 			id,
 			name: Group.validateName(name),
 			createdAt,
+			providers: ProviderLinks.NONE,
 			position: createdAt.getTime(),
 		});
 	}
@@ -36,6 +40,7 @@ export class Group {
 			id: record.id,
 			name: record.name,
 			createdAt,
+			providers: ProviderLinks.restore(record.providers),
 			position: record.position ?? createdAt.getTime(),
 		});
 	}
@@ -79,12 +84,17 @@ export class Group {
 		return new Group({ ...this.fields, position });
 	}
 
+	link(providers: unknown): Group {
+		return new Group({ ...this.fields, providers: this.fields.providers.merge(providers) });
+	}
+
 	toRecord(): GroupRecord {
 		return {
 			ownerId: this.ownerId,
 			id: this.id,
 			name: this.name,
 			createdAt: this.createdAt.toISOString(),
+			...this.fields.providers.toRecord(),
 			position: this.position,
 		};
 	}

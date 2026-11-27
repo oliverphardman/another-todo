@@ -44,7 +44,9 @@ describe("GroupService", () => {
 		expect((await groups.get("u", first.id)).position).toBe(9);
 		expect((await groups.update("u", first.id, { name: "Only name" })).position).toBe(9);
 		await expect(groups.create("u", {})).rejects.toThrow("name must be a string");
-		await expect(groups.update("u", first.id, {})).rejects.toThrow("name or position is required");
+		await expect(groups.update("u", first.id, {})).rejects.toThrow(
+			"name, position or providers is required",
+		);
 		await expect(groups.update("u", first.id, { position: "x" })).rejects.toThrow(
 			"position must be a number",
 		);
@@ -80,7 +82,7 @@ describe("GroupService", () => {
 			"groupId must be a string or null",
 		);
 		await expect(lists.update("u", list.id, {})).rejects.toThrow(
-			"name, position or groupId is required",
+			"name, position, groupId or providers is required",
 		);
 		expect((await lists.update("u", list.id, { groupId: group.id })).groupId).toBe(group.id);
 		expect((await lists.update("u", list.id, { groupId: null })).groupId).toBeNull();

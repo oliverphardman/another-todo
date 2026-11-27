@@ -160,6 +160,7 @@ describe("public configuration", () => {
 			signIn: null,
 			maxUploadBytes: 26214400,
 			presetThemes: true,
+			providerLinks: true,
 			defaultSettings: {},
 		});
 	});
@@ -227,6 +228,7 @@ describe("mounted provider routers", () => {
 			signIn: { url: "https://auth.example.com", clientId: "app" },
 			maxUploadBytes: 26214400,
 			presetThemes: true,
+			providerLinks: true,
 			defaultSettings: {},
 		});
 		const discovery = await (await fetch(`${base}/.well-known/oauth-protected-resource`)).json();

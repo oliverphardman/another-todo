@@ -1,4 +1,5 @@
 import { ValidationError } from "./errors";
+import { ProviderLinks, type ProviderLinksRecord } from "./provider-links";
 import type { Recurrence } from "./recurrence";
 import type { TaskStep } from "./task-step";
 
@@ -19,6 +20,7 @@ export interface TaskProps {
 	readonly dueDate: Date | null;
 	readonly remindAt: Date | null;
 	readonly repeat: Recurrence | null;
+	readonly providers: ProviderLinks;
 	readonly createdAt: Date;
 }
 
@@ -37,6 +39,7 @@ export interface TaskRecord {
 	readonly dueDate: string | null;
 	readonly remindAt?: string | null;
 	readonly repeat?: Recurrence | null;
+	readonly providers?: ProviderLinksRecord;
 	readonly createdAt: string;
 }
 
@@ -59,6 +62,7 @@ export class Task {
 			dueDate: null,
 			remindAt: null,
 			repeat: null,
+			providers: ProviderLinks.NONE,
 			createdAt,
 		});
 	}
@@ -79,6 +83,7 @@ export class Task {
 			dueDate: record.dueDate === null ? null : new Date(record.dueDate),
 			remindAt: record.remindAt == null ? null : new Date(record.remindAt),
 			repeat: record.repeat ?? null,
+			providers: ProviderLinks.restore(record.providers),
 			createdAt: new Date(record.createdAt),
 		});
 	}
@@ -203,6 +208,10 @@ export class Task {
 		return new Task({ ...this.props, repeat });
 	}
 
+	link(providers: unknown): Task {
+		return new Task({ ...this.props, providers: this.props.providers.merge(providers) });
+	}
+
 	toRecord(): TaskRecord {
 		return {
 			ownerId: this.props.ownerId,
@@ -219,6 +228,7 @@ export class Task {
 			dueDate: this.props.dueDate?.toISOString() ?? null,
 			remindAt: this.props.remindAt?.toISOString() ?? null,
 			repeat: this.props.repeat,
+			...this.props.providers.toRecord(),
 			createdAt: this.props.createdAt.toISOString(),
 		};
 	}

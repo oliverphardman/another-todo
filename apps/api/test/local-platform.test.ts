@@ -201,6 +201,7 @@ describe("enforced username", () => {
 			signIn: null,
 			maxUploadBytes: 10485760,
 			presetThemes: true,
+			providerLinks: true,
 			defaultSettings: {},
 		});
 		const login = await fetch(`${app.base}/auth/login`, {

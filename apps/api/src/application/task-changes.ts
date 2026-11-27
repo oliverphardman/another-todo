@@ -18,6 +18,7 @@ export interface TaskInput {
 	readonly dueDate?: unknown;
 	readonly remindAt?: unknown;
 	readonly repeat?: unknown;
+	readonly providers?: unknown;
 }
 
 export class TaskChanges {
@@ -58,6 +59,9 @@ export class TaskChanges {
 		}
 		if (input.repeat !== undefined) {
 			result = result.setRepeat(TaskChanges.repeat(input.repeat));
+		}
+		if (input.providers !== undefined) {
+			result = result.link(input.providers);
 		}
 		return result;
 	}
