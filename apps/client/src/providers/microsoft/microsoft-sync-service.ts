@@ -1,8 +1,8 @@
-import type { AuthenticationService } from "../auth/authentication-service";
-import type { AppSettings, MicrosoftPreferences } from "../state/app-settings";
-import type { Connectivity } from "../state/connectivity";
-import { Observable } from "../state/observable";
-import type { KeyValueStore } from "../storage/key-value-store";
+import type { AuthenticationService } from "../../auth/authentication-service";
+import type { AppSettings, MicrosoftPreferences } from "../../state/app-settings";
+import type { Connectivity } from "../../state/connectivity";
+import { Observable } from "../../state/observable";
+import type { KeyValueStore } from "../../storage/key-value-store";
 import type { MicrosoftAuthorizer } from "./microsoft-authorizer";
 import { MicrosoftIdentity } from "./microsoft-identity";
 import type { LinkRepository } from "./microsoft-links";

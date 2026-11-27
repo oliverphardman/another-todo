@@ -1,4 +1,4 @@
-import type { KeyValueStore } from "../storage/key-value-store";
+import type { KeyValueStore } from "../../storage/key-value-store";
 
 export interface ListLink {
 	readonly local: string | null;

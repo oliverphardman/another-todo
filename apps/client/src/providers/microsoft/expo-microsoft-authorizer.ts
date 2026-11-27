@@ -1,5 +1,5 @@
 import * as AuthSession from "expo-auth-session";
-import type { Clock } from "../domain/ports";
+import type { Clock } from "../../domain/ports";
 import type { MicrosoftAuthorizer, MicrosoftTokens } from "./microsoft-authorizer";
 import { MICROSOFT_ENDPOINTS, MICROSOFT_SCOPES } from "./microsoft-endpoints";
 

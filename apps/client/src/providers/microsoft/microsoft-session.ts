@@ -1,5 +1,5 @@
-import type { Clock } from "../domain/ports";
-import type { KeyValueStore } from "../storage/key-value-store";
+import type { Clock } from "../../domain/ports";
+import type { KeyValueStore } from "../../storage/key-value-store";
 import type { GraphTokenProvider } from "./graph-todo-gateway";
 import type { MicrosoftAuthorizer, MicrosoftTokens } from "./microsoft-authorizer";
 

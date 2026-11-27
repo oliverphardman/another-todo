@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DeepLinks } from "../src/auth/deep-links";
-import { DesktopMicrosoftAuthorizer } from "../src/microsoft/desktop-microsoft-authorizer";
+import { DesktopMicrosoftAuthorizer } from "../src/providers/microsoft/desktop-microsoft-authorizer";
 
 interface Post {
 	readonly url: string;

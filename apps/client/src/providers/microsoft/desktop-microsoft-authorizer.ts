@@ -2,8 +2,8 @@ import {
 	DesktopOAuthFlow,
 	type DesktopOAuthDependencies,
 	type OAuthTokenResponse,
-} from "../auth/desktop-oauth-flow";
-import type { Clock } from "../domain/ports";
+} from "../../auth/desktop-oauth-flow";
+import type { Clock } from "../../domain/ports";
 import type { MicrosoftAuthorizer, MicrosoftTokens } from "./microsoft-authorizer";
 import { MICROSOFT_ENDPOINTS, MICROSOFT_SCOPES } from "./microsoft-endpoints";
 

@@ -37,16 +37,16 @@ const session = vi.hoisted(() => {
 
 vi.mock("expo-auth-session", () => session);
 
-import { DesktopMicrosoftAuthorizer } from "../src/microsoft/desktop-microsoft-authorizer";
-import { ExpoMicrosoftAuthorizer } from "../src/microsoft/expo-microsoft-authorizer";
-import { ExpoMicrosoftAuthorizer as MacAuthorizer } from "../src/microsoft/expo-microsoft-authorizer.macos";
-import { ExpoMicrosoftAuthorizer as WindowsAuthorizer } from "../src/microsoft/expo-microsoft-authorizer.windows";
-import { GraphError, GraphTodoGateway } from "../src/microsoft/graph-todo-gateway";
-import { MicrosoftIdentity } from "../src/microsoft/microsoft-identity";
-import { LinkRepository, NO_LINKS } from "../src/microsoft/microsoft-links";
-import { MicrosoftSession } from "../src/microsoft/microsoft-session";
-import { TaskSnapshot } from "../src/microsoft/remote-todo";
-import { UnavailableMicrosoftAuthorizer } from "../src/microsoft/unavailable-microsoft-authorizer";
+import { DesktopMicrosoftAuthorizer } from "../src/providers/microsoft/desktop-microsoft-authorizer";
+import { ExpoMicrosoftAuthorizer } from "../src/providers/microsoft/expo-microsoft-authorizer";
+import { ExpoMicrosoftAuthorizer as MacAuthorizer } from "../src/providers/microsoft/expo-microsoft-authorizer.macos";
+import { ExpoMicrosoftAuthorizer as WindowsAuthorizer } from "../src/providers/microsoft/expo-microsoft-authorizer.windows";
+import { GraphError, GraphTodoGateway } from "../src/providers/microsoft/graph-todo-gateway";
+import { MicrosoftIdentity } from "../src/providers/microsoft/microsoft-identity";
+import { LinkRepository, NO_LINKS } from "../src/providers/microsoft/microsoft-links";
+import { MicrosoftSession } from "../src/providers/microsoft/microsoft-session";
+import { TaskSnapshot } from "../src/providers/microsoft/remote-todo";
+import { UnavailableMicrosoftAuthorizer } from "../src/providers/microsoft/unavailable-microsoft-authorizer";
 import { MemoryKeyValueStore } from "../src/storage/key-value-store";
 import { FakeMicrosoftAuthorizer, microsoftAccessToken } from "./support/fake-microsoft";
 import { FixedClock } from "./support/fakes";

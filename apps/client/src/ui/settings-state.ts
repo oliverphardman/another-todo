@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { MessageKey } from "../i18n/en-us";
-import type { MicrosoftEligibility } from "../microsoft/microsoft-sync-service";
+import type { MicrosoftEligibility } from "../providers/microsoft/microsoft-sync-service";
 import { AppSettings } from "../state/app-settings";
 import { useContainer } from "./container-context";
 import { useObservable } from "./hooks";

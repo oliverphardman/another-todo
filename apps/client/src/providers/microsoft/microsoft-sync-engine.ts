@@ -1,7 +1,7 @@
-import { DueDay } from "../domain/due-day";
-import type { IdGenerator, Clock } from "../domain/ports";
-import { Task, type TaskChanges } from "../domain/task";
-import type { TodoStore } from "../state/todo-store";
+import { DueDay } from "../../domain/due-day";
+import type { IdGenerator, Clock } from "../../domain/ports";
+import { Task, type TaskChanges } from "../../domain/task";
+import type { TodoStore } from "../../state/todo-store";
 import { LinkRepository, type Links, type ListLink, type TaskLink } from "./microsoft-links";
 import {
 	TaskSnapshot,

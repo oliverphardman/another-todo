@@ -1,14 +1,14 @@
 import type {
 	MicrosoftAuthorizer,
 	MicrosoftTokens,
-} from "../../src/microsoft/microsoft-authorizer";
+} from "../../src/providers/microsoft/microsoft-authorizer";
 import type {
 	RemoteList,
 	RemoteStep,
 	RemoteTask,
 	RemoteTaskContent,
 	RemoteTodo,
-} from "../../src/microsoft/remote-todo";
+} from "../../src/providers/microsoft/remote-todo";
 
 export class FakeRemoteTodo implements RemoteTodo {
 	listsById = new Map<string, RemoteList>();
