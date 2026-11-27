@@ -2,6 +2,8 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { Linking } from "react-native";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderApp } from "./support/render-app";
+import { EN_US } from "../src/i18n/en-us";
+import { PRESET_PHOTOS } from "../src/photos/preset-photos";
 
 let stop: (() => void) | undefined;
 
@@ -17,7 +19,7 @@ async function start(options: Parameters<typeof renderApp>[0] = {}) {
 }
 
 function addTask(title: string): void {
-	const input = screen.getByLabelText("Add a task");
+	const input = screen.getByLabelText("Add a Task");
 	fireEvent.change(input, { target: { value: title } });
 	fireEvent.keyDown(input, { key: "Enter" });
 }
@@ -65,7 +67,7 @@ describe("expanded layout", () => {
 		addTask("Buy milk");
 		addTask("Call mum");
 		expect(screen.getByText("Buy milk")).toBeTruthy();
-		expect((screen.getByLabelText("Add a task") as HTMLInputElement).value).toBe("");
+		expect((screen.getByLabelText("Add a Task") as HTMLInputElement).value).toBe("");
 		fireEvent.click(screen.getAllByLabelText("Mark as completed")[0]!);
 		expect(screen.getByText("Completed 1")).toBeTruthy();
 		fireEvent.click(screen.getByLabelText("Hide completed tasks"));
@@ -91,14 +93,15 @@ describe("expanded layout", () => {
 		expect(app.sounds.plays).toBe(2);
 	});
 
-	it("uses the Add button and ignores blank titles", async () => {
+	it("adds with Return alone and ignores blank titles", async () => {
 		await start();
-		const input = screen.getByLabelText("Add a task");
+		const input = screen.getByLabelText("Add a Task");
 		fireEvent.change(input, { target: { value: "   " } });
 		fireEvent.keyDown(input, { key: "Enter" });
-		fireEvent.change(input, { target: { value: "From button" } });
-		fireEvent.click(screen.getByLabelText("Add"));
-		expect(screen.getByText("From button")).toBeTruthy();
+		fireEvent.change(input, { target: { value: "From the keyboard" } });
+		expect(screen.queryByLabelText("Add")).toBeNull();
+		fireEvent.keyDown(input, { key: "Enter" });
+		expect(screen.getByText("From the keyboard")).toBeTruthy();
 	});
 
 	it("edits a task in the detail pane", async () => {
@@ -618,7 +621,7 @@ describe("expanded layout", () => {
 
 	it("renders in dark mode", async () => {
 		await start({ scheme: "dark" });
-		expect(screen.getByLabelText("Add a task")).toBeTruthy();
+		expect(screen.getByLabelText("Add a Task")).toBeTruthy();
 	});
 
 	it("renders the medium layout", async () => {
@@ -646,7 +649,7 @@ describe("compact layout", () => {
 		fireEvent.click(screen.getByLabelText("Open Phone task"));
 		expect(screen.getByLabelText("Task details")).toBeTruthy();
 		fireEvent.click(screen.getByLabelText("Close details"));
-		expect(screen.getByLabelText("Add a task")).toBeTruthy();
+		expect(screen.getByLabelText("Add a Task")).toBeTruthy();
 	});
 
 	it("returns to the task list after creating a list from the sidebar", async () => {
@@ -914,7 +917,7 @@ describe("list options menu", () => {
 		open();
 		fireEvent.click(screen.getByLabelText("Print List"));
 		await waitFor(() => expect(app.printer.documents).toHaveLength(2));
-		expect(screen.getByLabelText("Add a task")).toBeTruthy();
+		expect(screen.getByLabelText("Add a Task")).toBeTruthy();
 	});
 });
 
@@ -1004,6 +1007,54 @@ describe("change theme", () => {
 		});
 		await waitFor(() => expect(screen.queryByLabelText("Use photo beach.png")).toBeNull());
 		expect(app.photoGateway.photos).toEqual([]);
+	});
+
+	it("offers the included photos and uses the chosen one as the background", async () => {
+		const app = await start();
+		openTheme();
+		for (const preset of PRESET_PHOTOS) {
+			expect(screen.getByLabelText(`Use photo ${EN_US[preset.nameKey]}`)).toBeTruthy();
+		}
+		expect(screen.queryByLabelText("Delete photo Aurora")).toBeNull();
+		await act(async () => {
+			fireEvent.click(screen.getByLabelText("Use photo Aurora"));
+		});
+		expect(app.container.store.settingsFor("my-day").theme).toEqual({
+			type: "preset",
+			presetId: "aurora",
+		});
+		expect(screen.getByLabelText("List background photo")).toBeTruthy();
+		expect(screen.getByLabelText("Use photo Aurora").getAttribute("aria-checked")).toBe("true");
+		expect(screen.getByLabelText("Use photo Coast").getAttribute("aria-checked")).toBe("false");
+		expect(screen.getByLabelText("Blue theme").getAttribute("aria-checked")).toBe("false");
+		await waitFor(() =>
+			expect(app.requests).toContainEqual(
+				expect.objectContaining({
+					method: "PUT",
+					url: "https://api.test/view-settings/my-day",
+					body: expect.objectContaining({ theme: { type: "preset", presetId: "aurora" } }),
+				}),
+			),
+		);
+		fireEvent.click(screen.getByLabelText("Blue theme"));
+		expect(screen.queryByLabelText("List background photo")).toBeNull();
+	});
+
+	it("hides the included photos when the server cannot save them", async () => {
+		await start({ config: { presetThemes: false } });
+		openTheme();
+		expect(screen.queryByLabelText("Use photo Aurora")).toBeNull();
+		expect(screen.getByLabelText("Upload photo")).toBeTruthy();
+	});
+
+	it("falls back to the default look when an included photo is unknown to this version", async () => {
+		const app = await start();
+		act(() => {
+			app.container.store.updateSettings("my-day", {
+				theme: { type: "preset", presetId: "from-the-future" },
+			});
+		});
+		expect(screen.queryByLabelText("List background photo")).toBeNull();
 	});
 
 	it("falls back to the default look when the chosen photo is not available", async () => {
@@ -1334,7 +1385,7 @@ describe("search", () => {
 		expect(screen.getByRole("heading", { name: "Search" })).toBeTruthy();
 		expect(screen.getByLabelText("Open Buy milk")).toBeTruthy();
 		expect(screen.queryByLabelText("Open Call mom")).toBeNull();
-		expect(screen.queryByLabelText("Add a task")).toBeNull();
+		expect(screen.queryByLabelText("Add a Task")).toBeNull();
 		fireEvent.change(field, { target: { value: "oat" } });
 		expect(screen.getByLabelText("Open Buy milk")).toBeTruthy();
 		fireEvent.change(field, { target: { value: "hotel" } });
@@ -1342,7 +1393,7 @@ describe("search", () => {
 		fireEvent.keyDown(field, { key: "a" });
 		fireEvent.click(screen.getByLabelText("Clear search"));
 		expect(screen.getByRole("heading", { name: "Tasks" })).toBeTruthy();
-		expect(screen.getByLabelText("Add a task")).toBeTruthy();
+		expect(screen.getByLabelText("Add a Task")).toBeTruthy();
 		fireEvent.change(field, { target: { value: "  " } });
 		expect(screen.getByRole("heading", { name: "Tasks" })).toBeTruthy();
 		fireEvent.change(field, { target: { value: "mom" } });

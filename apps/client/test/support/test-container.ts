@@ -17,6 +17,8 @@ import {
 	FakePhotoPicker,
 	RecordingPrinter,
 	RecordingSoundPlayer,
+	FakeImageSampler,
+	FakeExportPlatform,
 	SequenceIds,
 } from "./fakes";
 
@@ -33,6 +35,7 @@ export const TEST_CONFIG: AppConfig = {
 	notice: null,
 	maxUploadBytes: 25 * 1024 * 1024,
 	defaultSettings: null,
+	presetThemes: true,
 };
 
 export interface TestContainer {
@@ -41,7 +44,9 @@ export interface TestContainer {
 	readonly connectivity: ManualConnectivity;
 	readonly authorizationServer: FakeAuthorizationServer;
 	readonly sounds: RecordingSoundPlayer;
+	readonly imageSampler: FakeImageSampler;
 	readonly printer: RecordingPrinter;
+	readonly exports: FakeExportPlatform;
 	readonly photoGateway: FakePhotoGateway;
 	readonly photoPicker: FakePhotoPicker;
 	readonly attachmentGateway: FakeAttachmentGateway;
@@ -65,12 +70,15 @@ export function createTestContainer(
 	microsoftAvailable = true,
 	overrides: Partial<AppConfig> = {},
 	server?: ServerControls,
+	platform = "web",
 ): TestContainer {
 	const clock = new FixedClock();
 	const connectivity = new ManualConnectivity();
 	const authorizationServer = new FakeAuthorizationServer();
 	const sounds = new RecordingSoundPlayer();
+	const imageSampler = new FakeImageSampler();
 	const printer = new RecordingPrinter();
+	const exports = new FakeExportPlatform();
 	const photoGateway = new FakePhotoGateway();
 	const photoPicker = new FakePhotoPicker();
 	const attachmentGateway = new FakeAttachmentGateway();
@@ -87,14 +95,16 @@ export function createTestContainer(
 	const container = createContainer(
 		{ ...TEST_CONFIG, ...overrides },
 		{
-			platform: "web",
+			platform,
 			server,
 			dataStore,
 			tokenStore,
 			connectivity,
 			authorizationServer,
 			sounds,
+			imageSampler,
 			printer,
+			exportPlatform: exports,
 			photoGateway,
 			photoPicker,
 			attachmentGateway,
@@ -132,7 +142,9 @@ export function createTestContainer(
 		connectivity,
 		authorizationServer,
 		sounds,
+		imageSampler,
 		printer,
+		exports,
 		photoGateway,
 		photoPicker,
 		attachmentGateway,

@@ -13,6 +13,7 @@ The list was clipped after "Rearrange lists by dragging them around"; the remain
 - [x] Default theme color for Planned is #D5F1EE
 - [x] Completed check circles are filled with the list's color with a white check (the fade-in and move-to-completed animation is still to do, see section 3)
 - [x] Light and dark mode follow the system preference
+- [x] Royalty-free photos included in the theme menu (docs/theme-images.md)
 
 ## 2. Localization
 
@@ -70,6 +71,12 @@ The list was clipped after "Rearrange lists by dragging them around"; the remain
 - [x] Show or hide the All, Important, Planned and Completed lists
 - [x] My Day can show yesterday's unfinished tasks and can leave out tasks that are only due today
 - [ ] Sync settings between devices
+
+## 8. Export
+
+- [x] Export the current list or every list to CSV, XLSX, JSON or PDF from the list menus and the macOS List menu, through the system save dialog
+- [x] Export chosen lists from Settings, with Select all
+- [ ] PDF export on Windows
 
 ## Dependencies
 

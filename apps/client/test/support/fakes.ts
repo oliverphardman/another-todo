@@ -1,3 +1,4 @@
+import type { ImageBand, ImageSampler } from "../../src/photos/image-sampler";
 import type { ShareGateway, ShareMember } from "../../src/shares/share-gateway";
 import type { SocketLike } from "../../src/sync/realtime-client";
 import type { PhotoData, PickedPhoto } from "../../src/photos/photo";
@@ -8,7 +9,10 @@ import type {
 	ReminderNotifier,
 } from "../../src/reminders/reminder-notifier";
 import type { PhotoGateway, PhotoPicker } from "../../src/photos/photo-gateway";
-import type { ListPrinter } from "../../src/print/list-print-document";
+import type { ListPrinter, PrintableBook } from "../../src/print/list-print-document";
+import type { ExportPlatform } from "../../src/export/exporter";
+import type { FileSaver, SaveOutcome, SaveRequest } from "../../src/export/file-saver";
+import type { PdfRenderer } from "../../src/export/pdf-renderer";
 import type { SoundPlayer } from "../../src/audio/sound-player";
 import type {
 	AuthorizationServer,
@@ -58,6 +62,34 @@ export class RecordingPrinter implements ListPrinter {
 		if (this.failure !== null) {
 			throw this.failure;
 		}
+	}
+}
+
+export class FakeExportPlatform implements ExportPlatform, FileSaver {
+	available = true;
+	outcome: SaveOutcome | Error = "saved";
+	files: { name: string; contentType: string; text: string }[] = [];
+	books: PrintableBook[] = [];
+
+	readonly pdf: PdfRenderer = {
+		render: async (book) => {
+			this.books.push(book);
+			return new TextEncoder().encode("%PDF");
+		},
+	};
+
+	get saver(): FileSaver {
+		return this;
+	}
+
+	async save({ name, contentType, content }: SaveRequest): Promise<SaveOutcome> {
+		if (this.outcome instanceof Error) {
+			throw this.outcome;
+		}
+		if (this.outcome === "saved") {
+			this.files.push({ name, contentType, text: new TextDecoder().decode(await content()) });
+		}
+		return this.outcome;
 	}
 }
 
@@ -342,4 +374,14 @@ export function taskData(overrides: Partial<TaskData> & { id: string }): TaskDat
 		createdAt: "2026-11-19T10:00:00.000Z",
 		...overrides,
 	};
+}
+
+export class FakeImageSampler implements ImageSampler {
+	readonly calls: { url: string; band: ImageBand }[] = [];
+	color: (band: ImageBand) => string | null = () => null;
+
+	async averageColor(url: string, band: ImageBand): Promise<string | null> {
+		this.calls.push({ url, band });
+		return this.color(band);
+	}
 }

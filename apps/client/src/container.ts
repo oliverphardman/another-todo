@@ -15,8 +15,14 @@ import { LinkRepository } from "./providers/microsoft/microsoft-links";
 import { MicrosoftSession } from "./providers/microsoft/microsoft-session";
 import { MicrosoftSyncEngine } from "./providers/microsoft/microsoft-sync-engine";
 import { MicrosoftSyncService } from "./providers/microsoft/microsoft-sync-service";
+import { createImageSampler } from "./photos/create-image-sampler";
+import type { ImageSampler } from "./photos/image-sampler";
 import { PhotoLibrary } from "./photos/photo-library";
+import { PRESET_PHOTOS, type PresetPhoto } from "./photos/preset-photos";
+import { PhotoTones } from "./photos/photo-tones";
 import type { PhotoGateway, PhotoPicker } from "./photos/photo-gateway";
+import { createExportPlatform } from "./export/export-platform";
+import { Exporter, type ExportPlatform } from "./export/exporter";
 import { ExpoListPrinter } from "./print/expo-list-printer";
 import type { ListPrinter } from "./print/list-print-document";
 import { createReminderNotifier } from "./reminders/reminder-notifier-factory";
@@ -50,6 +56,7 @@ import { SyncCoordinator } from "./sync/sync-coordinator";
 import { SyncEngine } from "./sync/sync-engine";
 
 export interface Container {
+	readonly platform: string;
 	readonly config: AppConfig;
 	readonly server: ServerControls;
 	readonly auth: AuthenticationService;
@@ -57,9 +64,12 @@ export interface Container {
 	readonly store: TodoStore;
 	readonly sync: SyncCoordinator;
 	readonly photos: PhotoLibrary;
+	readonly presetPhotos: readonly PresetPhoto[];
+	readonly photoTones: PhotoTones;
 	readonly attachments: TaskAttachments;
 	readonly reminders: ReminderService;
 	readonly printer: ListPrinter;
+	readonly exporter: Exporter;
 	readonly paneWidths: PaneWidths;
 	readonly settings: AppSettings;
 	readonly shares: ShareGateway;
@@ -82,11 +92,13 @@ export interface ContainerOverrides {
 	readonly ids?: IdGenerator;
 	readonly sounds?: SoundPlayer;
 	readonly photoGateway?: PhotoGateway;
+	readonly imageSampler?: ImageSampler;
 	readonly photoPicker?: PhotoPicker;
 	readonly attachmentGateway?: AttachmentGateway;
 	readonly filePicker?: FilePicker;
 	readonly reminderNotifier?: ReminderNotifier;
 	readonly printer?: ListPrinter;
+	readonly exportPlatform?: ExportPlatform;
 	readonly shareGateway?: ShareGateway;
 	readonly microsoftAuthorizer?: MicrosoftAuthorizer;
 	readonly graphFetcher?: GraphFetcher;
@@ -178,6 +190,7 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		settings,
 	);
 	return {
+		platform: overrides.platform,
 		settings,
 		config,
 		server: overrides.server ?? {
@@ -191,9 +204,12 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		microsoft,
 		sync,
 		photos,
+		presetPhotos: config.presetThemes ? PRESET_PHOTOS : [],
+		photoTones: new PhotoTones(overrides.imageSampler ?? createImageSampler()),
 		attachments,
 		reminders,
 		printer: overrides.printer ?? new ExpoListPrinter(),
+		exporter: new Exporter(overrides.exportPlatform ?? createExportPlatform(), store, clock),
 		paneWidths: new PaneWidths(dataStore),
 		shares:
 			overrides.shareGateway ??
