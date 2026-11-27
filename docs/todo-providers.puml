@@ -1,0 +1,59 @@
+@startuml todo-providers
+title Client: todo providers
+
+hide empty members
+
+class TodoStore
+class LocalDatabase
+class SyncEngine
+
+interface TodoProvider
+interface TaskRepository {
+  all()
+  create(task)
+  update(id, changes)
+  delete(id)
+}
+interface ListRepository {
+  all()
+  create(list)
+  rename(id, name)
+  move(id, position)
+  setGroup(id, groupId)
+  delete(id)
+}
+interface GroupRepository {
+  all()
+  create(group)
+  rename(id, name)
+  delete(id)
+}
+interface ViewSettingsRepository {
+  all()
+  put(settings)
+}
+
+class AnotherToDoProvider
+class AnotherToDoClient {
+  request(method, path, body)
+}
+class AuthorizedHttp
+
+TodoStore --> LocalDatabase : change + queued operation
+SyncEngine --> LocalDatabase : send queue, store pull
+SyncEngine --> TodoProvider
+
+TodoProvider *-- TaskRepository
+TodoProvider *-- ListRepository
+TodoProvider *-- GroupRepository
+TodoProvider *-- ViewSettingsRepository
+
+TodoProvider <|.. AnotherToDoProvider
+AnotherToDoProvider ..> AnotherToDoClient : its four repositories use
+AnotherToDoClient --> AuthorizedHttp : translates errors
+
+note bottom of AnotherToDoProvider
+  A new backend implements TodoProvider
+  and its four repositories
+end note
+@enduml
