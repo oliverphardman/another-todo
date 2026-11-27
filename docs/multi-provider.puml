@@ -1,0 +1,68 @@
+@startuml multi-provider
+title Multi-provider sync architecture\nGray boxes marked "planned" are not built yet
+
+skinparam componentStyle rectangle
+skinparam ranksep 50
+skinparam nodesep 40
+
+package "Client (every device)" {
+  component "UI" as Ui
+
+  package "Local hub" {
+    component "TodoStore" as Store
+    database "LocalDatabase\nsnapshot + outbox" as Db
+  }
+
+  package "Sync" {
+    component "SyncCoordinator + SyncEngine\nprimary provider:\nsend the outbox, then pull" as Engine
+    component "ProviderMirror\none per mirrored provider:\nthree-way merge" as Mirror
+    database "LinkLedger\nper device: links and\nlast agreed content" as Ledger
+    component "Provider registry\nadd, remove, order" as Registry <<planned>> #DDDDDD
+  }
+
+  package "Provider interfaces and implementations" {
+    component "TodoProvider\ntasks, lists" as Port <<interface>>
+    component "CompleteTodoProvider\n+ groups, view settings,\nordering, linking" as Complete <<interface>>
+    component "AnotherToDoProvider" as Atd
+    component "MicrosoftTodoProvider" as Microsoft
+    component "TodoistProvider" as Todoist <<planned>> #DDDDDD
+    component "GoogleTasksProvider" as Google <<planned>> #DDDDDD
+  }
+}
+
+cloud "Another To Do API\nstores each item's providers map" as Api
+cloud "Microsoft Graph" as Graph
+cloud "Todoist" as TodoistCloud <<planned>> #DDDDDD
+cloud "Google Tasks" as GoogleCloud <<planned>> #DDDDDD
+
+Ui --> Store
+Store --> Db : change + queued\noperation
+Engine -up-> Db : outbox and pull
+Mirror -up-> Store : import, update,\ndelete, link ids
+Mirror -left-> Engine : catch up first
+Mirror -right-> Ledger
+Registry .up.> Mirror
+
+Engine --> Complete
+Mirror --> Port
+
+Port <|-- Complete
+Complete <|.. Atd
+Port <|.. Microsoft
+Port <|.. Todoist
+Port <|.. Google
+
+Atd --> Api : keeps the\nclient's ids
+Microsoft --> Graph : assigns its\nown ids
+Todoist ..> TodoistCloud
+Google ..> GoogleCloud
+
+legend bottom
+  One task, known to two providers:
+  ""{ "id": "5d1c...", "title": "Buy milk",""
+  ""  "providers": {""
+  ""    "<Another To Do UUID>": "5d1c...",""
+  ""    "<Microsoft account UUID>": "<list>/<task>" } }""
+  The Another To Do entry is added on read. The server stores the others.
+end legend
+@enduml

@@ -78,6 +78,15 @@ The list was clipped after "Rearrange lists by dragging them around"; the remain
 - [x] Export chosen lists from Settings, with Select all
 - [ ] PDF export on Windows
 
+## 8. Providers
+
+- [x] Tasks, lists and groups sync through a provider interface, and Microsoft To Do is a provider (docs/todo-providers.md)
+- [x] Items record their id in each provider, so syncing does not copy them
+- [ ] Add and remove providers in the app
+- [ ] Todoist and Google Tasks providers
+- [ ] Use the app without an Another To Do server
+- [ ] Mirror groups, and moves between lists
+
 ## Dependencies
 
 - Reordering lists needs an order field on lists

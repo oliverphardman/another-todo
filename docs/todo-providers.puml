@@ -1,30 +1,33 @@
 @startuml todo-providers
-title Client: todo providers
+title Client: todo provider interfaces
 
 hide empty members
 
-class TodoStore
-class LocalDatabase
-class SyncEngine
-
-interface TodoProvider
+interface TodoProvider {
+  taskFields
+  identify()
+}
+interface CompleteTodoProvider
 interface TaskRepository {
   all()
-  create(task)
+  create(task) : id
   update(id, changes)
   delete(id)
 }
 interface ListRepository {
   all()
-  create(list)
+  create(list) : id
   rename(id, name)
+  delete(id)
+}
+interface CompleteListRepository {
   move(id, position)
   setGroup(id, groupId)
-  delete(id)
+  link(id, providers)
 }
 interface GroupRepository {
   all()
-  create(group)
+  create(group) : id
   rename(id, name)
   delete(id)
 }
@@ -34,26 +37,26 @@ interface ViewSettingsRepository {
 }
 
 class AnotherToDoProvider
-class AnotherToDoClient {
-  request(method, path, body)
-}
-class AuthorizedHttp
+class AnotherToDoClient
+class MicrosoftTodoProvider
+class GraphClient
+class SyncEngine
+class ProviderMirror
 
-TodoStore --> LocalDatabase : change + queued operation
-SyncEngine --> LocalDatabase : send queue, store pull
-SyncEngine --> TodoProvider
+TodoProvider <|-- CompleteTodoProvider
+ListRepository <|-- CompleteListRepository
 
 TodoProvider *-- TaskRepository
 TodoProvider *-- ListRepository
-TodoProvider *-- GroupRepository
-TodoProvider *-- ViewSettingsRepository
+CompleteTodoProvider *-- CompleteListRepository
+CompleteTodoProvider *-- GroupRepository
+CompleteTodoProvider *-- ViewSettingsRepository
 
-TodoProvider <|.. AnotherToDoProvider
-AnotherToDoProvider ..> AnotherToDoClient : its four repositories use
-AnotherToDoClient --> AuthorizedHttp : translates errors
+CompleteTodoProvider <|.. AnotherToDoProvider
+TodoProvider <|.. MicrosoftTodoProvider
+AnotherToDoProvider ..> AnotherToDoClient : errors translated by
+MicrosoftTodoProvider ..> GraphClient : errors translated by
 
-note bottom of AnotherToDoProvider
-  A new backend implements TodoProvider
-  and its four repositories
-end note
+SyncEngine --> CompleteTodoProvider
+ProviderMirror --> TodoProvider
 @enduml

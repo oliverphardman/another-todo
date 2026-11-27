@@ -1,0 +1,46 @@
+@startuml multi-provider-sync
+title Mirroring a provider without duplicating items
+
+participant "ProviderMirror" as Mirror
+participant "SyncEngine" as Engine
+participant "TodoStore\n(local hub)" as Store
+database "LinkLedger" as Ledger
+participant "TodoProvider" as Provider
+
+Mirror -> Engine : sync, so links from other devices are here
+Mirror -> Provider : identify()
+Provider --> Mirror : provider UUID
+Mirror -> Ledger : load(provider UUID)
+Mirror -> Provider : lists.all(), then tasks.all()
+
+loop each remote list, then each remote task
+  alt in the ledger
+    Mirror -> Mirror : merge against the last agreed content
+  else a local item has providers[UUID] = remote id,\nor has the id derived from it
+    Mirror -> Mirror : adopt it (no base, so the provider wins)
+  else unknown
+    Mirror -> Store : import under an id derived from\nprovider UUID + remote id
+  end
+  alt only the provider changed
+    Mirror -> Store : apply the fields the provider stores
+  else only the local copy changed
+    Mirror -> Provider : update(remote id, fields)
+  else both changed
+    Mirror -> Store : the provider wins
+  end
+end
+
+note over Mirror, Provider
+  Linked in the ledger but gone on one side: delete it on the other.
+  Linked only by the providers map but missing remotely: leave it.
+end note
+
+loop each local item with no link for this provider
+  Mirror -> Provider : create(item)
+  Provider --> Mirror : remote id
+  Mirror -> Store : providers[UUID] = remote id
+  Store -> Engine : queued like any other change
+end
+
+Mirror -> Ledger : save links and agreed content
+@enduml
