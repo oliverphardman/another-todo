@@ -1,5 +1,6 @@
 import { ProviderIds } from "../provider-ids";
 import type { RemoteList, TodoProvider } from "../todo-provider";
+import { ContentLimits } from "./content-limits";
 import type { ListLink } from "./link-store";
 import type { HubList, MirrorHub } from "./mirror-hub";
 import type { MirrorRun } from "./mirror-run";
@@ -31,7 +32,7 @@ export class ListMirror {
 		const link = run.previous.lists[remote.id] ?? (await this.adopt(remote, run));
 		if (link === undefined) {
 			if (run.direction.receive) {
-				run.lists[remote.id] = { local: await this.import(remote, run), base: remote.name };
+				run.lists[remote.id] = await this.import(remote, run);
 			}
 			return;
 		}
@@ -54,7 +55,7 @@ export class ListMirror {
 		const lists = await this.hub.lists();
 		const known = lists.find((list) => list.links[providerId] === remote.id || list.id === derived);
 		if (known !== undefined) {
-			return { local: known.id, base: "" };
+			return { local: known.id, base: "", mine: "" };
 		}
 		const namesake = lists.find(
 			(list) =>
@@ -63,13 +64,14 @@ export class ListMirror {
 				!run.claimsList(list.id) &&
 				ListMirror.sameName(list.name, remote.name),
 		);
-		return namesake && { local: namesake.id, base: remote.name };
+		return namesake && { local: namesake.id, base: remote.name, mine: namesake.name };
 	}
 
-	private async import(remote: RemoteList, { providerId }: MirrorRun): Promise<string> {
+	private async import(remote: RemoteList, { providerId }: MirrorRun): Promise<ListLink> {
 		const id = ProviderIds.derive(providerId, "list", remote.id);
-		await this.hub.createList({ id, name: remote.name, links: { [providerId]: remote.id } });
-		return id;
+		const name = ContentLimits.name(remote.name);
+		await this.hub.createList({ id, name, links: { [providerId]: remote.id } });
+		return { local: id, base: remote.name, mine: name };
 	}
 
 	private async link(local: HubList, remoteId: string, { providerId }: MirrorRun): Promise<void> {
@@ -84,16 +86,18 @@ export class ListMirror {
 		link: ListLink,
 		{ direction }: MirrorRun,
 	): Promise<ListLink> {
+		const agreed = { local: local.id, base: remote.name, mine: local.name };
 		if (local.name === remote.name) {
-			return { local: local.id, base: remote.name };
+			return agreed;
 		}
 		if (direction.receive && remote.name !== link.base) {
-			await this.hub.renameList(local.id, remote.name);
-			return { local: local.id, base: remote.name };
+			const name = ContentLimits.name(remote.name);
+			await this.hub.renameList(local.id, name);
+			return { ...agreed, mine: name };
 		}
-		if (direction.send && local.name !== link.base) {
+		if (direction.send && local.name !== link.mine) {
 			await this.provider.lists.rename(remote.id, local.name);
-			return { local: local.id, base: local.name };
+			return { ...agreed, base: local.name };
 		}
 		return link;
 	}
@@ -118,7 +122,7 @@ export class ListMirror {
 		const created: string[] = [];
 		for (const local of unsent) {
 			const remoteId = await this.provider.lists.create(local.name);
-			run.lists[remoteId] = { local: local.id, base: local.name };
+			run.lists[remoteId] = { local: local.id, base: local.name, mine: local.name };
 			await this.link(local, remoteId, run);
 			created.push(remoteId);
 		}

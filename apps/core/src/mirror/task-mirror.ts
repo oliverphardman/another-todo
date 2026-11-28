@@ -1,5 +1,6 @@
 import { ProviderIds } from "../provider-ids";
 import type { RemoteTask, TaskContentData, TodoProvider } from "../todo-provider";
+import { ContentLimits } from "./content-limits";
 import type { TaskLink } from "./link-store";
 import type { SyncedLists } from "./list-mirror";
 import type { HubTask, MirrorHub } from "./mirror-hub";
@@ -46,12 +47,7 @@ export class TaskMirror {
 		const link = run.previous.tasks[remote.id] ?? (await this.adopt(remote, localListId, run));
 		if (link === undefined) {
 			if (run.direction.receive) {
-				run.tasks[remote.id] = {
-					local: await this.import(remote, localListId, run),
-					list: remote.listId,
-					base: this.content.snapshot(remote),
-					done: remote.completed,
-				};
+				run.tasks[remote.id] = await this.import(remote, localListId, run);
 			}
 			return;
 		}
@@ -82,7 +78,7 @@ export class TaskMirror {
 		const tasks = await this.hub.tasks();
 		const known = tasks.find((task) => task.links[providerId] === remote.id || task.id === derived);
 		if (known !== undefined) {
-			return { local: known.id, list: remote.listId, base: "" };
+			return { local: known.id, list: remote.listId, base: "", mine: "" };
 		}
 		const wanted = this.content.snapshot(remote);
 		const twin = tasks.find(
@@ -92,24 +88,36 @@ export class TaskMirror {
 				task.links[providerId] === undefined &&
 				this.content.snapshot(task) === wanted,
 		);
-		return twin && { local: twin.id, list: remote.listId, base: wanted };
+		return twin && { local: twin.id, list: remote.listId, base: wanted, mine: wanted };
 	}
 
 	private async import(
 		remote: RemoteTask,
 		listId: string | null,
 		{ providerId }: MirrorRun,
-	): Promise<string> {
+	): Promise<TaskLink> {
 		const id = ProviderIds.derive(providerId, "task", remote.id);
-		await this.hub.createTask({
+		const task = {
 			...BLANK,
-			...this.content.of(remote),
+			...ContentLimits.fit(this.content.of(remote)),
 			id,
-			title: remote.title,
+			title: ContentLimits.name(remote.title),
 			listId,
 			links: { [providerId]: remote.id },
-		});
-		return id;
+		};
+		await this.hub.createTask(task);
+		return {
+			local: id,
+			list: remote.listId,
+			base: this.content.snapshot(remote),
+			mine: await this.held(id),
+			done: remote.completed,
+		};
+	}
+
+	private async held(id: string): Promise<string> {
+		const stored = await this.hub.task(id);
+		return stored === undefined ? "" : this.content.snapshot(stored);
 	}
 
 	private async link(local: HubTask, remoteId: string, { providerId }: MirrorRun): Promise<void> {
@@ -123,22 +131,24 @@ export class TaskMirror {
 		remote: RemoteTask,
 		link: TaskLink,
 		{ direction }: MirrorRun,
-	): Promise<Pick<TaskLink, "base" | "done">> {
+	): Promise<Pick<TaskLink, "base" | "mine" | "done">> {
 		const theirs = this.content.snapshot(remote);
 		const mine = this.content.snapshot(local);
-		const agreedOnTheirs = { base: theirs, done: remote.completed };
 		if (mine === theirs) {
-			return agreedOnTheirs;
+			return { base: theirs, mine, done: remote.completed };
 		}
 		if (direction.receive && theirs !== link.base) {
-			await this.hub.updateTask(local.id, this.content.differences(remote, local));
-			return agreedOnTheirs;
+			await this.hub.updateTask(
+				local.id,
+				ContentLimits.fit(this.content.differences(remote, local)),
+			);
+			return { base: theirs, mine: await this.held(local.id), done: remote.completed };
 		}
-		if (direction.send && mine !== link.base) {
+		if (direction.send && mine !== link.mine) {
 			await this.provider.tasks.update(remote.id, this.content.differences(local, remote));
-			return { base: mine, done: local.completed };
+			return { base: mine, mine, done: local.completed };
 		}
-		return { base: link.base, done: link.done };
+		return { base: link.base, mine: link.mine, done: link.done };
 	}
 
 	private async settleUnseen(
@@ -179,10 +189,12 @@ export class TaskMirror {
 		for (const local of unsent) {
 			const list = remoteLists.get(local.listId)!;
 			const remoteId = await this.provider.tasks.create({ ...local, listId: list });
+			const sent = this.content.snapshot(local);
 			run.tasks[remoteId] = {
 				local: local.id,
 				list,
-				base: this.content.snapshot(local),
+				base: sent,
+				mine: sent,
 				done: local.completed,
 			};
 			await this.link(local, remoteId, run);

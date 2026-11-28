@@ -247,6 +247,45 @@ describe("ProviderMirror", () => {
 	});
 });
 
+describe("content the hub has to change", () => {
+	it("shortens and names what it cannot hold, without writing that back", async () => {
+		const { hub, remote, mirror } = device();
+		const list = remote.addList("  ");
+		const task = remote.addTask({
+			listId: list.id,
+			title: " ",
+			note: "n".repeat(10_001),
+			steps: Array.from({ length: 101 }, () => ({ title: "s".repeat(257), completed: false })),
+		});
+		await mirror.run();
+		await mirror.run();
+		expect(hub.storedLists[0]!.name).toBe("Untitled");
+		expect(hub.storedTasks[0]!.title).toBe("Untitled");
+		expect(hub.storedTasks[0]!.note).toHaveLength(10_000);
+		expect(hub.storedTasks[0]!.steps).toHaveLength(100);
+		expect(hub.storedTasks[0]!.steps[0]!.title).toHaveLength(256);
+		expect(remote.writes()).toEqual([]);
+		remote.editTask(task.id, { title: "", completed: true });
+		remote.editList(list.id, { name: "" });
+		await mirror.run();
+		await mirror.run();
+		expect(hub.storedTasks[0]).toMatchObject({ title: "Untitled", completed: true });
+		expect(remote.writes()).toEqual([]);
+		hub.editTask(hub.storedTasks[0]!.id, () => ({ title: "Named" }));
+		await mirror.run();
+		expect(remote.task(task.id)).toMatchObject({ title: "Named" });
+		expect(remote.task(task.id).note).toHaveLength(10_000);
+	});
+
+	it("copes with a hub that does not keep what it is given", async () => {
+		const { hub, remote, mirror, ledger } = device();
+		hub.createTask = async () => undefined;
+		const task = remote.addTask();
+		await mirror.run();
+		expect((await ledger.load(ACCOUNT)).tasks[task.id]!.mine).toBe("");
+	});
+});
+
 describe("avoiding duplicates", () => {
 	async function twoDevices() {
 		const first = device();
@@ -317,7 +356,8 @@ describe("avoiding duplicates", () => {
 		expect(hub.storedTasks.map((task) => task.title).sort()).toEqual(["Eggs", "Eggs", "Milk"]);
 		expect(google.storedTasks).toHaveLength(3);
 		expect(todoist.storedTasks).toHaveLength(3);
-		expect(todoist.storedLists.map((list) => list.name)).toEqual(["Groceries"]);
+		expect(todoist.storedLists.map((list) => list.name)).toEqual([" groceries "]);
+		expect(todoist.writes().some((call) => call.startsWith("lists."))).toBe(false);
 	});
 
 	it("does not merge into lists owned by someone else or items already claimed", async () => {

@@ -1,12 +1,15 @@
-export interface ListLink {
-	readonly local: string;
+export interface Agreement {
 	readonly base: string;
+	readonly mine: string;
 }
 
-export interface TaskLink {
+export interface ListLink extends Agreement {
+	readonly local: string;
+}
+
+export interface TaskLink extends Agreement {
 	readonly local: string;
 	readonly list: string | null;
-	readonly base: string;
 	readonly done?: boolean;
 }
 

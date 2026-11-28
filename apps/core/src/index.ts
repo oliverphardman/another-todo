@@ -2,6 +2,7 @@ export * from "./auth/access-token";
 export * from "./auth/oauth-token-refresher";
 export * from "./errors";
 export * from "./http/provider-http";
+export * from "./mirror/content-limits";
 export * from "./mirror/link-store";
 export * from "./mirror/mirror-hub";
 export * from "./mirror/provider-mirror";
