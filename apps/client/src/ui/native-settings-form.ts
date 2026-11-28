@@ -17,6 +17,7 @@ export interface NativeSettingsContext {
 	readonly i18n: I18n;
 	readonly today: string;
 	readonly serverUrl: string;
+	readonly connectServer: (() => void) | null;
 	readonly accounts: AccountSettingsState;
 	readonly account: AccountAction | null;
 	readonly exportLists: (() => void) | null;
@@ -229,8 +230,26 @@ export class NativeSettingsForm {
 		};
 	}
 
-	private static server({ i18n, serverUrl, settings }: NativeSettingsContext): FieldSection {
+	private static server({
+		i18n,
+		serverUrl,
+		settings,
+		connectServer,
+	}: NativeSettingsContext): FieldSection {
 		const { server } = settings.get();
+		if (connectServer !== null) {
+			return {
+				key: "server",
+				title: i18n.t("settings.server"),
+				fields: [
+					{ row: { kind: "note", key: "server.device", label: i18n.t("settings.deviceOnly") } },
+					{
+						row: { kind: "action", key: "server.connect", label: i18n.t("settings.connectServer") },
+						apply: () => connectServer(),
+					},
+				],
+			};
+		}
 		return {
 			key: "server",
 			title: i18n.t("settings.server"),

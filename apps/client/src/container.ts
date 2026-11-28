@@ -65,6 +65,8 @@ import { createTokenStore } from "./storage/token-store";
 import { RealtimeClient, type SocketFactory, type SocketLike } from "./sync/realtime-client";
 import { SyncCoordinator } from "./sync/sync-coordinator";
 import { SyncEngine } from "./sync/sync-engine";
+import { LocalSyncEngine } from "./sync/local-sync-engine";
+import { AlwaysOnlineConnectivity } from "./state/always-online-connectivity";
 
 export interface Container {
 	readonly platform: string;
@@ -138,18 +140,37 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		config.authentication === "none",
 	);
 	const database = new LocalDatabase(dataStore);
+	const server: ServerControls = overrides.server ?? {
+		enforced: true,
+		change: async () => undefined,
+		connectServer: () => undefined,
+		uploaded: async () => undefined,
+		logOut: async () => undefined,
+	};
 	const provider = new AnotherToDoProvider(
 		new AuthorizedHttp(config.apiUrl, auth, overrides.fetcher),
 		config.providerLinks,
 	);
 	const connectivity = overrides.connectivity ?? new NetInfoConnectivity();
 	const settings = new AppSettings(dataStore, config.defaultSettings);
-	const sync = new SyncCoordinator(
-		new SyncEngine(database, provider, () => settings.get().server),
-		connectivity,
-		clock,
-		auth,
-	);
+	const sync = config.hosted
+		? new SyncCoordinator(
+				new SyncEngine(database, provider, () => settings.get().server),
+				connectivity,
+				clock,
+				auth,
+			)
+		: new SyncCoordinator(
+				new LocalSyncEngine(database),
+				new AlwaysOnlineConnectivity(),
+				clock,
+				auth,
+			);
+	sync.subscribe(() => {
+		if (config.hosted && sync.get().lastSyncedAt !== null && database.get().outbox.length === 0) {
+			void server.uploaded(config.serverUrl);
+		}
+	});
 	const photos = new PhotoLibrary(
 		overrides.photoGateway ??
 			new HttpPhotoGateway(
@@ -159,6 +180,7 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		overrides.photoPicker ?? new ExpoPhotoPicker(),
 		auth,
 		config.maxUploadBytes,
+		config.hosted,
 	);
 	const attachments = new TaskAttachments(
 		overrides.attachmentGateway ??
@@ -168,6 +190,7 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 			),
 		overrides.filePicker ?? new ExpoFilePicker(),
 		config.maxUploadBytes,
+		config.hosted,
 	);
 	const store = new TodoStore(
 		database,
@@ -219,11 +242,7 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		platform: overrides.platform,
 		settings,
 		config,
-		server: overrides.server ?? {
-			enforced: true,
-			change: async () => undefined,
-			logOut: async () => undefined,
-		},
+		server,
 		auth,
 		database,
 		store,

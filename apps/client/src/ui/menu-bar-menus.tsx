@@ -13,6 +13,7 @@ export interface MenuBarContext {
 	readonly deleteTasks: (taskIds: readonly string[]) => void;
 	readonly deleteList: (listId: string) => void;
 	readonly logOut: (() => void) | null;
+	readonly sharing: boolean;
 }
 
 export class MenuBarMenus {
@@ -94,6 +95,7 @@ export class MenuBarMenus {
 			deleteList,
 			exportList,
 			onRename: () => store.startRenaming(view.id),
+			sharing: context.sharing,
 		});
 		const shared = new Set(actions.map((entry) => entry.key));
 		const extras = options.filter((entry) => !shared.has(entry.key));

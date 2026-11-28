@@ -23,6 +23,7 @@ import {
 } from "./fakes";
 
 export const TEST_CONFIG: AppConfig = {
+	hosted: true,
 	apiUrl: "https://api.test",
 	authUrl: "https://auth.test",
 	clientId: "client",

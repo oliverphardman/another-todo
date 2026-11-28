@@ -35,7 +35,7 @@ export function NativeSettingsSync() {
 }
 
 function NativeSettingsWindow() {
-	const { settings, store, config } = useContainer();
+	const { settings, store, config, server } = useContainer();
 	const i18n = useI18n();
 	useObservable(settings);
 	const { today } = useObservable(store);
@@ -48,6 +48,7 @@ function NativeSettingsWindow() {
 		i18n,
 		today,
 		serverUrl: config.serverUrl,
+		connectServer: config.hosted ? null : () => server.connectServer(),
 		accounts,
 		account,
 		exportLists,

@@ -1,5 +1,5 @@
 import { Observable } from "../state/observable";
-import { AppConfigReader, type AppConfig, type BuildConfig } from "./app-config";
+import { AppConfigReader, DEVICE, type AppConfig, type BuildConfig } from "./app-config";
 import type { KeyValueStore } from "../storage/key-value-store";
 import { LocalData } from "../storage/local-data";
 import { ServerInfoLoader } from "./server-info";
@@ -14,6 +14,8 @@ export type ServerState =
 export interface ServerControls {
 	readonly enforced: boolean;
 	change(): Promise<void>;
+	connectServer(): void;
+	uploaded(url: string): Promise<void>;
 	logOut(): Promise<void>;
 }
 
@@ -50,6 +52,19 @@ export class ServerSession extends Observable<ServerState> implements ServerCont
 		await this.connectTo(url);
 	}
 
+	async useDevice(): Promise<void> {
+		await this.settings.chooseDevice();
+		await this.connectTo(DEVICE);
+	}
+
+	connectServer(): void {
+		this.set({ status: "needsUrl", invalid: false });
+	}
+
+	uploaded(url: string): Promise<void> {
+		return this.settings.uploaded(url);
+	}
+
 	async retry(): Promise<void> {
 		this.set({ status: "resolving" });
 		await this.start();
@@ -67,6 +82,11 @@ export class ServerSession extends Observable<ServerState> implements ServerCont
 
 	private async connectTo(url: string): Promise<void> {
 		this.set({ status: "resolving" });
+		if (url === DEVICE) {
+			await this.settings.claim(url);
+			this.set({ status: "ready", config: AppConfigReader.onDevice(this.build) });
+			return;
+		}
 		try {
 			const info = await this.loader.load(url);
 			await this.settings.claim(url);
@@ -86,7 +106,10 @@ export class ServerSessions {
 	): ServerSession {
 		return new ServerSession(
 			build,
-			new ServerSettings(data, build.enforcedServerUrl, () => LocalData.discard(data, tokens)),
+			new ServerSettings(data, build.enforcedServerUrl, {
+				discard: () => LocalData.discard(data, tokens),
+				upload: () => LocalData.upload(data),
+			}),
 			loader,
 		);
 	}

@@ -24,12 +24,16 @@ export class PhotoLibrary extends Observable<PhotoLibraryState> {
 		private readonly picker: PhotoPicker,
 		private readonly auth: Observable<AuthStatus>,
 		private readonly maxBytes?: number,
+		readonly available = true,
 	) {
 		super({ photos: [], busy: "idle", error: null });
 	}
 
 	start(): void {
 		this.stop();
+		if (!this.available) {
+			return;
+		}
 		this.unsubscribe = this.auth.subscribe(() => {
 			if (this.auth.get() === "signedIn") {
 				void this.refresh(true);
@@ -61,6 +65,9 @@ export class PhotoLibrary extends Observable<PhotoLibraryState> {
 	}
 
 	async refresh(quiet = false): Promise<void> {
+		if (!this.available) {
+			return;
+		}
 		if (!quiet && this.get().busy !== "uploading") {
 			this.set({ ...this.get(), busy: "loading", error: null });
 		}

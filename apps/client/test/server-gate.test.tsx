@@ -1,3 +1,4 @@
+import { ownedData } from "./support/owned-data";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { AppConfigReader } from "../src/config/app-config";
@@ -14,7 +15,7 @@ afterEach(cleanup);
 function setup(enforced: string | null, answer: () => Response | Promise<Response>) {
 	const session = new ServerSession(
 		AppConfigReader.read({}, undefined, undefined),
-		new ServerSettings(new MemoryKeyValueStore(), enforced, async () => undefined),
+		new ServerSettings(new MemoryKeyValueStore(), enforced, ownedData()),
 		new ServerInfoLoader(async () => answer()),
 	);
 	render(

@@ -1,3 +1,4 @@
+import { ownedData } from "./support/owned-data";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { EN_US, type MessageKey, type Messages } from "../src/i18n/en-us";
@@ -94,6 +95,8 @@ describe("every user-visible string comes from the message catalog", () => {
 			server: {
 				enforced: false,
 				change: async () => undefined,
+				connectServer: () => undefined,
+				uploaded: async () => undefined,
 				logOut: async () => undefined,
 			},
 		});
@@ -128,7 +131,7 @@ describe("every user-visible string comes from the message catalog", () => {
 	it("the server address prompt and its errors", async () => {
 		const session = new ServerSession(
 			AppConfigReader.read({}, undefined, undefined),
-			new ServerSettings(new MemoryKeyValueStore(), null, async () => undefined),
+			new ServerSettings(new MemoryKeyValueStore(), null, ownedData()),
 			new ServerInfoLoader(async () => new Response("{}", { status: 500 })),
 		);
 		render(

@@ -7,7 +7,7 @@ import { useObservable } from "./hooks";
 
 function addressOf(state: ServerState): string | null {
 	if (state.status === "ready") {
-		return state.config.serverUrl;
+		return state.config.serverUrl || null;
 	}
 	return state.status === "unreachable" ? state.url : null;
 }

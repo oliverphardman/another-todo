@@ -1,3 +1,4 @@
+import { ownedData } from "./support/owned-data";
 import { describe, expect, it, vi } from "vitest";
 import { InvalidServerUrlError, ServerSettings } from "../src/config/server-settings";
 import { MemoryKeyValueStore } from "../src/storage/key-value-store";
@@ -21,14 +22,14 @@ describe("ServerSettings", () => {
 
 	it("prefers the enforced server over the chosen one", async () => {
 		const store = new MemoryKeyValueStore();
-		const free = new ServerSettings(store, null, async () => undefined);
+		const free = new ServerSettings(store, null, ownedData());
 		expect(free.enforced).toBe(false);
 		expect(await free.current()).toBeNull();
 		expect(await free.choose("todo.example.com")).toBe("https://todo.example.com");
 		expect(await free.current()).toBe("https://todo.example.com");
 		await free.forget();
 		expect(await free.current()).toBeNull();
-		const locked = new ServerSettings(store, "https://demo.example.com", async () => undefined);
+		const locked = new ServerSettings(store, "https://demo.example.com", ownedData());
 		await locked.choose("other.example.com");
 		expect(locked.enforced).toBe(true);
 		expect(await locked.current()).toBe("https://demo.example.com");
@@ -36,7 +37,7 @@ describe("ServerSettings", () => {
 
 	it("discards local data only when the data belongs to another server", async () => {
 		const discard = vi.fn(async () => undefined);
-		const settings = new ServerSettings(new MemoryKeyValueStore(), null, discard);
+		const settings = new ServerSettings(new MemoryKeyValueStore(), null, ownedData(discard));
 		await settings.claim("https://a.example.com");
 		await settings.claim("https://a.example.com");
 		expect(discard).not.toHaveBeenCalled();

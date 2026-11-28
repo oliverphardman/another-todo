@@ -1,11 +1,46 @@
 import { AccountKeys, ACCOUNTS_KEY } from "../accounts/account-keys";
 import { AccountRegistry } from "../accounts/account-registry";
+import type { Operation } from "../sync/operation";
 import type { KeyValueStore } from "./key-value-store";
+import { LocalDatabase, type Snapshot } from "./local-database";
+
+type Change = Operation extends infer Each
+	? Each extends Operation
+		? Omit<Each, "opId" | "sending">
+		: never
+	: never;
 
 const DATA_KEYS = ["atd.snapshot", "atd.paneWidths", "atd.msLinks", "atd.msPrefs", ACCOUNTS_KEY];
 const TOKEN_KEYS = ["atd.tokens", "atd.msTokens"];
 
 export class LocalData {
+	static async upload(data: KeyValueStore): Promise<void> {
+		const database = new LocalDatabase(data);
+		await database.load();
+		await database.apply((snapshot) => ({
+			...snapshot,
+			outbox: LocalData.creations(snapshot),
+		}));
+	}
+
+	private static creations({ groups, lists, tasks, settings }: Snapshot): Operation[] {
+		const changes: Change[] = [
+			...groups.map((group): Change => ({ kind: "createGroup", group })),
+			...lists.flatMap((list): Change[] => [
+				{ kind: "createList", list },
+				...(list.groupId
+					? [{ kind: "setListGroup", listId: list.id, groupId: list.groupId } as const]
+					: []),
+				...(list.position === undefined
+					? []
+					: [{ kind: "moveList", listId: list.id, position: list.position } as const]),
+			]),
+			...tasks.map((task): Change => ({ kind: "createTask", task })),
+			...settings.map((entry): Change => ({ kind: "putSettings", settings: entry })),
+		];
+		return changes.map((change, index) => ({ ...change, opId: `upload-${index}` }));
+	}
+
 	static async discard(data: KeyValueStore, tokens: KeyValueStore): Promise<void> {
 		const accounts = AccountRegistry.parse((await data.get(ACCOUNTS_KEY)) ?? "[]");
 		await Promise.all([

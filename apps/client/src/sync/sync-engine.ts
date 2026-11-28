@@ -17,7 +17,11 @@ export interface SyncReport {
 	readonly rejected: number;
 }
 
-export class SyncEngine {
+export interface Synchronizer {
+	sync(): Promise<SyncReport>;
+}
+
+export class SyncEngine implements Synchronizer {
 	private running: Promise<SyncReport> | null = null;
 	private rerun = false;
 

@@ -215,7 +215,13 @@ describe("the macOS settings window", () => {
 	it("logs out, then asks to sign in again", async () => {
 		const logOut = vi.fn(async () => undefined);
 		const app = await start({
-			server: { enforced: false, change: async () => undefined, logOut },
+			server: {
+				enforced: false,
+				change: async () => undefined,
+				connectServer: () => undefined,
+				uploaded: async () => undefined,
+				logOut,
+			},
 		});
 		await native.change("account", "");
 		await vi.waitFor(() => expect(logOut).toHaveBeenCalledTimes(1));
@@ -226,7 +232,13 @@ describe("the macOS settings window", () => {
 	it("has no account button where there is nothing to leave", async () => {
 		await start({
 			config: { authentication: "none" },
-			server: { enforced: true, change: async () => undefined, logOut: async () => undefined },
+			server: {
+				enforced: true,
+				change: async () => undefined,
+				connectServer: () => undefined,
+				uploaded: async () => undefined,
+				logOut: async () => undefined,
+			},
 		});
 		expect(native.shown.sections.map((section) => section.key)).not.toContain("account");
 	});

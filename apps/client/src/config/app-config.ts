@@ -2,7 +2,10 @@ import type { IdentityProvider } from "../auth/authorization-server";
 
 export type Authentication = "none" | "password" | "external";
 
+export const DEVICE = "device";
+
 export interface AppConfig {
+	readonly hosted: boolean;
 	readonly serverUrl: string;
 	readonly apiUrl: string;
 	readonly authUrl: string;
@@ -80,6 +83,7 @@ export class AppConfigReader {
 	static compose(build: BuildConfig, serverUrl: string, info: ServerInfo): AppConfig {
 		const url = AppConfigReader.trimmed(serverUrl);
 		return {
+			hosted: true,
 			serverUrl: url,
 			apiUrl: url,
 			authUrl: AppConfigReader.trimmed(info.signIn?.url),
@@ -97,6 +101,23 @@ export class AppConfigReader {
 			defaultSettings: info.defaultSettings,
 			presetThemes: info.presetThemes,
 			providerLinks: info.providerLinks,
+		};
+	}
+
+	static onDevice(build: BuildConfig): AppConfig {
+		return {
+			...AppConfigReader.compose(build, "", {
+				authentication: "none",
+				providers: [],
+				notice: null,
+				realtimeUrl: "",
+				signIn: null,
+				maxUploadBytes: 0,
+				defaultSettings: null,
+				presetThemes: true,
+				providerLinks: false,
+			}),
+			hosted: false,
 		};
 	}
 

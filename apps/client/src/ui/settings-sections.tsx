@@ -162,10 +162,21 @@ export function AccountsSection() {
 }
 
 export function ServerSection() {
-	const { config, settings } = useContainer();
+	const { config, settings, server: controls } = useContainer();
 	const { t } = useI18n();
 	const palette = useTheme();
 	const { server } = useObservable(settings);
+	if (!config.hosted) {
+		return (
+			<SettingsSection title={t("settings.server")}>
+				<Note text={t("settings.deviceOnly")} />
+				<SettingsButton
+					label={t("settings.connectServer")}
+					onPress={() => controls.connectServer()}
+				/>
+			</SettingsSection>
+		);
+	}
 	return (
 		<SettingsSection title={t("settings.server")}>
 			<AppText size={14} style={{ marginBottom: 6 }}>

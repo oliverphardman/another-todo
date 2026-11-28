@@ -38,6 +38,7 @@ function UrlPrompt({ session, invalid }: { session: ServerSession; invalid: bool
 					</AppText>
 				) : null}
 				<BrandButton label={t("server.connect")} onPress={() => void session.connect(address)} />
+				<BrandButton label={t("server.device")} onPress={() => void session.useDevice()} />
 			</BrandIntro>
 		</CenteredScreen>
 	);

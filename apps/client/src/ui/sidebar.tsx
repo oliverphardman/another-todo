@@ -36,7 +36,7 @@ export interface SidebarProps {
 }
 
 export function Sidebar({ onSelected }: SidebarProps) {
-	const { store } = useContainer();
+	const { store, config } = useContainer();
 	const i18n = useI18n();
 	const { t } = i18n;
 	const palette = useTheme();
@@ -189,6 +189,7 @@ export function Sidebar({ onSelected }: SidebarProps) {
 			print,
 			deleteList,
 			exportList,
+			sharing: config.hosted,
 			onRename: () => {
 				store.startRenaming(viewId);
 				onSelected();
