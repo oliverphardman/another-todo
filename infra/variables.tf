@@ -128,6 +128,17 @@ variable "default_settings" {
   }
 }
 
+variable "cloud_sync_interval_minutes" {
+  type        = number
+  default     = 5
+  description = "How often the server syncs people's connected accounts (Cloud Sync); 0 turns it off. It is always off while enforced_username is set"
+
+  validation {
+    condition     = var.cloud_sync_interval_minutes >= 0 && var.cloud_sync_interval_minutes <= 1440 && floor(var.cloud_sync_interval_minutes) == var.cloud_sync_interval_minutes
+    error_message = "cloud_sync_interval_minutes must be a whole number from 0 to 1440."
+  }
+}
+
 variable "api_logging_enabled" {
   type        = bool
   default     = false

@@ -1,4 +1,7 @@
-import { createApplication, readConfig } from "./bootstrap";
+import { vaultProviders } from "./infrastructure/shared/aes-credential-vault";
+import { createApplication, readConfig, servicesFor } from "./bootstrap";
+import { CloudSyncScheduler } from "./composition/cloud-sync-scheduler";
+import { reportToStderr } from "./composition/report";
 import {
 	PlatformFactory,
 	ProviderDefaultsFor,
@@ -12,13 +15,22 @@ const port = readPort(process.env.PORT);
 const config = readConfig(process.env, publicUrlOf(process.env));
 
 const platform = new PlatformFactory(
-	ProviderRegistries.merge(localProviders, sharedProviders),
+	ProviderRegistries.merge(localProviders, sharedProviders, vaultProviders),
 	ProviderDefaultsFor.withEnforcedUser(LOCAL_DEFAULTS),
 ).create(process.env, config.publicUrl);
 
-export const server = createApplication(config, platform).listen(port, "0.0.0.0");
+const services = servicesFor(config, platform);
+
+const scheduler =
+	services.cloud === null
+		? null
+		: new CloudSyncScheduler(services.cloud.sync, config.cloudSyncMinutes, reportToStderr);
+
+export const server = createApplication(config, platform, services).listen(port, "0.0.0.0");
 platform.realtime.attach(server);
+scheduler?.start();
 
 process.once("SIGTERM", () => {
+	scheduler?.stop();
 	server.close();
 });

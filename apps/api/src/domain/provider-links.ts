@@ -15,6 +15,10 @@ export class ProviderLinks {
 		return record === undefined ? ProviderLinks.NONE : new ProviderLinks(record);
 	}
 
+	get values(): ProviderLinksRecord {
+		return this.links;
+	}
+
 	merge(value: unknown): ProviderLinks {
 		if (typeof value !== "object" || value === null || Array.isArray(value)) {
 			throw new ValidationError("providers must be an object");

@@ -1,3 +1,4 @@
+import { vaultProviders } from "./infrastructure/shared/aes-credential-vault";
 import { createApplication, readConfig } from "./bootstrap";
 import {
 	PlatformFactory,
@@ -12,7 +13,7 @@ const { host, port } = parseListenAddress(process.env.AWS_LAMBDA_HTTP_ENDPOINT);
 const config = readConfig(process.env);
 
 const platform = new PlatformFactory(
-	ProviderRegistries.merge(awsProviders, sharedProviders),
+	ProviderRegistries.merge(awsProviders, sharedProviders, vaultProviders),
 	ProviderDefaultsFor.withEnforcedUser(AWS_DEFAULTS),
 ).create(process.env, config.publicUrl);
 

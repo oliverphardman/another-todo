@@ -35,6 +35,8 @@ const SHAPE: Shape = {
 	menuStyle: oneOf("cozy", "compact"),
 	addTaskPosition: oneOf("top", "bottom"),
 	microsoft: { receive: flag, send: flag, intervalMinutes: wholeNumber(1, 1440) },
+	sync: { receive: flag, send: flag, intervalMinutes: wholeNumber(1, 1440) },
+	server: { receive: flag, send: flag },
 	lists: { all: flag, important: flag, planned: flag, completed: flag },
 	myDay: { yesterday: flag, dueToday: flag },
 };

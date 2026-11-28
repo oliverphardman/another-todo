@@ -10,6 +10,7 @@ export interface PublicConfig {
 	readonly signIn: SignIn | null;
 	readonly maxUploadBytes: number;
 	readonly defaultSettings: DefaultSettingsData;
+	readonly cloudSync: boolean;
 }
 
 export class ConfigController {

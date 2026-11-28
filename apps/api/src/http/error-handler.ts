@@ -3,6 +3,7 @@ import {
 	ForbiddenError,
 	NotFoundError,
 	UnauthorizedError,
+	UnavailableError,
 	ValidationError,
 } from "../domain/errors";
 
@@ -31,6 +32,9 @@ export class ErrorHandler {
 		}
 		if (error instanceof NotFoundError) {
 			return { status: 404, message: error.message };
+		}
+		if (error instanceof UnavailableError) {
+			return { status: 503, message: error.message };
 		}
 		const { status, message } = error as { status?: unknown; message?: unknown };
 		if (typeof status === "number" && status >= 400 && status < 500) {

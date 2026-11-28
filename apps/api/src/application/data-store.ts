@@ -1,4 +1,6 @@
 import type { AttachmentRepository } from "../domain/attachment-repository";
+import type { ConnectedAccountRepository } from "../domain/connected-account-repository";
+import type { SyncStateRepository } from "../domain/sync-state-repository";
 import type { GroupRepository } from "../domain/group-repository";
 import type { PhotoRepository } from "../domain/photo-repository";
 import type { ShareRepository } from "../domain/share-repository";
@@ -14,4 +16,6 @@ export interface DataStore {
 	readonly photos: PhotoRepository;
 	readonly attachments: AttachmentRepository;
 	readonly settings: ViewSettingsRepository;
+	readonly accounts: ConnectedAccountRepository;
+	readonly syncState: SyncStateRepository;
 }

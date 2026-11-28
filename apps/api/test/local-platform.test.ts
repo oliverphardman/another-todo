@@ -198,6 +198,7 @@ describe("enforced username", () => {
 			maxUploadBytes: 10485760,
 			presetThemes: true,
 			providerLinks: true,
+			cloudSync: true,
 			defaultSettings: {},
 		});
 		const login = await fetch(`${app.base}/auth/login`, {

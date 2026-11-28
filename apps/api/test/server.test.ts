@@ -39,6 +39,7 @@ describe("self-hosted server entry point", () => {
 			maxUploadBytes: 10485760,
 			presetThemes: true,
 			providerLinks: true,
+			cloudSync: true,
 			defaultSettings: {},
 		});
 		expect((await fetch(`${base}/tasks`)).status).toBe(401);
@@ -54,6 +55,14 @@ describe("self-hosted server entry point", () => {
 			expect((await fetch(`${base}${path}`)).status).toBe(404);
 		}
 		server.close();
+	});
+
+	it("runs without Cloud Sync when its interval is zero", async () => {
+		vi.stubEnv("CLOUD_SYNC_INTERVAL_MINUTES", "0");
+		const { server, base } = await start();
+		expect(await (await fetch(`${base}/config`)).json()).toMatchObject({ cloudSync: false });
+		process.emit("SIGTERM");
+		await vi.waitFor(() => expect(server.listening).toBe(false));
 	});
 
 	it("runs the demo configuration: enforced user and a notice", async () => {

@@ -152,6 +152,10 @@ export class Task {
 		return this.props.createdAt;
 	}
 
+	get providers(): ProviderLinks {
+		return this.props.providers;
+	}
+
 	rename(title: string): Task {
 		return new Task({ ...this.props, title: Task.validateTitle(title) });
 	}

@@ -2,6 +2,7 @@ import type { Server } from "node:http";
 import type { Router } from "express";
 import type { ChangeChannel } from "../application/change-channel";
 import type { DataStore } from "../application/data-store";
+import type { CredentialVault } from "../application/credential-vault";
 import type { MediaStorage } from "../application/media-storage";
 import type { UserDirectory } from "../application/user-directory";
 import type { Authenticator } from "../http/authenticator";
@@ -41,4 +42,5 @@ export interface Platform {
 	readonly media: Media;
 	readonly identity: Identity;
 	readonly realtime: Realtime;
+	readonly vault: CredentialVault | null;
 }

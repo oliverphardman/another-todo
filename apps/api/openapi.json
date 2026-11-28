@@ -655,7 +655,8 @@
 										"maxUploadBytes",
 										"defaultSettings",
 										"presetThemes",
-										"providerLinks"
+										"providerLinks",
+										"cloudSync"
 									],
 									"properties": {
 										"authentication": {
@@ -714,6 +715,10 @@
 										"providerLinks": {
 											"type": "boolean",
 											"description": "Whether the server stores the providers map of tasks, lists and groups"
+										},
+										"cloudSync": {
+											"type": "boolean",
+											"description": "Whether the server can keep provider accounts in step on the clients' behalf"
 										}
 									}
 								}
@@ -922,6 +927,125 @@
 				"responses": {
 					"204": {
 						"description": "Deleted"
+					},
+					"default": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			}
+		},
+		"/accounts": {
+			"get": {
+				"operationId": "listAccounts",
+				"summary": "List the accounts the server keeps in step (Cloud Sync)",
+				"responses": {
+					"200": {
+						"description": "Connected accounts",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/AccountCollection"
+								}
+							}
+						}
+					},
+					"default": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			},
+			"post": {
+				"operationId": "connectAccount",
+				"summary": "Connect an account, or sign an existing one in again",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ConnectAccount"
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "The connected account",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Account"
+								}
+							}
+						}
+					},
+					"default": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			}
+		},
+		"/accounts/sync": {
+			"post": {
+				"operationId": "syncAccounts",
+				"summary": "Sync every connected account now",
+				"responses": {
+					"200": {
+						"description": "Connected accounts after syncing",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/AccountCollection"
+								}
+							}
+						}
+					},
+					"default": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			}
+		},
+		"/accounts/{id}": {
+			"parameters": [
+				{
+					"$ref": "#/components/parameters/ResourceId"
+				}
+			],
+			"patch": {
+				"operationId": "changeAccount",
+				"summary": "Choose what travels to and from an account",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ChangeAccount"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The account",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Account"
+								}
+							}
+						}
+					},
+					"default": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			},
+			"delete": {
+				"operationId": "disconnectAccount",
+				"summary": "Disconnect an account, keeping the tasks",
+				"responses": {
+					"204": {
+						"description": "Disconnected"
 					},
 					"default": {
 						"$ref": "#/components/responses/Error"
@@ -1714,6 +1838,36 @@
 								"type": "boolean"
 							}
 						}
+					},
+					"sync": {
+						"type": "object",
+						"additionalProperties": false,
+						"properties": {
+							"receive": {
+								"type": "boolean"
+							},
+							"send": {
+								"type": "boolean"
+							},
+							"intervalMinutes": {
+								"type": "integer",
+								"minimum": 1,
+								"maximum": 1440
+							}
+						},
+						"description": "What a newly added account starts with, and how often accounts sync"
+					},
+					"server": {
+						"type": "object",
+						"additionalProperties": false,
+						"properties": {
+							"receive": {
+								"type": "boolean"
+							},
+							"send": {
+								"type": "boolean"
+							}
+						}
 					}
 				}
 			},
@@ -1973,6 +2127,157 @@
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 1024
+				}
+			},
+			"Account": {
+				"type": "object",
+				"required": [
+					"id",
+					"kind",
+					"receive",
+					"send",
+					"status",
+					"lastSyncedAt",
+					"createdAt"
+				],
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"kind": {
+						"type": "string",
+						"enum": [
+							"microsoft",
+							"todoist",
+							"google"
+						]
+					},
+					"receive": {
+						"type": "boolean"
+					},
+					"send": {
+						"type": "boolean"
+					},
+					"status": {
+						"type": "string",
+						"enum": [
+							"idle",
+							"failed",
+							"signInRequired"
+						]
+					},
+					"lastSyncedAt": {
+						"type": "string",
+						"format": "date-time",
+						"nullable": true
+					},
+					"createdAt": {
+						"type": "string",
+						"format": "date-time"
+					}
+				}
+			},
+			"AccountCollection": {
+				"type": "object",
+				"required": [
+					"accounts"
+				],
+				"properties": {
+					"accounts": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Account"
+						}
+					}
+				}
+			},
+			"ProviderCredentials": {
+				"type": "object",
+				"description": "Sign-in details of an account. They are stored encrypted and never returned",
+				"required": [
+					"kind"
+				],
+				"additionalProperties": false,
+				"properties": {
+					"kind": {
+						"type": "string",
+						"enum": [
+							"microsoft",
+							"todoist",
+							"google"
+						]
+					},
+					"token": {
+						"type": "string",
+						"maxLength": 4096,
+						"description": "A Todoist API token"
+					},
+					"clientId": {
+						"type": "string",
+						"maxLength": 512
+					},
+					"clientSecret": {
+						"type": "string",
+						"maxLength": 512
+					},
+					"tokens": {
+						"type": "object",
+						"required": [
+							"accessToken",
+							"expiresAt"
+						],
+						"additionalProperties": false,
+						"properties": {
+							"accessToken": {
+								"type": "string",
+								"maxLength": 16384
+							},
+							"refreshToken": {
+								"type": "string",
+								"nullable": true,
+								"maxLength": 16384
+							},
+							"expiresAt": {
+								"type": "number"
+							}
+						}
+					}
+				}
+			},
+			"ConnectAccount": {
+				"type": "object",
+				"required": [
+					"credentials"
+				],
+				"additionalProperties": false,
+				"properties": {
+					"id": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}$",
+						"description": "Optional client generated id that makes connecting idempotent"
+					},
+					"receive": {
+						"type": "boolean"
+					},
+					"send": {
+						"type": "boolean"
+					},
+					"credentials": {
+						"$ref": "#/components/schemas/ProviderCredentials"
+					}
+				}
+			},
+			"ChangeAccount": {
+				"type": "object",
+				"minProperties": 1,
+				"additionalProperties": false,
+				"properties": {
+					"receive": {
+						"type": "boolean"
+					},
+					"send": {
+						"type": "boolean"
+					}
 				}
 			}
 		}

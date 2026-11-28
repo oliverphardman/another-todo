@@ -81,6 +81,10 @@ export class TodoList {
 		return this.fields.groupId;
 	}
 
+	get providers(): ProviderLinks {
+		return this.fields.providers;
+	}
+
 	rename(name: string): TodoList {
 		return new TodoList({ ...this.fields, name: TodoList.validateName(name) });
 	}
