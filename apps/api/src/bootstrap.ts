@@ -1,4 +1,4 @@
-import express, { type Express, type RequestHandler, type Router } from "express";
+import express, { type Express, type RequestHandler } from "express";
 import * as OpenApiValidator from "express-openapi-validator";
 import type { OpenAPIV3 } from "express-openapi-validator/dist/framework/types";
 import spec from "../openapi.json";
@@ -81,7 +81,6 @@ export function createApp(
 		readonly media: Pick<Media, "router">;
 		readonly realtime: Pick<Realtime, "endpoint">;
 	},
-	web: Router | null = null,
 ): Express {
 	const { identity, media, realtime } = platform;
 	const app = express();
@@ -104,9 +103,6 @@ export function createApp(
 	}
 	if (media.router !== null) {
 		app.use(media.router);
-	}
-	if (web !== null) {
-		app.use(web);
 	}
 	app.use(
 		["/tasks", "/lists", "/groups", "/view-settings", "/photos", "/mcp"],
@@ -180,11 +176,7 @@ export function createServices(
 	};
 }
 
-export function createApplication(
-	config: ApiConfig,
-	platform: Platform,
-	web: Router | null = null,
-): Express {
+export function createApplication(config: ApiConfig, platform: Platform): Express {
 	return createApp(
 		config,
 		createServices(
@@ -195,6 +187,5 @@ export function createApplication(
 			config.maxUploadBytes,
 		),
 		platform,
-		web,
 	);
 }

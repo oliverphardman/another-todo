@@ -1,10 +1,6 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
-import { WebHost } from "../src/http/web-host";
 import { UPLOAD_SECONDS } from "../src/infrastructure/local/disk-media";
 import { bearer, login, startLocalApp, type LocalApp } from "./support/local-app";
 
@@ -210,38 +206,5 @@ describe("enforced username", () => {
 			body: JSON.stringify({ username: "a", password: "b" }),
 		});
 		expect(login.status).toBe(404);
-	});
-});
-
-describe("web host", () => {
-	function site(withIndex = true): string {
-		const directory = mkdtempSync(join(tmpdir(), "atd-web-"));
-		if (withIndex) {
-			writeFileSync(join(directory, "index.html"), "<html>app</html>");
-		}
-		mkdirSync(join(directory, "assets"));
-		writeFileSync(join(directory, "assets", "app.js"), "console.log(1)");
-		return directory;
-	}
-
-	it("serves the built client, falls back to the index and exposes the runtime config", async () => {
-		const web = new WebHost(site(), { serverUrl: "https://todo.example.com", enforced: true });
-		const app = await startLocalApp({}, web.router());
-		expect(await (await fetch(`${app.base}/`)).text()).toBe("<html>app</html>");
-		expect(await (await fetch(`${app.base}/auth/callback`)).text()).toBe("<html>app</html>");
-		expect(await (await fetch(`${app.base}/assets/app.js`)).text()).toBe("console.log(1)");
-		const runtime = await fetch(`${app.base}/runtime-config.js`);
-		expect(runtime.headers.get("content-type")).toContain("javascript");
-		expect(await runtime.text()).toBe(
-			'window.__ATD_CONFIG__ = {"serverUrl":"https://todo.example.com","enforced":true};',
-		);
-		expect((await fetch(`${app.base}/tasks`)).status).toBe(401);
-		expect((await fetch(`${app.base}/config`)).status).toBe(200);
-	});
-
-	it("leaves unknown paths to the API when there is no index", async () => {
-		const web = new WebHost(site(false), { serverUrl: "", enforced: true });
-		const app = await startLocalApp({}, web.router());
-		expect((await fetch(`${app.base}/anything`)).status).toBe(404);
 	});
 });

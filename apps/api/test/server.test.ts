@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -47,24 +47,12 @@ describe("self-hosted server entry point", () => {
 		await vi.waitFor(() => expect(server.listening).toBe(false));
 	});
 
-	it("hosts the web client when WEB_DIR is set", async () => {
-		const web = mkdtempSync(join(tmpdir(), "atd-site-"));
-		writeFileSync(join(web, "index.html"), "<html>app</html>");
-		vi.stubEnv("WEB_DIR", web);
-		vi.stubEnv("ENFORCED_SERVER_URL", "https://todo.example.com");
+	it("is headless: it serves no web app, even when told where one is", async () => {
+		vi.stubEnv("WEB_DIR", directory);
 		const { server, base } = await start();
-		expect(await (await fetch(`${base}/`)).text()).toBe("<html>app</html>");
-		expect(await (await fetch(`${base}/runtime-config.js`)).text()).toContain(
-			'"serverUrl":"https://todo.example.com"',
-		);
-		server.close();
-	});
-
-	it("hosts the web client on the server's own origin by default", async () => {
-		const web = mkdtempSync(join(tmpdir(), "atd-site-"));
-		vi.stubEnv("WEB_DIR", web);
-		const { server, base } = await start();
-		expect(await (await fetch(`${base}/runtime-config.js`)).text()).toContain('"serverUrl":""');
+		for (const path of ["/", "/index.html", "/runtime-config.js"]) {
+			expect((await fetch(`${base}${path}`)).status).toBe(404);
+		}
 		server.close();
 	});
 

@@ -1,24 +1,19 @@
 FROM node:24-slim AS build
 RUN npm install --global pnpm@11
 WORKDIR /repo
+COPY apps/core/package.json apps/core/pnpm-lock.yaml apps/core/pnpm-workspace.yaml apps/core/
 COPY apps/api/package.json apps/api/pnpm-lock.yaml apps/api/pnpm-workspace.yaml apps/api/
 RUN pnpm --dir apps/api install --frozen-lockfile
-COPY apps/client/package.json apps/client/pnpm-lock.yaml apps/client/pnpm-workspace.yaml apps/client/
-COPY apps/client/patches apps/client/patches
-RUN pnpm --dir apps/client install --frozen-lockfile
+COPY apps/core apps/core
 COPY apps/api apps/api
-COPY apps/client apps/client
 RUN pnpm --dir apps/api run build
-RUN pnpm --dir apps/client run build
 
 FROM node:24-slim
 WORKDIR /app
 COPY --from=build /repo/apps/api/dist/server.mjs ./server.mjs
-COPY --from=build /repo/apps/client/dist ./web
 ENV NODE_ENV=production \
     PORT=3000 \
-    DATA_DIR=/data \
-    WEB_DIR=/app/web
+    DATA_DIR=/data
 RUN mkdir /data && chown node:node /data
 VOLUME /data
 EXPOSE 3000
