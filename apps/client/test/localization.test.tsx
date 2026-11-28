@@ -382,8 +382,8 @@ describe("every user-visible string comes from the message catalog", () => {
 		});
 		for (const key of [
 			"settings.appearance",
-			"settings.microsoft",
-			"settings.msSignIn",
+			"settings.accounts",
+			"accounts.intro",
 			"settings.server",
 			"settings.showLists",
 			"settings.yesterdayHint",
@@ -393,7 +393,6 @@ describe("every user-visible string comes from the message catalog", () => {
 		byLabel("settings.close");
 		byLabel("settings.taskPreview");
 		byLabel("settings.menuPreview");
-		byLabel("settings.msInterval");
 		byLabel("signOut.button");
 		expect(unlocalized()).toEqual([]);
 	});

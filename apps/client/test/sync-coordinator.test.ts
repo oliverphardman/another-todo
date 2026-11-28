@@ -1,9 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-	AuthRequiredError,
-	ProviderRejectedError,
-	ProviderUnavailableError,
-} from "../src/providers/errors";
+import { AuthRequiredError, ProviderRejectedError, ProviderUnavailableError } from "@atd/core";
 import type { AuthStatus } from "../src/auth/authentication-service";
 import { Observable } from "../src/state/observable";
 import { MemoryKeyValueStore } from "../src/storage/key-value-store";

@@ -1,4 +1,5 @@
 import { useI18n } from "../i18n/i18n-context";
+import { AccountHost } from "./account-host";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Keyboard, useWindowDimensions, View } from "react-native";
 import type { IdentityProvider } from "../auth/authorization-server";
@@ -62,15 +63,17 @@ export function AppShell({ providers }: AppShellProps) {
 		<ConfirmHost>
 			<ContextMenuHost>
 				<ExportHost>
-					<SettingsHost>
-						<MenuBarSync />
-						<NativeSettingsSync />
-						<KeyboardSafe>
-							<NoticeBanner>
-								<MainLayout />
-							</NoticeBanner>
-						</KeyboardSafe>
-					</SettingsHost>
+					<AccountHost>
+						<SettingsHost>
+							<MenuBarSync />
+							<NativeSettingsSync />
+							<KeyboardSafe>
+								<NoticeBanner>
+									<MainLayout />
+								</NoticeBanner>
+							</KeyboardSafe>
+						</SettingsHost>
+					</AccountHost>
 				</ExportHost>
 			</ContextMenuHost>
 		</ConfirmHost>
@@ -88,21 +91,21 @@ function MainLayout() {
 		Keyboard.dismiss();
 		setSidebarOpen(open);
 	};
-	const { microsoft } = useContainer();
-	const microsoftStatus = useObservable(microsoft);
+	const { microsoftOffer } = useContainer();
+	const offered = useObservable(microsoftOffer);
 	const confirm = useConfirm();
 	const { t } = useI18n();
 	useEffect(() => {
-		if (microsoftStatus === "offered") {
+		if (offered) {
 			void confirm({
 				title: t("ms.consentTitle"),
 				body: t("ms.consentBody"),
 				confirmLabel: t("ms.consentConfirm"),
 				cancelLabel: t("ms.consentDecline"),
 				destructive: false,
-			}).then((accepted) => (accepted ? microsoft.accept() : microsoft.decline()));
+			}).then((accepted) => (accepted ? microsoftOffer.accept() : microsoftOffer.decline()));
 		}
-	}, [microsoftStatus]);
+	}, [offered]);
 	const task = store.selectedTask;
 	const lastTask = useRef<Task | null>(null);
 	if (task !== null) {

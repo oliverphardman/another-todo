@@ -1,6 +1,6 @@
-import type { KeyValueStore } from "../../storage/key-value-store";
-import type { EarlierLinks, Links } from "../../sync/link-ledger";
-import { MicrosoftTaskId } from "./microsoft-task-id";
+import { ListTaskId, ProviderIds, type Links } from "@atd/core";
+import type { KeyValueStore } from "../storage/key-value-store";
+import type { EarlierLinks } from "./link-ledger";
 
 interface LegacyLinks {
 	readonly lists?: Readonly<Record<string, { local: string | null; name: string }>>;
@@ -33,25 +33,29 @@ export class LegacyMicrosoftLinks implements EarlierLinks {
 		return {
 			lists: Object.fromEntries(
 				Object.entries(lists).flatMap(([id, { local, name }]) =>
-					local === null ? [] : [[id, { local, base: name }]],
+					local === null ? [] : [[id, { local, base: name, mine: name }]],
 				),
 			),
 			tasks: Object.fromEntries(
-				Object.entries(tasks).map(([id, { list, local, base }]) => [
-					new MicrosoftTaskId(list, id).toString(),
-					{
-						local,
-						list: lists[list]?.local === null ? null : list,
-						base: LegacyMicrosoftLinks.snapshot(base),
-					},
-				]),
+				Object.entries(tasks).map(([id, { list, local, base }]) => {
+					const agreed = LegacyMicrosoftLinks.digest(base);
+					return [
+						new ListTaskId(list, id).toString(),
+						{
+							local,
+							list: lists[list]?.local === null ? null : list,
+							base: agreed,
+							mine: agreed,
+						},
+					];
+				}),
 			),
 		};
 	}
 
-	private static snapshot(base: string): string {
+	private static digest(base: string): string {
 		const values = JSON.parse(base) as unknown[];
 		values[IMPORTANT] = values[IMPORTANT] === true ? "high" : "normal";
-		return JSON.stringify(values);
+		return ProviderIds.digest(JSON.stringify(values));
 	}
 }

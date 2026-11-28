@@ -1,11 +1,11 @@
-import type { ProviderLinks } from "../../domain/provider-links";
+import type { ProviderLinks } from "@atd/core";
 import type { TodoListData } from "../../domain/todo-list";
 import type { components } from "../../generated/api";
-import type { CompleteListRepository } from "../todo-provider";
+import type { ListRepository } from "../todo-provider";
 import type { AnotherToDoClient } from "./another-todo-client";
 import type { AnotherToDoLinks } from "./another-todo-links";
 
-export class AnotherToDoListRepository implements CompleteListRepository {
+export class AnotherToDoListRepository implements ListRepository {
 	constructor(
 		private readonly client: AnotherToDoClient,
 		private readonly links: AnotherToDoLinks,

@@ -44,12 +44,18 @@ describe("ProviderFactory", () => {
 		]);
 	});
 
+	it("renews without anywhere to save", async () => {
+		const server = new FakeGoogleServer();
+		const factory = new ProviderFactory(new FixedClock(), async (url, init) =>
+			url.includes("oauth2") ? json({ access_token: "new" }) : server.fetcher(url, init),
+		);
+		const subject = factory.create({ kind: "google", clientId: "app", tokens: expired });
+		expect(await subject.lists.all()).toEqual([]);
+	});
+
 	it("uses the global fetch by default", () => {
 		for (const kind of PROVIDER_KINDS) {
-			const subject = new ProviderFactory(new FixedClock()).create(
-				credentials[kind],
-				async () => undefined,
-			);
+			const subject = new ProviderFactory(new FixedClock()).create(credentials[kind]);
 			expect(subject.taskFields).toContain("title");
 		}
 	});

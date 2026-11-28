@@ -31,7 +31,6 @@ export interface RenderOptions {
 	readonly locale?: string;
 	readonly motion?: Motion;
 	readonly accessToken?: string;
-	readonly microsoftAvailable?: boolean;
 	readonly config?: Partial<AppConfig>;
 	readonly server?: ServerControls;
 	readonly saved?: Readonly<Record<string, string>>;
@@ -44,7 +43,6 @@ export async function renderApp(options: RenderOptions = {}) {
 	const test = createTestContainer(
 		options.respond,
 		options.motion,
-		options.microsoftAvailable,
 		options.config,
 		options.server,
 		options.platform,
@@ -54,6 +52,7 @@ export async function renderApp(options: RenderOptions = {}) {
 	}
 	await test.container.paneWidths.load();
 	await test.container.settings.load();
+	await test.container.registry.load();
 	if (options.accessToken !== undefined) {
 		test.authorizationServer.authorizeResult = {
 			accessToken: options.accessToken,
@@ -61,7 +60,7 @@ export async function renderApp(options: RenderOptions = {}) {
 			expiresAt: Date.now() + 3_600_000,
 		};
 	}
-	const unwatchMicrosoft = test.container.microsoft.watch();
+	const unwatchOffer = test.container.microsoftOffer.watch();
 	if (options.signedIn !== false) {
 		await test.container.auth.signIn();
 	} else if (options.restore !== false) {
@@ -84,8 +83,8 @@ export async function renderApp(options: RenderOptions = {}) {
 		...test,
 		stop: () => {
 			test.container.sync.stop();
-			unwatchMicrosoft();
-			test.container.microsoft.stop();
+			unwatchOffer();
+			test.container.accounts.stop();
 		},
 	} as ReturnType<typeof render> & TestContainer & { stop: () => void };
 }

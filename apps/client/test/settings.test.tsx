@@ -1,7 +1,6 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { Platform } from "react-native";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { microsoftAccessToken } from "./support/fake-microsoft";
+import { afterEach, describe, expect, it } from "vitest";
 import { renderApp } from "./support/render-app";
 
 const original = Platform.OS;
@@ -269,96 +268,5 @@ describe("My Day", () => {
 		expect(screen.getByText("Due now")).toBeTruthy();
 		await press(box);
 		expect(checked(box)).toBe("true");
-	});
-});
-
-describe("Microsoft To Do settings", () => {
-	const RECEIVE = "Receive tasks and updates from To Do";
-	const SEND = "Send tasks and updates to To Do";
-	const SIGN_IN = "Sign out then sign in with a Microsoft account to use these features";
-	const microsoft = { accessToken: microsoftAccessToken() };
-
-	it("are greyed out without a Microsoft account", async () => {
-		const app = await start();
-		const settings = await openSettings();
-		expect(settings.getByText(SIGN_IN)).toBeTruthy();
-		for (const name of [RECEIVE, SEND]) {
-			const box = settings.getByLabelText(name);
-			expect(box.getAttribute("aria-disabled")).toBe("true");
-			expect(checked(box)).toBe("false");
-			await press(box);
-		}
-		expect((settings.getByLabelText("Minutes between syncs") as HTMLInputElement).readOnly).toBe(
-			true,
-		);
-		expect(app.microsoftAuthorizer.authorizeCalls).toBe(0);
-		expect(app.container.settings.get().microsoft.receive).toBe(true);
-	});
-
-	it("explain when this app cannot sync at all", async () => {
-		await start({ ...microsoft, microsoftAvailable: false });
-		const settings = await openSettings();
-		expect(
-			settings.getByText("These features are not available here. Use a desktop or mobile app."),
-		).toBeTruthy();
-	});
-
-	it("connect in the chosen direction, then switch each direction on its own", async () => {
-		const app = await start(microsoft);
-		await press(screen.getByLabelText("Not now"));
-		const accept = vi.spyOn(app.container.microsoft, "accept");
-		const settings = await openSettings();
-		expect(settings.queryByText(SIGN_IN)).toBeNull();
-		await press(settings.getByLabelText(RECEIVE));
-		expect(accept).toHaveBeenCalledTimes(1);
-		await vi.waitFor(() => expect(checked(settings.getByLabelText(RECEIVE))).toBe("true"));
-		expect(checked(settings.getByLabelText(SEND))).toBe("false");
-		await press(settings.getByLabelText(SEND));
-		await press(settings.getByLabelText(RECEIVE));
-		expect(app.container.settings.get().microsoft).toMatchObject({ receive: false, send: true });
-		expect(accept).toHaveBeenCalledTimes(1);
-	});
-
-	it("connects for sending alone", async () => {
-		const app = await start(microsoft);
-		await press(screen.getByLabelText("Not now"));
-		const settings = await openSettings();
-		await press(settings.getByLabelText(SEND));
-		expect(app.container.settings.get().microsoft).toMatchObject({ receive: false, send: true });
-	});
-
-	it("takes a whole number of minutes", async () => {
-		const app = await start(microsoft);
-		await press(screen.getByLabelText("Not now"));
-		const settings = await openSettings();
-		const field = settings.getByLabelText("Minutes between syncs") as HTMLInputElement;
-		const enter = (value: string) => {
-			fireEvent.change(field, { target: { value } });
-			fireEvent.keyDown(field, { key: "Enter" });
-		};
-		expect(field.value).toBe("2");
-		enter("1x5");
-		expect(app.container.settings.get().microsoft.intervalMinutes).toBe(15);
-		enter("");
-		expect(field.value).toBe("15");
-		fireEvent.change(field, { target: { value: "0" } });
-		fireEvent.blur(field);
-		expect(app.container.settings.get().microsoft.intervalMinutes).toBe(1);
-		expect(field.value).toBe("1");
-		enter("99999");
-		expect(field.value).toBe("1440");
-	});
-
-	it("ignores the answer once the window has closed", async () => {
-		const app = await start(microsoft);
-		await press(screen.getByLabelText("Not now"));
-		let answer!: (value: "eligible") => void;
-		vi.spyOn(app.container.microsoft, "eligibility").mockReturnValue(
-			new Promise((resolve) => (answer = resolve)),
-		);
-		const settings = await openSettings();
-		await press(settings.getByLabelText("Close settings"));
-		await act(async () => answer("eligible"));
-		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 });

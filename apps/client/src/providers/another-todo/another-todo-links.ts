@@ -1,4 +1,4 @@
-import type { ProviderLinks } from "../../domain/provider-links";
+import type { ProviderLinks } from "@atd/core";
 
 export const ANOTHER_TODO_PROVIDER_ID = "a7d0a1c4-5b2e-4f7a-9c31-2e8b6d40f1aa";
 

@@ -8,6 +8,8 @@ const browser = vi.hoisted(() => ({ maybeCompleteAuthSession: vi.fn() }));
 vi.mock("expo", () => expo);
 vi.mock("expo-web-browser", () => browser);
 import App from "../App";
+import { AccountRegistry } from "../src/accounts/account-registry";
+import { AccountSync } from "../src/accounts/account-sync";
 import { setViewport } from "./support/render-app";
 
 const serverAnswer = (authentication: string) =>
@@ -60,6 +62,26 @@ describe("App", () => {
 		expect(screen.queryByLabelText("Server address")).toBeNull();
 		expect(screen.queryByLabelText("Sign in")).toBeNull();
 		unmount();
+	});
+});
+
+describe("closing early", () => {
+	it("starts no account syncing when it closes while still loading", async () => {
+		vi.stubEnv("EXPO_PUBLIC_ENFORCED_SERVER_URL", "https://demo.example.com");
+		vi.stubGlobal("fetch", serverAnswer("none"));
+		const started = vi.spyOn(AccountSync.prototype, "start");
+		let finish!: () => void;
+		const loading = vi
+			.spyOn(AccountRegistry.prototype, "load")
+			.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+		const { unmount } = render(<App />);
+		await waitFor(() => expect(loading).toHaveBeenCalled());
+		unmount();
+		await act(async () => finish());
+		await act(() => new Promise((resolve) => setTimeout(resolve)));
+		expect(started).not.toHaveBeenCalled();
+		started.mockRestore();
+		loading.mockRestore();
 	});
 });
 

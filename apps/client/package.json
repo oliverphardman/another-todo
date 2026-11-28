@@ -18,6 +18,7 @@
 		"pods": "pod install --project-directory=macos"
 	},
 	"dependencies": {
+		"@atd/core": "link:../core",
 		"@react-native-async-storage/async-storage": "^2.2.0",
 		"@react-native-community/datetimepicker": "8.6.0",
 		"@react-native-community/netinfo": "^11.4.1",

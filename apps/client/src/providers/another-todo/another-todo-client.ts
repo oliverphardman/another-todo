@@ -1,6 +1,6 @@
 import type { AuthorizedHttp } from "../../api/authorized-http";
 import { ApiError, NetworkError } from "../../api/errors";
-import { AuthRequiredError, ProviderRejectedError, ProviderUnavailableError } from "../errors";
+import { AuthRequiredError, ProviderRejectedError, ProviderUnavailableError } from "@atd/core";
 
 export class AnotherToDoClient {
 	constructor(private readonly http: AuthorizedHttp) {}

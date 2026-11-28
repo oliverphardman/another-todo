@@ -1,7 +1,7 @@
 import type { SoundPlayer } from "../audio/sound-player";
 import { DueDay } from "../domain/due-day";
 import type { Clock, IdGenerator } from "../domain/ports";
-import type { ProviderLinks } from "../domain/provider-links";
+import type { ProviderLinks } from "@atd/core";
 import { Recurrence, type RepeatRule } from "../domain/recurrence";
 import { Task, type TaskChanges } from "../domain/task";
 import { TaskSorter } from "../domain/task-sorter";

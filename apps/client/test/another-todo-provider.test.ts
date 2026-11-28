@@ -3,11 +3,7 @@ import { AuthorizedHttp, type Fetcher, type TokenProvider } from "../src/api/aut
 import { ApiError, NetworkError } from "../src/api/errors";
 import { ANOTHER_TODO_PROVIDER_ID } from "../src/providers/another-todo/another-todo-links";
 import { AnotherToDoProvider } from "../src/providers/another-todo/another-todo-provider";
-import {
-	AuthRequiredError,
-	ProviderRejectedError,
-	ProviderUnavailableError,
-} from "../src/providers/errors";
+import { AuthRequiredError, ProviderRejectedError, ProviderUnavailableError } from "@atd/core";
 import { taskData } from "./support/fakes";
 
 interface Recorded {
@@ -235,17 +231,6 @@ describe("AnotherToDoProvider", () => {
 	it("leaves unexpected errors alone", async () => {
 		const provider = connect(async () => new Response("not json", { status: 200 }));
 		await expect(provider.tasks.all()).rejects.toBeInstanceOf(SyntaxError);
-	});
-
-	it("adds its own id to the links of everything it returns", async () => {
-		const { provider } = setup(() =>
-			json({ tasks: [taskData({ id: "t", providers: { other: "x" } })] }),
-		);
-		expect((await provider.tasks.all())[0]!.providers).toEqual({
-			other: "x",
-			[ANOTHER_TODO_PROVIDER_ID]: "t",
-		});
-		expect(await provider.identify()).toBe(ANOTHER_TODO_PROVIDER_ID);
 	});
 
 	it("sends other providers' ids, never its own", async () => {

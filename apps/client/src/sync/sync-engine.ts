@@ -1,8 +1,10 @@
 import {
 	AuthRequiredError,
+	BOTH_WAYS,
 	ProviderRejectedError,
 	ProviderUnavailableError,
-} from "../providers/errors";
+	type SyncDirection,
+} from "@atd/core";
 import type { CompleteTodoProvider } from "../providers/todo-provider";
 import type { LocalDatabase } from "../storage/local-database";
 import type { Operation } from "./operation";
@@ -22,6 +24,7 @@ export class SyncEngine {
 	constructor(
 		private readonly database: LocalDatabase,
 		private readonly provider: CompleteTodoProvider,
+		private readonly direction: () => SyncDirection = () => BOTH_WAYS,
 	) {}
 
 	sync(): Promise<SyncReport> {
@@ -50,8 +53,13 @@ export class SyncEngine {
 		const counter = { rejected: 0 };
 		try {
 			await this.releaseStaleClaims();
-			await this.push(counter);
-			await this.pull();
+			const { receive, send } = this.direction();
+			if (send) {
+				await this.push(counter);
+			}
+			if (receive) {
+				await this.pull();
+			}
 			return { outcome: "synced", rejected: counter.rejected };
 		} catch (error) {
 			return { outcome: SyncEngine.outcomeOf(error), rejected: counter.rejected };

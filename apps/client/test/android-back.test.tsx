@@ -55,6 +55,20 @@ describe("Android back", () => {
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
+	it("closes the token prompt before the settings behind it", async () => {
+		await start(1280);
+		const press = async (label: string) => {
+			await act(async () => {
+				fireEvent.click(screen.getByLabelText(label, { selector: "[role=button]" }));
+			});
+		};
+		await press("Settings");
+		await press("Add Todoist");
+		expect(back()).toBe(true);
+		expect(screen.queryByLabelText("API token")).toBeNull();
+		expect(screen.getByRole("dialog", { name: "Settings" })).toBeTruthy();
+	});
+
 	it.each([400, 1280])(
 		"closes the selected task at width %i before leaving the app",
 		async (width) => {

@@ -1,4 +1,4 @@
-import type { ProviderLinks } from "./provider-links";
+import type { ProviderLinks } from "@atd/core";
 export interface TodoListData {
 	readonly id: string;
 	readonly name: string;

@@ -36,7 +36,7 @@ export interface SidebarProps {
 }
 
 export function Sidebar({ onSelected }: SidebarProps) {
-	const { store, microsoft } = useContainer();
+	const { store } = useContainer();
 	const i18n = useI18n();
 	const { t } = i18n;
 	const palette = useTheme();
@@ -48,9 +48,8 @@ export function Sidebar({ onSelected }: SidebarProps) {
 	const print = usePrintList();
 	const deleteList = useDeleteList();
 	const exportList = useExportActions()?.exportView ?? null;
-	const microsoftStatus = useObservable(microsoft);
 	const blankMenu = useContextMenuTrigger(t("ctx.sidebarMenu"), () => {
-		const entries: ContextMenuEntry[] = [
+		return [
 			{
 				kind: "action",
 				key: "create-group",
@@ -59,26 +58,6 @@ export function Sidebar({ onSelected }: SidebarProps) {
 				onPress: () => store.newGroup(t("group.new")),
 			},
 		];
-		if (microsoftStatus === "idle") {
-			entries.push({
-				kind: "action",
-				key: "microsoft-connect",
-				separatorBefore: true,
-				glyph: "sync",
-				label: t("ctx.msConnect"),
-				onPress: () => void microsoft.accept(),
-			});
-		} else if (microsoftStatus !== "unavailable" && microsoftStatus !== "offered") {
-			entries.push({
-				kind: "action",
-				key: "microsoft-disconnect",
-				separatorBefore: true,
-				glyph: "sync",
-				label: t("ctx.msDisconnect"),
-				onPress: () => void microsoft.disconnect(),
-			});
-		}
-		return entries;
 	});
 	const custom = store.orderedLists();
 	const [pointerDrag, setDrag] = useState<{ id: string; index: number } | null>(null);

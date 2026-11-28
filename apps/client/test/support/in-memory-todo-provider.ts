@@ -2,12 +2,11 @@ import type { GroupData } from "../../src/domain/group";
 import { Task, type TaskData } from "../../src/domain/task";
 import { TodoList, type TodoListData } from "../../src/domain/todo-list";
 import type { ViewSettingsData } from "../../src/domain/view-settings";
-import { ProviderRejectedError } from "../../src/providers/errors";
+import { ProviderRejectedError } from "@atd/core";
 import type {
-	CompleteListRepository,
 	CompleteTodoProvider,
 	GroupRepository,
-	TaskField,
+	ListRepository,
 	TaskRepository,
 	ViewSettingsRepository,
 } from "../../src/providers/todo-provider";
@@ -17,7 +16,6 @@ interface Identified {
 }
 
 export class InMemoryTodoProvider implements CompleteTodoProvider {
-	readonly taskFields: readonly TaskField[] = ["title", "completed"];
 	storedTasks: TaskData[] = [];
 	storedLists: TodoListData[] = [];
 	storedGroups: GroupData[] = [];
@@ -50,7 +48,7 @@ export class InMemoryTodoProvider implements CompleteTodoProvider {
 		},
 	};
 
-	readonly lists: CompleteListRepository = {
+	readonly lists: ListRepository = {
 		all: async () => {
 			this.guard("lists.all");
 			return this.storedLists.map((list) => ({ ...list }));
@@ -126,10 +124,6 @@ export class InMemoryTodoProvider implements CompleteTodoProvider {
 			];
 		},
 	};
-
-	async identify(): Promise<string> {
-		return "in-memory";
-	}
 
 	private changeList(id: string, changes: Partial<TodoListData>): void {
 		this.storedLists = InMemoryTodoProvider.changed(this.storedLists, id, (list) => ({

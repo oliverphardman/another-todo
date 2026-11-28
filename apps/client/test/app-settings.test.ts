@@ -25,7 +25,8 @@ describe("AppSettings", () => {
 			rowStyle: "cozy",
 			menuStyle: "compact",
 			addTaskPosition: "top",
-			microsoft: { receive: true, send: true, intervalMinutes: 2 },
+			sync: { receive: true, send: true, intervalMinutes: 2 },
+			server: { receive: true, send: true },
 			lists: { all: true, important: true, planned: true, completed: true },
 			myDay: { yesterday: false, dueToday: true },
 		});
@@ -35,14 +36,15 @@ describe("AppSettings", () => {
 		const { settings, storage } = await loaded(null);
 		settings.change({ completionSound: false, confirmDelete: false });
 		settings.change({ rowStyle: "compact", menuStyle: "cozy", addTaskPosition: "bottom" });
-		settings.changeMicrosoft({ send: false, intervalMinutes: 15 });
+		settings.changeSync({ send: false, intervalMinutes: 15 });
 		settings.changeMyDay({ yesterday: true, dueToday: false });
+		settings.changeServer({ receive: false });
 		settings.showList("planned", false);
 		const again = new AppSettings(storage);
 		await again.load();
 		expect(again.get()).toEqual(settings.get());
 		expect(again.get().lists.planned).toBe(false);
-		expect(again.get().microsoft).toEqual({ receive: true, send: false, intervalMinutes: 15 });
+		expect(again.get().sync).toEqual({ receive: true, send: false, intervalMinutes: 15 });
 	});
 
 	it.each(["not json", "null", "7", '{"lists":null,"microsoft":"x"}'])(
@@ -51,6 +53,16 @@ describe("AppSettings", () => {
 			expect((await loaded(stored)).settings.get()).toEqual(DEFAULT_SETTINGS);
 		},
 	);
+
+	it("reads the sync choices earlier versions saved, unless newer ones replace them", async () => {
+		const { settings } = await loaded(
+			JSON.stringify({
+				microsoft: { receive: false, send: false, intervalMinutes: 9 },
+				sync: { send: true },
+			}),
+		);
+		expect(settings.get().sync).toEqual({ receive: false, send: true, intervalMinutes: 9 });
+	});
 
 	it("ignores values of the wrong type and clamps the interval", async () => {
 		const { settings } = await loaded(
@@ -64,7 +76,7 @@ describe("AppSettings", () => {
 		);
 		expect(settings.get().rowStyle).toBe("cozy");
 		expect(settings.get().menuStyle).toBe("compact");
-		expect(settings.get().microsoft).toEqual({ receive: true, send: true, intervalMinutes: 1440 });
+		expect(settings.get().sync).toEqual({ receive: true, send: true, intervalMinutes: 1440 });
 		expect(settings.get().lists).toEqual({ ...DEFAULT_SETTINGS.lists, all: false });
 		expect(AppSettings.minutes(0)).toBe(1);
 		expect(AppSettings.minutes(2.6)).toBe(3);
@@ -88,7 +100,7 @@ describe("server defaults", () => {
 			...DEFAULT_SETTINGS,
 			rowStyle: "compact",
 			menuStyle: "cozy",
-			microsoft: { ...DEFAULT_SETTINGS.microsoft, intervalMinutes: 30 },
+			sync: { ...DEFAULT_SETTINGS.sync, intervalMinutes: 30 },
 			lists: { ...DEFAULT_SETTINGS.lists, all: false, planned: false },
 		});
 	});
@@ -97,17 +109,17 @@ describe("server defaults", () => {
 		const storage = new MemoryKeyValueStore();
 		const first = new AppSettings(storage, server);
 		first.showList("planned", true);
-		first.changeMicrosoft({ send: false });
+		first.changeSync({ send: false });
 		expect(JSON.parse((await storage.get("atd.settings"))!)).toEqual({
 			lists: { planned: true },
-			microsoft: { send: false },
+			sync: { send: false },
 		});
 		const later = new AppSettings(storage, { rowStyle: "cozy", lists: { completed: false } });
 		expect(later.get().lists.completed).toBe(false);
 		await later.load();
 		expect(later.get().rowStyle).toBe("cozy");
 		expect(later.get().lists).toEqual({ ...DEFAULT_SETTINGS.lists, completed: false });
-		expect(later.get().microsoft.send).toBe(false);
+		expect(later.get().sync.send).toBe(false);
 	});
 });
 

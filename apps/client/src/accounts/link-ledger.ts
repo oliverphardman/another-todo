@@ -1,31 +1,14 @@
+import { NO_LINKS, type LinkStore, type Links } from "@atd/core";
 import type { KeyValueStore } from "../storage/key-value-store";
-
-export interface ListLink {
-	readonly local: string;
-	readonly base: string;
-}
-
-export interface TaskLink {
-	readonly local: string;
-	readonly list: string | null;
-	readonly base: string;
-}
-
-export interface Links {
-	readonly lists: Readonly<Record<string, ListLink>>;
-	readonly tasks: Readonly<Record<string, TaskLink>>;
-}
 
 export interface EarlierLinks {
 	load(): Promise<Links | null>;
 	clear(): Promise<void>;
 }
 
-export const NO_LINKS: Links = { lists: {}, tasks: {} };
-
 type StoredLinks = Partial<Links> & { readonly providerId?: string };
 
-export class LinkLedger {
+export class LinkLedger implements LinkStore {
 	constructor(
 		private readonly storage: KeyValueStore,
 		private readonly key: string,

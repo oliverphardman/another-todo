@@ -1,5 +1,5 @@
 import type { GroupData } from "../domain/group";
-import type { ProviderLinks } from "../domain/provider-links";
+import type { ProviderLinks } from "@atd/core";
 import type { TaskChanges, TaskData } from "../domain/task";
 import type { TodoListData } from "../domain/todo-list";
 import type { ViewSettingsData } from "../domain/view-settings";

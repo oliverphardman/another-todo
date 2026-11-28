@@ -1,3 +1,21 @@
+import { ProviderFactory, type Fetcher as ProviderFetcher } from "@atd/core";
+import {
+	AccountAuthorizers,
+	BrowserAccountAuthorizer,
+	TodoistAccountAuthorizer,
+	UnavailableAccountAuthorizer,
+	type AccountAuthorizer,
+} from "./accounts/account-authorizer";
+import { AccountKeys } from "./accounts/account-keys";
+import { AccountRegistry } from "./accounts/account-registry";
+import { AccountSync } from "./accounts/account-sync";
+import { ExpoOAuthSignIn } from "./accounts/expo-oauth-sign-in";
+import { LEGACY_ACCOUNT_ID, LegacyMicrosoftAccount } from "./accounts/legacy-microsoft-account";
+import { LegacyMicrosoftLinks } from "./accounts/legacy-microsoft-links";
+import { LinkLedger } from "./accounts/link-ledger";
+import { MicrosoftOffer } from "./accounts/microsoft-offer";
+import type { OAuthSignIn } from "./accounts/oauth-sign-in";
+import { TodoStoreHub } from "./accounts/todo-store-hub";
 import { AuthorizedHttp, type Fetcher } from "./api/authorized-http";
 import type { AttachmentGateway, FilePicker } from "./attachments/attachment-gateway";
 import { ExpoFilePicker } from "./attachments/expo-file-picker";
@@ -7,14 +25,6 @@ import { ExpoPhotoPicker } from "./photos/expo-photo-picker";
 import { HttpPhotoGateway } from "./photos/http-photo-gateway";
 import { HttpShareGateway } from "./shares/http-share-gateway";
 import type { ShareGateway } from "./shares/share-gateway";
-import { ExpoMicrosoftAuthorizer } from "./providers/microsoft/expo-microsoft-authorizer";
-import { GraphClient, type GraphFetcher } from "./providers/microsoft/graph-client";
-import { LegacyMicrosoftLinks } from "./providers/microsoft/legacy-microsoft-links";
-import { MicrosoftTodoProvider } from "./providers/microsoft/microsoft-todo-provider";
-import type { MicrosoftAuthorizer } from "./providers/microsoft/microsoft-authorizer";
-import { UnavailableMicrosoftAuthorizer } from "./providers/microsoft/unavailable-microsoft-authorizer";
-import { MicrosoftSession } from "./providers/microsoft/microsoft-session";
-import { MicrosoftSyncService } from "./providers/microsoft/microsoft-sync-service";
 import { createImageSampler } from "./photos/create-image-sampler";
 import type { ImageSampler } from "./photos/image-sampler";
 import { PhotoLibrary } from "./photos/photo-library";
@@ -54,8 +64,6 @@ import { LocalDatabase } from "./storage/local-database";
 import { createTokenStore } from "./storage/token-store";
 import { RealtimeClient, type SocketFactory, type SocketLike } from "./sync/realtime-client";
 import { SyncCoordinator } from "./sync/sync-coordinator";
-import { LinkLedger } from "./sync/link-ledger";
-import { ProviderMirror } from "./sync/provider-mirror";
 import { SyncEngine } from "./sync/sync-engine";
 
 export interface Container {
@@ -76,7 +84,9 @@ export interface Container {
 	readonly paneWidths: PaneWidths;
 	readonly settings: AppSettings;
 	readonly shares: ShareGateway;
-	readonly microsoft: MicrosoftSyncService;
+	readonly registry: AccountRegistry;
+	readonly accounts: AccountSync;
+	readonly microsoftOffer: MicrosoftOffer;
 	readonly motion: Motion;
 	readonly realtime: RealtimeClient;
 }
@@ -103,8 +113,8 @@ export interface ContainerOverrides {
 	readonly printer?: ListPrinter;
 	readonly exportPlatform?: ExportPlatform;
 	readonly shareGateway?: ShareGateway;
-	readonly microsoftAuthorizer?: MicrosoftAuthorizer;
-	readonly graphFetcher?: GraphFetcher;
+	readonly oauthSignIn?: OAuthSignIn;
+	readonly providerFetcher?: ProviderFetcher;
 	readonly motion?: Motion;
 	readonly sockets?: SocketFactory;
 }
@@ -133,7 +143,13 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		config.providerLinks,
 	);
 	const connectivity = overrides.connectivity ?? new NetInfoConnectivity();
-	const sync = new SyncCoordinator(new SyncEngine(database, provider), connectivity, clock, auth);
+	const settings = new AppSettings(dataStore, config.defaultSettings);
+	const sync = new SyncCoordinator(
+		new SyncEngine(database, provider, () => settings.get().server),
+		connectivity,
+		clock,
+		auth,
+	);
 	const photos = new PhotoLibrary(
 		overrides.photoGateway ??
 			new HttpPhotoGateway(
@@ -153,7 +169,6 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		overrides.filePicker ?? new ExpoFilePicker(),
 		config.maxUploadBytes,
 	);
-	const settings = new AppSettings(dataStore, config.defaultSettings);
 	const store = new TodoStore(
 		database,
 		ids,
@@ -173,26 +188,33 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		store,
 		clock,
 	);
-	const authorizer =
-		overrides.microsoftAuthorizer ?? createMicrosoftAuthorizer(config, overrides.platform, clock);
-	const microsoftSession = new MicrosoftSession(tokenStore, authorizer, clock);
-	const microsoftMirror = new ProviderMirror(
-		store,
-		new MicrosoftTodoProvider(new GraphClient(microsoftSession, overrides.graphFetcher)),
-		new LinkLedger(dataStore, "atd.links.microsoft", new LegacyMicrosoftLinks(dataStore)),
-		ids,
-		clock,
-	);
-	const microsoft = new MicrosoftSyncService(
-		auth,
-		authorizer,
-		microsoftSession,
-		microsoftMirror,
+	const factory = new ProviderFactory(clock, overrides.providerFetcher);
+	const registry = new AccountRegistry(
 		dataStore,
+		tokenStore,
+		ids,
+		new LegacyMicrosoftAccount(dataStore, tokenStore, settings, config.microsoftClientId),
+	);
+	const accounts = new AccountSync({
+		registry,
+		authorizers: createAuthorizers(
+			config,
+			overrides.platform,
+			factory,
+			overrides.oauthSignIn ?? new ExpoOAuthSignIn(config.scheme, clock),
+		),
+		factory,
+		hub: new TodoStoreHub(store, ids, clock),
+		ledger: (id) =>
+			new LinkLedger(
+				dataStore,
+				AccountKeys.links(id),
+				id === LEGACY_ACCOUNT_ID ? new LegacyMicrosoftLinks(dataStore) : undefined,
+			),
 		connectivity,
 		settings,
-		() => sync.syncNow(),
-	);
+		refresh: () => sync.syncNow(),
+	});
 	return {
 		platform: overrides.platform,
 		settings,
@@ -205,7 +227,9 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		auth,
 		database,
 		store,
-		microsoft,
+		registry,
+		accounts,
+		microsoftOffer: new MicrosoftOffer(auth, registry, accounts, dataStore),
 		sync,
 		photos,
 		presetPhotos: config.presetThemes ? PRESET_PHOTOS : [],
@@ -229,18 +253,36 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 	};
 }
 
-function createMicrosoftAuthorizer(
+function createAuthorizers(
 	config: AppConfig,
 	platform: string,
-	clock: Clock,
-): MicrosoftAuthorizer {
-	if (platform === "web" && config.authentication !== "external") {
-		return new UnavailableMicrosoftAuthorizer();
-	}
-	return new ExpoMicrosoftAuthorizer(
-		{ clientId: config.microsoftClientId, scheme: config.scheme },
-		clock,
-	);
+	factory: ProviderFactory,
+	signIn: OAuthSignIn,
+): AccountAuthorizers {
+	const unavailable = new UnavailableAccountAuthorizer();
+	const registeredOrigin = config.authentication === "external" || config.microsoftConfigured;
+	const microsoft: AccountAuthorizer =
+		platform !== "web" || registeredOrigin
+			? new BrowserAccountAuthorizer("microsoft", { clientId: config.microsoftClientId }, signIn)
+			: unavailable;
+	const google: AccountAuthorizer =
+		config.googleClientId === ""
+			? unavailable
+			: new BrowserAccountAuthorizer(
+					"google",
+					{
+						clientId: config.googleClientId,
+						...(config.googleClientSecret !== "" && {
+							clientSecret: config.googleClientSecret,
+						}),
+					},
+					signIn,
+				);
+	return new AccountAuthorizers({
+		microsoft,
+		google,
+		todoist: new TodoistAccountAuthorizer(factory),
+	});
 }
 
 function createAuthorizationServer(

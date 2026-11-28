@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-	AuthRequiredError,
-	ProviderRejectedError,
-	ProviderUnavailableError,
-} from "../src/providers/errors";
+import { AuthRequiredError, ProviderRejectedError, ProviderUnavailableError } from "@atd/core";
 import { MemoryKeyValueStore } from "../src/storage/key-value-store";
 import { LocalDatabase } from "../src/storage/local-database";
 import type { Operation } from "../src/sync/operation";
@@ -303,5 +299,32 @@ describe("SyncEngine", () => {
 		provider.lists.delete = async () => undefined;
 		await engine.sync();
 		expect(database.get().tasks.map((task) => task.id)).toEqual(["t1", "t2"]);
+	});
+});
+
+describe("a server turned off in one direction", () => {
+	async function engine(receive: boolean, send: boolean) {
+		const database = new LocalDatabase(new MemoryKeyValueStore());
+		await database.apply((snapshot) => ({
+			...snapshot,
+			outbox: [{ kind: "deleteTask", opId: "o", taskId: "t" }],
+		}));
+		const provider = new InMemoryTodoProvider();
+		provider.storedTasks = [taskData({ id: "t" })];
+		await new SyncEngine(database, provider, () => ({ receive, send })).sync();
+		return { database, provider };
+	}
+
+	it("keeps changes waiting while it may not send", async () => {
+		const { database, provider } = await engine(true, false);
+		expect(database.get().outbox).toHaveLength(1);
+		expect(provider.storedTasks).toHaveLength(1);
+	});
+
+	it("takes nothing in while it may not receive", async () => {
+		const { database, provider } = await engine(false, true);
+		expect(provider.storedTasks).toEqual([]);
+		expect(database.get().outbox).toEqual([]);
+		expect(provider.calls).not.toContain("tasks.all");
 	});
 });

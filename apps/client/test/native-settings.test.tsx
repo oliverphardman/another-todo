@@ -15,7 +15,6 @@ import {
 import { nativeSettingsBridge as defaultBridge } from "../src/ui/native-settings-bridge";
 import { nativeSettingsBridge as macBridge } from "../src/ui/native-settings-bridge.macos";
 import { NativeSettingsPlaceholder } from "../src/ui/native-settings-sync";
-import { microsoftAccessToken } from "./support/fake-microsoft";
 import { renderApp } from "./support/render-app";
 
 class FakeWindow implements NativeSettingsBridge {
@@ -84,7 +83,7 @@ describe("the macOS settings window", () => {
 		expect(native.shown.sections.map((section) => section.title)).toEqual([
 			"General",
 			"Appearance",
-			"Microsoft To Do",
+			"Accounts",
 			"Server",
 			"Lists",
 			"My Day",
@@ -100,8 +99,11 @@ describe("the macOS settings window", () => {
 			value: "https://api.test",
 			enabled: false,
 		});
-		expect(native.row("microsoft.note").label).toContain("Sign out then sign in");
-		expect(native.row("microsoft.receive")).toMatchObject({ value: "false", enabled: false });
+		expect(native.row("accounts.add.todoist")).toMatchObject({
+			kind: "action",
+			label: "Add Todoist",
+		});
+		expect(native.row("server.send")).toMatchObject({ kind: "toggle", value: "true" });
 		expect(native.shown.sections.at(-1)!.rows).toEqual([
 			{ kind: "button", key: "account", label: "Log Out" },
 		]);
@@ -148,28 +150,66 @@ describe("the macOS settings window", () => {
 		});
 	});
 
-	it("ignores disabled, read only and unknown rows", async () => {
+	it("ignores read only and unknown rows", async () => {
 		const app = await start();
-		const accept = vi.spyOn(app.container.microsoft, "accept");
-		await native.change("microsoft.receive", "true");
+		const connect = vi.spyOn(app.container.accounts, "connect");
 		await native.change("serverUrl", "https://elsewhere.test");
 		await native.change("nothing", "true");
 		await native.nothing();
-		expect(accept).not.toHaveBeenCalled();
+		expect(connect).not.toHaveBeenCalled();
 		expect(native.row("serverUrl").value).toBe("https://api.test");
 	});
 
-	it("controls Microsoft syncing for a Microsoft account", async () => {
-		const app = await start({ accessToken: microsoftAccessToken() });
-		await vi.waitFor(() => expect(native.row("microsoft.receive").enabled).toBe(true));
-		expect(native.row("microsoft.note")).toBeUndefined();
-		await native.change("microsoft.send", "true");
-		await vi.waitFor(() => expect(native.row("microsoft.send").value).toBe("true"));
-		await native.change("microsoft.receive", "true");
-		expect(app.container.settings.get().microsoft).toMatchObject({ receive: true, send: true });
-		await native.change("microsoft.interval", "30");
-		await native.change("microsoft.interval", "soon");
-		expect(native.row("microsoft.interval").value).toBe("30");
+	it("turns syncing with the server on and off in each direction", async () => {
+		const app = await start();
+		await native.change("server.receive", "false");
+		await native.change("server.send", "false");
+		expect(app.container.settings.get().server).toEqual({ receive: false, send: false });
+		expect(native.row("server.send").value).toBe("false");
+	});
+
+	it("adds an account, steers it and removes it", async () => {
+		const app = await start({ config: { googleClientId: "" } });
+		expect(native.row("accounts.add.google").kind).toBe("note");
+		expect(native.row("sync.interval")).toBeUndefined();
+		await native.change("accounts.add.microsoft", "");
+		await vi.waitFor(() => expect(app.container.registry.get()).toHaveLength(1));
+		const { id } = app.container.registry.get()[0]!;
+		await vi.waitFor(() => expect(native.row(`account.${id}.name`).label).toBe("Microsoft To Do"));
+		await native.change(`account.${id}.send`, "false");
+		await native.change(`account.${id}.receive`, "false");
+		await vi.waitFor(() => expect(native.row(`account.${id}.receive`).value).toBe("false"));
+		await native.change("sync.interval", "30");
+		await native.change("sync.interval", "soon");
+		expect(native.row("sync.interval").value).toBe("30");
+		await native.change(`account.${id}.remove`, "");
+		await act(async () => {
+			screen.getByLabelText("Remove account").click();
+		});
+		await vi.waitFor(() => expect(app.container.registry.get()).toEqual([]));
+	});
+
+	it("reports an account that could not be connected or synced", async () => {
+		const app = await start();
+		app.oauth.result = null;
+		await native.change("accounts.add.microsoft", "");
+		await vi.waitFor(() =>
+			expect(native.row("accounts.failure").label).toBe(
+				"Microsoft To Do could not be connected. Try again.",
+			),
+		);
+		app.oauth.result = { accessToken: "a", refreshToken: null, expiresAt: 4_000_000_000_000 };
+		app.services.status = 503;
+		await native.change("accounts.add.microsoft", "");
+		await vi.waitFor(() => expect(app.container.registry.get()).toHaveLength(1));
+		const { id } = app.container.registry.get()[0]!;
+		await act(async () => app.connectivity.setOnline(true));
+		await act(() => app.container.accounts.syncNow());
+		await vi.waitFor(() =>
+			expect(native.row(`account.${id}.note`).label).toBe(
+				"The last sync did not finish. It will be tried again.",
+			),
+		);
 	});
 
 	it("logs out, then asks to sign in again", async () => {

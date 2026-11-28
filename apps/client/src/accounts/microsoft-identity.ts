@@ -1,4 +1,4 @@
-import { JwtClaims } from "../../auth/jwt-claims";
+import { JwtClaims } from "../auth/jwt-claims";
 
 export class MicrosoftIdentity {
 	static isMicrosoftAccount(accessToken: string): boolean {

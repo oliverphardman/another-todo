@@ -25,7 +25,10 @@ export class ProviderFactory {
 		private readonly fetcher: Fetcher = GLOBAL_FETCHER,
 	) {}
 
-	create(credentials: ProviderCredentials, persist: CredentialSink): TodoProvider {
+	create(
+		credentials: ProviderCredentials,
+		persist: CredentialSink = () => Promise.resolve(),
+	): TodoProvider {
 		switch (credentials.kind) {
 			case "todoist":
 				return new TodoistProvider(

@@ -9,6 +9,9 @@ export interface AppConfig {
 	readonly clientId: string;
 	readonly realtimeUrl: string;
 	readonly microsoftClientId: string;
+	readonly microsoftConfigured: boolean;
+	readonly googleClientId: string;
+	readonly googleClientSecret: string;
 	readonly scheme: string;
 	readonly authentication: Authentication;
 	readonly providers: readonly IdentityProvider[];
@@ -21,6 +24,9 @@ export interface AppConfig {
 
 export interface BuildConfig {
 	readonly microsoftClientId: string;
+	readonly microsoftConfigured: boolean;
+	readonly googleClientId: string;
+	readonly googleClientSecret: string;
 	readonly scheme: string;
 	readonly enforcedServerUrl: string | null;
 }
@@ -45,6 +51,9 @@ export interface ServerInfo {
 export interface RuntimeConfig {
 	readonly serverUrl: string;
 	readonly enforced: boolean;
+	readonly microsoftClientId?: string;
+	readonly googleClientId?: string;
+	readonly googleClientSecret?: string;
 }
 
 const MICROSOFT_CLIENT_ID = "dbb91251-9be4-4765-8e99-f20806a78f1a";
@@ -56,8 +65,13 @@ export class AppConfigReader {
 			.__ATD_CONFIG__,
 		origin: string | undefined = globalThis.location?.origin,
 	): BuildConfig {
+		const microsoft =
+			runtime?.microsoftClientId || env.EXPO_PUBLIC_MICROSOFT_CLIENT_ID || undefined;
 		return {
-			microsoftClientId: env.EXPO_PUBLIC_MICROSOFT_CLIENT_ID || MICROSOFT_CLIENT_ID,
+			microsoftClientId: microsoft ?? MICROSOFT_CLIENT_ID,
+			microsoftConfigured: microsoft !== undefined,
+			googleClientId: runtime?.googleClientId || env.EXPO_PUBLIC_GOOGLE_CLIENT_ID || "",
+			googleClientSecret: runtime?.googleClientSecret || env.EXPO_PUBLIC_GOOGLE_CLIENT_SECRET || "",
 			scheme: "anothertodo",
 			enforcedServerUrl: AppConfigReader.enforced(env, runtime, origin),
 		};
@@ -72,6 +86,9 @@ export class AppConfigReader {
 			clientId: info.signIn?.clientId ?? "",
 			realtimeUrl: info.realtimeUrl ?? `${url.replace(/^http/, "ws")}/realtime`,
 			microsoftClientId: build.microsoftClientId,
+			microsoftConfigured: build.microsoftConfigured,
+			googleClientId: build.googleClientId,
+			googleClientSecret: build.googleClientSecret,
 			scheme: build.scheme,
 			authentication: info.authentication,
 			providers: info.authentication === "external" ? ["Microsoft"] : info.providers,

@@ -5,7 +5,7 @@ import { useExportActions } from "./export-host";
 import { useObservable } from "./hooks";
 import { NativeSettings } from "./native-settings";
 import { NativeSettingsForm } from "./native-settings-form";
-import { useAccountAction, useMicrosoftSettings } from "./settings-state";
+import { useAccountAction, useAccountSettings } from "./settings-state";
 
 function useSignedOutMessage(): () => void {
 	const { t } = useI18n();
@@ -39,7 +39,7 @@ function NativeSettingsWindow() {
 	const i18n = useI18n();
 	useObservable(settings);
 	const { today } = useObservable(store);
-	const microsoft = useMicrosoftSettings();
+	const accounts = useAccountSettings();
 	const account = useAccountAction();
 	const signedOut = useSignedOutMessage();
 	const exportLists = useExportActions()?.exportLists ?? null;
@@ -48,7 +48,7 @@ function NativeSettingsWindow() {
 		i18n,
 		today,
 		serverUrl: config.serverUrl,
-		microsoft,
+		accounts,
 		account,
 		exportLists,
 	});

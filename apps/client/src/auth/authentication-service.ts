@@ -1,5 +1,5 @@
 import type { TokenProvider } from "../api/authorized-http";
-import { AuthRequiredError } from "../providers/errors";
+import { AuthRequiredError } from "@atd/core";
 import type { Clock } from "../domain/ports";
 import { Observable } from "../state/observable";
 import type {

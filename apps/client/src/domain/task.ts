@@ -1,5 +1,5 @@
 import { DueDay } from "./due-day";
-import type { ProviderLinks } from "./provider-links";
+import type { ProviderLinks } from "@atd/core";
 import { Recurrence, type RepeatRule } from "./recurrence";
 import type { TaskStepData } from "./task-step";
 

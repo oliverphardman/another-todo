@@ -10,14 +10,14 @@ import type { NativeSettingsModel, NativeSettingsRow } from "./native-settings";
 import { STYLE_LABELS } from "./layout-labels";
 import { menuMetrics } from "./menu-metrics";
 import { rowMetrics } from "./row-metrics";
-import type { AccountAction, MicrosoftSettingsState } from "./settings-state";
+import type { AccountAction, AccountSettingsState } from "./settings-state";
 
 export interface NativeSettingsContext {
 	readonly settings: AppSettings;
 	readonly i18n: I18n;
 	readonly today: string;
 	readonly serverUrl: string;
-	readonly microsoft: MicrosoftSettingsState;
+	readonly accounts: AccountSettingsState;
 	readonly account: AccountAction | null;
 	readonly exportLists: (() => void) | null;
 }
@@ -40,7 +40,7 @@ export class NativeSettingsForm {
 		this.sections = [
 			NativeSettingsForm.general(context),
 			NativeSettingsForm.appearance(context),
-			NativeSettingsForm.microsoft(context),
+			NativeSettingsForm.accounts(context),
 			NativeSettingsForm.server(context),
 			NativeSettingsForm.lists(context),
 			NativeSettingsForm.myDay(context),
@@ -171,51 +171,66 @@ export class NativeSettingsForm {
 		};
 	}
 
-	private static microsoft({ i18n, microsoft }: NativeSettingsContext): FieldSection {
+	private static accounts({ i18n, accounts }: NativeSettingsContext): FieldSection {
 		const { t } = i18n;
-		const { enabled, note } = microsoft;
-		const notes: Field[] =
-			note === null ? [] : [{ row: { kind: "note", key: "microsoft.note", label: t(note) } }];
+		const note = (key: string, label: string): Field => ({ row: { kind: "note", key, label } });
+		const action = (key: string, label: string, run: () => void): Field => ({
+			row: { kind: "action", key, label },
+			apply: () => run(),
+		});
+		const linked = accounts.accounts.flatMap((account) => {
+			const key = `account.${account.id}`;
+			return [
+				note(`${key}.name`, account.name),
+				...(account.note === null ? [] : [note(`${key}.note`, account.note)]),
+				NativeSettingsForm.toggle(
+					`${key}.receive`,
+					t("accounts.receive", { name: account.name }),
+					account.receive,
+					(on) => account.setDirection("receive", on),
+				),
+				NativeSettingsForm.toggle(
+					`${key}.send`,
+					t("accounts.send", { name: account.name }),
+					account.send,
+					(on) => account.setDirection("send", on),
+				),
+				action(`${key}.remove`, t("accounts.remove", { name: account.name }), account.remove),
+			];
+		});
+		const interval: Field = {
+			row: {
+				kind: "number",
+				key: "sync.interval",
+				label: t("settings.syncEvery"),
+				detail: t("settings.syncMinutes"),
+				value: String(accounts.intervalMinutes),
+			},
+			apply: (value) => {
+				const minutes = Number.parseInt(value, 10);
+				if (!Number.isNaN(minutes)) {
+					accounts.setInterval(minutes);
+				}
+			},
+		};
 		return {
-			key: "microsoft",
-			title: t("settings.microsoft"),
+			key: "accounts",
+			title: t("settings.accounts"),
 			fields: [
-				...notes,
-				NativeSettingsForm.toggle(
-					"microsoft.receive",
-					t("settings.msReceive"),
-					microsoft.receive,
-					(on) => microsoft.setDirection("receive", on),
-					{ enabled },
-				),
-				NativeSettingsForm.toggle(
-					"microsoft.send",
-					t("settings.msSend"),
-					microsoft.send,
-					(on) => microsoft.setDirection("send", on),
-					{ enabled },
-				),
-				{
-					row: {
-						kind: "number",
-						key: "microsoft.interval",
-						label: t("settings.msEvery"),
-						detail: t("settings.msMinutes"),
-						value: String(microsoft.intervalMinutes),
-						enabled,
-					},
-					apply: (value) => {
-						const minutes = Number.parseInt(value, 10);
-						if (!Number.isNaN(minutes)) {
-							microsoft.setInterval(minutes);
-						}
-					},
-				},
+				note("accounts.intro", t("accounts.intro")),
+				...linked,
+				...(linked.length === 0 ? [] : [interval]),
+				...accounts.offers.map((offer) => {
+					const key = `accounts.add.${offer.kind}`;
+					return offer.add === null ? note(key, offer.note!) : action(key, offer.label, offer.add);
+				}),
+				...(accounts.failure === null ? [] : [note("accounts.failure", accounts.failure)]),
 			],
 		};
 	}
 
-	private static server({ i18n, serverUrl }: NativeSettingsContext): FieldSection {
+	private static server({ i18n, serverUrl, settings }: NativeSettingsContext): FieldSection {
+		const { server } = settings.get();
 		return {
 			key: "server",
 			title: i18n.t("settings.server"),
@@ -229,6 +244,18 @@ export class NativeSettingsForm {
 						enabled: false,
 					},
 				},
+				NativeSettingsForm.toggle(
+					"server.receive",
+					i18n.t("settings.serverReceive"),
+					server.receive,
+					(receive) => settings.changeServer({ receive }),
+				),
+				NativeSettingsForm.toggle(
+					"server.send",
+					i18n.t("settings.serverSend"),
+					server.send,
+					(send) => settings.changeServer({ send }),
+				),
 			],
 		};
 	}
