@@ -58,6 +58,14 @@ describe("WebHost", () => {
 		);
 	});
 
+	it("serves a client installed under a hidden folder", async () => {
+		const hidden = join(mkdtempSync(join(tmpdir(), "atd-web-")), ".hidden");
+		mkdirSync(hidden);
+		writeFileSync(join(hidden, "index.html"), "<html>app</html>");
+		const base = await start(hidden);
+		expect(await (await fetch(`${base}/auth/callback`)).text()).toBe("<html>app</html>");
+	});
+
 	it("answers not found when there is no built client", async () => {
 		const base = await start(site(false));
 		expect((await fetch(`${base}/anything`)).status).toBe(404);

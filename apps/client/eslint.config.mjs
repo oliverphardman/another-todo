@@ -13,6 +13,7 @@ export default tseslint.config(
 			"metro.config.js",
 			"react-native.config.js",
 			"vitest.config.mts",
+			"vitest.e2e.config.mts",
 		],
 	},
 	js.configs.recommended,

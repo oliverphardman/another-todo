@@ -15,7 +15,7 @@ export class AnotherToDoClient {
 		}
 	}
 
-	private static translate(error: unknown): unknown {
+	static translate(error: unknown): unknown {
 		if (error instanceof NetworkError) {
 			return new ProviderUnavailableError(error.message, { cause: error });
 		}

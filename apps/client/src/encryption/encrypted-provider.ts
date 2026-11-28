@@ -9,6 +9,7 @@ import type {
 	TaskRepository,
 	ViewSettingsRepository,
 } from "../providers/todo-provider";
+import { AnotherToDoClient } from "../providers/another-todo/another-todo-client";
 import type { EncryptionService } from "./encryption-service";
 
 type Sealer = Pick<EncryptionService, "seal" | "open" | "prepare">;
@@ -131,7 +132,11 @@ export class EncryptedProvider implements CompleteTodoProvider {
 		this.viewSettings = inner.viewSettings;
 	}
 
-	prepare(): Promise<void> {
-		return this.sealer.prepare();
+	async prepare(): Promise<void> {
+		try {
+			await this.sealer.prepare();
+		} catch (error) {
+			throw AnotherToDoClient.translate(error);
+		}
 	}
 }

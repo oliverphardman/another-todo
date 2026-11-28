@@ -297,6 +297,17 @@ describe("EncryptedProvider", () => {
 		await provider.prepare();
 	});
 
+	it.each([
+		[new NetworkError(), "offline"],
+		[new ApiError(500, "broken"), "offline"],
+		[new ApiError(401, "expired"), "unauthorized"],
+	])("reports %s as a sync outcome", async (failure, outcome) => {
+		const { provider, gateway } = await setup();
+		gateway.failure = failure;
+		const database = new LocalDatabase(new MemoryKeyValueStore());
+		expect((await new SyncEngine(database, provider).sync()).outcome).toBe(outcome);
+	});
+
 	it("holds changes back while the device is locked", async () => {
 		const { provider, gateway } = await setup();
 		gateway.current = { enabled: true, keyId: "other", check: "atd1.other.x" };

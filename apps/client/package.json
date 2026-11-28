@@ -12,6 +12,7 @@
 		"generate": "openapi-typescript ../api/openapi.json -o src/generated/api.ts",
 		"lint": "eslint . && tsc --noEmit",
 		"test": "vitest run --coverage",
+		"test:e2e": "vitest run -c vitest.e2e.config.mts",
 		"format": "prettier --check .",
 		"macos": "react-native run-macos",
 		"windows": "react-native run-windows",

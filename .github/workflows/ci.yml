@@ -153,6 +153,38 @@ jobs:
           pnpm exec react-native bundle --platform windows --entry-file index.windows.ts --dev false
           --bundle-output "$RUNNER_TEMP/index.windows.bundle" --assets-dest "$RUNNER_TEMP/windows-assets"
 
+  e2e:
+    name: End to End
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 11
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/*/pnpm-lock.yaml
+
+      - name: Build the server
+        run: pnpm install --frozen-lockfile && pnpm run build
+        working-directory: apps/api
+
+      - name: Build the web server
+        run: pnpm install --frozen-lockfile && pnpm run build
+        working-directory: apps/web
+
+      - name: Build the client
+        run: pnpm install --frozen-lockfile && pnpm run build
+        working-directory: apps/client
+
+      - name: Test the apps together
+        run: pnpm run test:e2e
+        working-directory: apps/client
+
   terraform:
     name: Terraform
     runs-on: ubuntu-latest

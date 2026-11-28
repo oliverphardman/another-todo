@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import express, { type Express } from "express";
 import type { RuntimeConfig } from "./runtime-config";
 
@@ -35,8 +34,8 @@ export class WebHost {
 		);
 		app.get("*", (_request, response, next) => {
 			response.sendFile(
-				join(this.directory, "index.html"),
-				{ headers: { "Cache-Control": "no-cache" }, cacheControl: false },
+				"index.html",
+				{ root: this.directory, headers: { "Cache-Control": "no-cache" }, cacheControl: false },
 				(error) => {
 					if (error) {
 						next();
