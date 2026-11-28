@@ -2,7 +2,7 @@
 	"openapi": "3.0.3",
 	"info": {
 		"title": "Another To Do API",
-		"version": "1.5.2",
+		"version": "1.7.0",
 		"description": "REST and MCP API for Another To Do. All endpoints except discovery require a Cognito access token."
 	},
 	"security": [
@@ -1641,7 +1641,20 @@
 				"description": "Settings apps start with until someone changes them on their device",
 				"additionalProperties": false,
 				"properties": {
+					"completionSound": {
+						"type": "boolean"
+					},
+					"confirmDelete": {
+						"type": "boolean"
+					},
 					"rowStyle": {
+						"type": "string",
+						"enum": [
+							"cozy",
+							"compact"
+						]
+					},
+					"menuStyle": {
 						"type": "string",
 						"enum": [
 							"cozy",

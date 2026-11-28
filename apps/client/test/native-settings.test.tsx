@@ -82,6 +82,7 @@ describe("the macOS settings window", () => {
 	it("describes every section in order, ending with logging out", async () => {
 		await start();
 		expect(native.shown.sections.map((section) => section.title)).toEqual([
+			"General",
 			"Appearance",
 			"Microsoft To Do",
 			"Server",
@@ -110,22 +111,41 @@ describe("the macOS settings window", () => {
 	it("applies what is changed there and shows the result", async () => {
 		const app = await start();
 		const settings = app.container.settings;
+		await native.change("completionSound", "false");
+		await native.change("confirmDelete", "false");
+		expect(settings.get()).toMatchObject({ completionSound: false, confirmDelete: false });
+		expect(native.row("completionSound").value).toBe("false");
+		expect(native.row("confirmDelete").value).toBe("false");
 		await native.change("rowStyle", "compact");
 		expect(native.row("preview").height).toBe(44);
+		expect(native.row("menuPreview")).toMatchObject({ value: "compact", height: 28 });
+		await native.change("menuStyle", "cozy");
+		expect(native.row("menuStyle").value).toBe("cozy");
+		expect(native.row("menuPreview")).toMatchObject({
+			label: "My Day",
+			value: "cozy",
+			height: 44,
+		});
 		await native.change("addTaskPosition", "bottom");
 		await native.change("list.planned", "false");
 		await native.change("myDay.yesterday", "true");
 		await native.change("myDay.dueToday", "false");
 		expect(settings.get()).toMatchObject({
 			rowStyle: "compact",
+			menuStyle: "cozy",
 			addTaskPosition: "bottom",
 			lists: { planned: false },
 			myDay: { yesterday: true, dueToday: false },
 		});
 		expect(native.row("list.planned").value).toBe("false");
 		await native.change("rowStyle", "cozy");
+		await native.change("menuStyle", "compact");
 		await native.change("addTaskPosition", "top");
-		expect(settings.get()).toMatchObject({ rowStyle: "cozy", addTaskPosition: "top" });
+		expect(settings.get()).toMatchObject({
+			rowStyle: "cozy",
+			menuStyle: "compact",
+			addTaskPosition: "top",
+		});
 	});
 
 	it("ignores disabled, read only and unknown rows", async () => {

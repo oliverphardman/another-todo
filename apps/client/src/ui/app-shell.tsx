@@ -55,7 +55,7 @@ export function AppShell({ providers }: AppShellProps) {
 	if (status === "signedOut") {
 		return <SignInScreen providers={providers} />;
 	}
-	if (DESKTOP_PLATFORMS.includes(platform) && !settings.rowStyleChosen) {
+	if (DESKTOP_PLATFORMS.includes(platform) && !settings.layoutChosen) {
 		return <LayoutChoiceScreen />;
 	}
 	return (
@@ -150,7 +150,7 @@ function MainLayout() {
 		);
 	}
 	return (
-		<View style={{ flex: 1, flexDirection: "row" }}>
+		<View style={{ flex: 1, flexDirection: "row", overflow: "hidden" }}>
 			<View style={{ width: sidebarWidth }}>
 				<ConsumedInsets edges={["right"]}>
 					<Sidebar onSelected={() => undefined} />

@@ -1,5 +1,53 @@
 # Changelog
 
+## [1.7.0](https://github.com/oliverphardman/another-todo/compare/v1.6.1...v1.7.0) (2026-11-28)
+
+
+### Features
+
+* add completion sound and delete confirmation settings ([fcb9d9b](https://github.com/oliverphardman/another-todo/commit/fcb9d9bcc7e89ad694c2c7f997dd646f7c6a276f))
+* **client:** add general settings and polish check circles and panes ([#26](https://github.com/oliverphardman/another-todo/issues/26)) ([7ec2ca0](https://github.com/oliverphardman/another-todo/commit/7ec2ca072de6ec97e629eace2dbe2d312453355c))
+* **client:** animate check circles while pressed and when toggled ([f1d628e](https://github.com/oliverphardman/another-todo/commit/f1d628e86daef7a4757f7daacbd67d3dd80f1279))
+
+
+### Fixes
+
+* **client:** keep the standard Add a Task fill for color themes ([2310b82](https://github.com/oliverphardman/another-todo/commit/2310b82e905c2fe267b877744c5825fb1335d8be))
+* **client:** match the list margin under a bottom Add a Task field ([a39a087](https://github.com/oliverphardman/another-todo/commit/a39a0876269dbcf2266faa53d75b4e112d428ed9))
+* **client:** stop lists scrolling sideways and wrap long task details ([503888a](https://github.com/oliverphardman/another-todo/commit/503888a547c86869db29a01c9ffcb2bf88cbe37c))
+
+
+### Performance
+
+* **client:** slide the details pane without re-laying out the list ([7744f96](https://github.com/oliverphardman/another-todo/commit/7744f96daf4bf7bf1d133a3f3d5d2159dc425ac9))
+
+## [1.6.1](https://github.com/oliverphardman/another-todo/compare/v1.6.0...v1.6.1) (2026-11-27)
+
+
+### Fixes
+
+* **client:** bundle the preset photos in the Windows app ([e482c97](https://github.com/oliverphardman/another-todo/commit/e482c976f6d7ce3944147d6b6c17c473032281c3))
+* **client:** bundle the preset photos in the Windows app ([#24](https://github.com/oliverphardman/another-todo/issues/24)) ([12ec4d1](https://github.com/oliverphardman/another-todo/commit/12ec4d17da7e56f3e3af6b32089dece53d802131))
+
+## [1.6.0](https://github.com/oliverphardman/another-todo/compare/v1.5.2...v1.6.0) (2026-11-27)
+
+
+### Features
+
+* add a menu style setting alongside the task style ([e4f5a3b](https://github.com/oliverphardman/another-todo/commit/e4f5a3bdaa790e6b70793208acd0c35a2c173af8))
+* **api:** accept preset photo themes ([532f576](https://github.com/oliverphardman/another-todo/commit/532f576e30aa2e19c3079922e1b6105e2dd687da))
+* **client:** ask desktop users to choose a layout style after sign-in ([15870e5](https://github.com/oliverphardman/another-todo/commit/15870e57b72a981e407a9ce25f657c86f3131331))
+* **client:** export lists to CSV, XLSX, JSON and PDF ([3865321](https://github.com/oliverphardman/another-todo/commit/386532148b8fd757f7f2b015d8c15dea55eb4fb5))
+* **client:** export to PDF on Windows through WebView2 ([978d1d2](https://github.com/oliverphardman/another-todo/commit/978d1d239b7b70a3dd0db5f22cee6b4c0f3f71a7))
+* **client:** include royalty-free photos in the theme menu ([0d801a8](https://github.com/oliverphardman/another-todo/commit/0d801a899e235a5a69c0b3cf6e323949708d49d0))
+* **client:** restyle the Add a Task field to follow the list theme ([53fc480](https://github.com/oliverphardman/another-todo/commit/53fc480536a25436125a01cf8d16a069a6f0ad26))
+
+
+### Fixes
+
+* **client:** give each sort option its own menu icon ([ff0dd6a](https://github.com/oliverphardman/another-todo/commit/ff0dd6a066f3f07d3b0293296fad782fe612887d))
+* **client:** give the cozy menu style the same colors as compact ([21787fe](https://github.com/oliverphardman/another-todo/commit/21787fe63f2cce0c7823b6571a82d5b5699b7643))
+
 ## [1.5.2](https://github.com/oliverphardman/another-todo/compare/v1.5.1...v1.5.2) (2026-11-27)
 
 
