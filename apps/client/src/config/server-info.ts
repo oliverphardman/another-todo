@@ -41,6 +41,7 @@ export class ServerInfoLoader {
 				presetThemes: body.presetThemes === true,
 				providerLinks: body.providerLinks === true,
 				cloudSync: body.cloudSync === true,
+				encryption: body.encryption === true,
 			};
 		} catch {
 			throw new ServerUnreachableError(serverUrl);

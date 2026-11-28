@@ -118,7 +118,7 @@ describe("an encrypted account", () => {
 		["a group name", "POST", "/groups", { name: "Plain" }],
 	])("refuses %s in the clear", async (_what, method, path, body) => {
 		const { call } = await encrypted();
-		expect((await call(method, path, body)).status).toBe(409);
+		expect((await call(method, path, body)).status).toBe(423);
 		expect((await call("GET", path)).body).toMatchObject({});
 	});
 
@@ -131,7 +131,7 @@ describe("an encrypted account", () => {
 		expect((await call("PATCH", `/tasks/${task.id}`, { completed: true })).status).toBe(200);
 		expect((await call("PATCH", `/lists/${list.id}`, { groupId: group.id })).status).toBe(200);
 		expect((await call("DELETE", `/groups/${group.id}`)).status).toBe(204);
-		expect((await call("PATCH", `/tasks/${task.id}`, { title: "New" })).status).toBe(409);
+		expect((await call("PATCH", `/tasks/${task.id}`, { title: "New" })).status).toBe(423);
 		expect((await call("PATCH", `/tasks/${task.id}`, { title: seal("New") })).status).toBe(200);
 		expect((await call("PATCH", `/lists/${list.id}`, { name: seal("New") })).status).toBe(200);
 		expect((await call("DELETE", `/lists/${list.id}`)).status).toBe(204);

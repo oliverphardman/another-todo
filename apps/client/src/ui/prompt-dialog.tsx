@@ -10,19 +10,36 @@ import { useBackHandler } from "./use-back-handler";
 
 const FILL = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 } as const;
 
-export interface TokenDialogProps {
-	readonly onSubmit: (token: string) => void;
+export interface PromptDialogProps {
+	readonly title: string;
+	readonly help: string;
+	readonly label: string;
+	readonly confirmLabel: string;
+	readonly cancelLabel: string | null;
+	readonly value?: string;
+	readonly secure?: boolean;
+	readonly onSubmit: (value: string) => void;
 	readonly onClose: () => void;
 }
 
-export function TokenDialog({ onSubmit, onClose }: TokenDialogProps) {
+export function PromptDialog({
+	title,
+	help,
+	label,
+	confirmLabel,
+	cancelLabel,
+	value,
+	secure = false,
+	onSubmit,
+	onClose,
+}: PromptDialogProps) {
 	const { t } = useI18n();
 	const palette = useTheme();
-	const [token, setToken] = useState("");
-	const title = t("accounts.add", { name: t("provider.todoist") });
+	const [typed, setTyped] = useState("");
+	const shown = value ?? typed;
 	const submit = () => {
-		if (token.trim() !== "") {
-			onSubmit(token);
+		if (shown.trim() !== "") {
+			onSubmit(shown);
 		}
 	};
 	const latest = useRef({ submit, onClose });
@@ -86,22 +103,22 @@ export function TokenDialog({ onSubmit, onClose }: TokenDialogProps) {
 						{title}
 					</AppText>
 					<AppText tone="secondary" style={{ marginTop: 8 }}>
-						{t("accounts.tokenHelp")}
+						{help}
 					</AppText>
 					<View style={{ alignItems: "center" }}>
 						<CredentialField
-							label={t("accounts.tokenLabel")}
-							placeholder={t("accounts.tokenLabel")}
-							value={token}
-							onChange={setToken}
+							label={label}
+							placeholder={label}
+							value={shown}
+							onChange={setTyped}
 							onSubmit={submit}
-							secure
+							secure={secure}
 							autoFocus
 						/>
 					</View>
 					<View style={{ flexDirection: "row", justifyContent: "flex-end", marginTop: 24, gap: 8 }}>
-						{button(t("accounts.cancel"), onClose, false)}
-						{button(t("accounts.tokenConnect"), submit, true)}
+						{cancelLabel === null ? null : button(cancelLabel, onClose, false)}
+						{button(confirmLabel, submit, true)}
 					</View>
 				</View>
 			</DialogKeys>

@@ -24,6 +24,7 @@ export interface AppConfig {
 	readonly presetThemes: boolean;
 	readonly providerLinks: boolean;
 	readonly cloudSync: boolean;
+	readonly encryption: boolean;
 }
 
 export interface BuildConfig {
@@ -51,6 +52,7 @@ export interface ServerInfo {
 	readonly presetThemes: boolean;
 	readonly providerLinks: boolean;
 	readonly cloudSync: boolean;
+	readonly encryption: boolean;
 }
 
 export interface RuntimeConfig {
@@ -104,6 +106,7 @@ export class AppConfigReader {
 			presetThemes: info.presetThemes,
 			providerLinks: info.providerLinks,
 			cloudSync: info.cloudSync,
+			encryption: info.encryption,
 		};
 	}
 
@@ -120,6 +123,7 @@ export class AppConfigReader {
 				presetThemes: true,
 				providerLinks: false,
 				cloudSync: false,
+				encryption: false,
 			}),
 			hosted: false,
 		};

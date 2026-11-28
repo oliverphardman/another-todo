@@ -1,4 +1,4 @@
-import { ConflictError } from "../domain/errors";
+import { LockedError } from "../domain/errors";
 import type { Group } from "../domain/group";
 import type { Task } from "../domain/task";
 import type { TodoList } from "../domain/todo-list";
@@ -32,7 +32,7 @@ class SealedRepository<E extends Stored> implements Repository<E> {
 				const stored = await this.inner.findById(entity.ownerId, entity.id);
 				const kept = new Set(stored === null ? [] : this.content(stored));
 				if (!readable.every((value) => kept.has(value))) {
-					throw new ConflictError("This account is end-to-end encrypted: send encrypted content");
+					throw new LockedError("This account is end-to-end encrypted: send encrypted content");
 				}
 			}
 		}

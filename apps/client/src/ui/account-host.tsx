@@ -7,7 +7,8 @@ import type { AppSettings } from "../state/app-settings";
 import { Observable } from "../state/observable";
 import { useContainer } from "./container-context";
 import { useObservable } from "./hooks";
-import { TokenDialog } from "./token-dialog";
+import { useI18n } from "../i18n/i18n-context";
+import { PromptDialog } from "./prompt-dialog";
 
 export type AccountPlace = "device" | "server";
 
@@ -72,12 +73,19 @@ export function AccountHost({ children }: { children: ReactNode }) {
 		[accounts, cloud, settings],
 	);
 	const { asking } = useObservable(controller);
+	const { t } = useI18n();
 	return (
 		<AccountContext.Provider value={controller}>
 			<View style={{ flex: 1 }}>
 				{children}
 				{asking === null ? null : (
-					<TokenDialog
+					<PromptDialog
+						title={t("accounts.add", { name: t("provider.todoist") })}
+						help={t("accounts.tokenHelp")}
+						label={t("accounts.tokenLabel")}
+						confirmLabel={t("accounts.tokenConnect")}
+						cancelLabel={t("accounts.cancel")}
+						secure
 						onSubmit={(token) => void controller.finish("todoist", asking, token)}
 						onClose={() => controller.cancel()}
 					/>

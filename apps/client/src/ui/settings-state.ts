@@ -60,7 +60,8 @@ const STATUS_NOTES: Readonly<Record<AccountStatus, MessageKey | null>> = {
 };
 
 export function useAccountSettings(): AccountSettingsState {
-	const { settings, registry, accounts, cloud, platform } = useContainer();
+	const { settings, registry, accounts, cloud, platform, encryption } = useContainer();
+	const serverSyncs = useObservable(encryption).phase !== "on" && cloud.available;
 	const i18n = useI18n();
 	const { t } = i18n;
 	const confirm = useConfirm();
@@ -123,7 +124,7 @@ export function useAccountSettings(): AccountSettingsState {
 				setDirection: (key, on) => void registry.change(account.id, { [key]: on }),
 				remove: () => void confirmRemoval(name, () => accounts.disconnect(account.id)),
 				move:
-					cloud.available && onServer(account.kind)
+					serverSyncs && onServer(account.kind)
 						? {
 								label: t("cloud.move", { name }),
 								run: () => void accounts.move(account.id, cloud),
@@ -132,7 +133,7 @@ export function useAccountSettings(): AccountSettingsState {
 			};
 		}),
 		offers: offers("accounts.add", "device", (kind) => accounts.available(kind)),
-		server: cloud.available
+		server: serverSyncs
 			? {
 					accounts: hosted.accounts.map((account) => {
 						const name = t("cloud.name", { name: nameOf(account, hosted.accounts) });

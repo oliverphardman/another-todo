@@ -30,7 +30,8 @@ export interface TaskDetailPaneProps {
 }
 
 export function TaskDetailPane({ task, onClose }: TaskDetailPaneProps) {
-	const { store, attachments, reminders } = useContainer();
+	const { store, attachments, reminders, encryption } = useContainer();
+	const encrypted = useObservable(encryption).phase === "on";
 	const reminderState = useObservable(reminders);
 	const confirm = useConfirmDeletion();
 	const files = useObservable(attachments);
@@ -191,7 +192,7 @@ export function TaskDetailPane({ task, onClose }: TaskDetailPaneProps) {
 						/>
 					) : null}
 				</DetailCard>
-				{attachments.available ? (
+				{attachments.available && !encrypted ? (
 					<DetailCard>
 						{files.items.map((file) => (
 							<AttachmentRow

@@ -24,6 +24,11 @@ describe("Base64Url", () => {
 			expect(Base64Url.encode(bytes)).toBe(bytes.toString("base64url"));
 		}
 		expect(Base64Url.encode(Uint8Array.from([0xfb, 0xff]))).toBe("-_8");
+		for (const length of [0, 1, 2, 3, 4, 5, 33]) {
+			const bytes = randomBytes(length);
+			expect(Buffer.from(Base64Url.decode(bytes.toString("base64url")))).toEqual(bytes);
+		}
+		expect(() => Base64Url.decode("a+b")).toThrow("Not base64url");
 	});
 });
 

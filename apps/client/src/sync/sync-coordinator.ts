@@ -4,7 +4,7 @@ import type { Connectivity } from "../state/connectivity";
 import { Observable } from "../state/observable";
 import type { Synchronizer } from "./sync-engine";
 
-export type SyncPhase = "idle" | "syncing" | "offline" | "unauthorized";
+export type SyncPhase = "idle" | "syncing" | "offline" | "unauthorized" | "locked";
 
 export interface SyncStatus {
 	readonly phase: SyncPhase;

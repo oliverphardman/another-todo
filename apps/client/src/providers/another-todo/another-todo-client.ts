@@ -2,6 +2,8 @@ import type { AuthorizedHttp } from "../../api/authorized-http";
 import { ApiError, NetworkError } from "../../api/errors";
 import { AuthRequiredError, ProviderRejectedError, ProviderUnavailableError } from "@atd/core";
 
+const LOCKED = 423;
+
 export class AnotherToDoClient {
 	constructor(private readonly http: AuthorizedHttp) {}
 
@@ -23,7 +25,7 @@ export class AnotherToDoClient {
 		if (error.status === 401) {
 			return new AuthRequiredError(error.message);
 		}
-		return error.isPermanent
+		return error.isPermanent && error.status !== LOCKED
 			? new ProviderRejectedError(error.message, { cause: error })
 			: new ProviderUnavailableError(error.message, { cause: error });
 	}

@@ -103,4 +103,25 @@ export class Base64Url {
 		}
 		return out;
 	}
+
+	static decode(text: string): Uint8Array {
+		const out = new Uint8Array(Math.floor((text.length * 3) / 4));
+		let bits = 0;
+		let held = 0;
+		let written = 0;
+		for (const character of text) {
+			const value = Base64Url.ALPHABET.indexOf(character);
+			if (value === -1) {
+				throw new Error("Not base64url text");
+			}
+			held = ((held << 6) | value) & 0xffffff;
+			bits += 6;
+			if (bits >= 8) {
+				bits -= 8;
+				out[written] = (held >> bits) & 255;
+				written += 1;
+			}
+		}
+		return out;
+	}
 }

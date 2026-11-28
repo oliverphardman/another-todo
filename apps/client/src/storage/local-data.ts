@@ -1,5 +1,6 @@
 import { AccountKeys, ACCOUNTS_KEY } from "../accounts/account-keys";
 import { AccountRegistry } from "../accounts/account-registry";
+import { ENCRYPTION_KEY } from "../encryption/encryption-service";
 import type { Operation } from "../sync/operation";
 import type { KeyValueStore } from "./key-value-store";
 import { LocalDatabase, type Snapshot } from "./local-database";
@@ -11,7 +12,7 @@ type Change = Operation extends infer Each
 	: never;
 
 const DATA_KEYS = ["atd.snapshot", "atd.paneWidths", "atd.msLinks", "atd.msPrefs", ACCOUNTS_KEY];
-const TOKEN_KEYS = ["atd.tokens", "atd.msTokens"];
+const TOKEN_KEYS = ["atd.tokens", "atd.msTokens", ENCRYPTION_KEY];
 
 export class LocalData {
 	static async upload(data: KeyValueStore): Promise<void> {

@@ -34,6 +34,12 @@ import type { PhotoGateway, PhotoPicker } from "./photos/photo-gateway";
 import type { CloudAccountGateway } from "./cloud/cloud-account-gateway";
 import { CloudAccounts } from "./cloud/cloud-accounts";
 import { HttpCloudAccountGateway } from "./cloud/http-cloud-account-gateway";
+import { EncryptedProvider } from "./encryption/encrypted-provider";
+import type { EncryptionGateway } from "./encryption/encryption-gateway";
+import { EncryptionService } from "./encryption/encryption-service";
+import { HttpEncryptionGateway } from "./encryption/http-encryption-gateway";
+import { createSecureRandom } from "./encryption/secure-random";
+import type { RandomSource } from "./domain/random";
 import { createExportPlatform } from "./export/export-platform";
 import { Exporter, type ExportPlatform } from "./export/exporter";
 import { ExpoListPrinter } from "./print/expo-list-printer";
@@ -91,6 +97,7 @@ export interface Container {
 	readonly shares: ShareGateway;
 	readonly registry: AccountRegistry;
 	readonly cloud: CloudAccounts;
+	readonly encryption: EncryptionService;
 	readonly accounts: AccountSync;
 	readonly microsoftOffer: MicrosoftOffer;
 	readonly motion: Motion;
@@ -121,6 +128,8 @@ export interface ContainerOverrides {
 	readonly shareGateway?: ShareGateway;
 	readonly oauthSignIn?: OAuthSignIn;
 	readonly cloudGateway?: CloudAccountGateway;
+	readonly encryptionGateway?: EncryptionGateway;
+	readonly secureRandom?: RandomSource | null;
 	readonly providerFetcher?: ProviderFetcher;
 	readonly motion?: Motion;
 	readonly sockets?: SocketFactory;
@@ -156,11 +165,22 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		new AuthorizedHttp(config.apiUrl, auth, overrides.fetcher),
 		config.providerLinks,
 	);
+	const encryption = new EncryptionService(
+		overrides.encryptionGateway ??
+			new HttpEncryptionGateway(new AuthorizedHttp(config.apiUrl, auth, overrides.fetcher)),
+		tokenStore,
+		overrides.secureRandom === undefined ? createSecureRandom() : overrides.secureRandom,
+		config.encryption,
+	);
 	const connectivity = overrides.connectivity ?? new NetInfoConnectivity();
 	const settings = new AppSettings(dataStore, config.defaultSettings);
 	const sync = config.hosted
 		? new SyncCoordinator(
-				new SyncEngine(database, provider, () => settings.get().server),
+				new SyncEngine(
+					database,
+					new EncryptedProvider(provider, encryption),
+					() => settings.get().server,
+				),
 				connectivity,
 				clock,
 				auth,
@@ -205,6 +225,13 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		new PreferredSoundPlayer(overrides.sounds ?? new ExpoSoundPlayer(), settings),
 		settings,
 	);
+	encryption.attach({
+		synchronize: async () => {
+			await sync.syncNow();
+			return database.get().outbox.length === 0 && sync.get().phase === "idle";
+		},
+		rewrite: () => store.rewriteContent(),
+	});
 	attachments.subscribe(() => {
 		const { taskId, items, busy, error } = attachments.get();
 		if (taskId !== null && busy === "idle" && error === null) {
@@ -253,6 +280,7 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		store,
 		registry,
 		accounts,
+		encryption,
 		cloud: new CloudAccounts(
 			overrides.cloudGateway ??
 				new HttpCloudAccountGateway(new AuthorizedHttp(config.apiUrl, auth, overrides.fetcher)),
