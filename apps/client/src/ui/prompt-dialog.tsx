@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { useI18n } from "../i18n/i18n-context";
 import { AppText } from "./app-text";
 import { CredentialField } from "./credential-field";
 import { DialogKeys } from "./dialog-keys";
 import { PressableSurface } from "./pressable-surface";
 import { useTheme } from "./theme-context";
+import { fontStyle } from "./typeface";
 import { useBackHandler } from "./use-back-handler";
 
 const FILL = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 } as const;
@@ -105,17 +106,38 @@ export function PromptDialog({
 					<AppText tone="secondary" style={{ marginTop: 8 }}>
 						{help}
 					</AppText>
-					<View style={{ alignItems: "center" }}>
-						<CredentialField
-							label={label}
-							placeholder={label}
-							value={shown}
-							onChange={setTyped}
-							onSubmit={submit}
-							secure={secure}
-							autoFocus
-						/>
-					</View>
+					{value === undefined ? (
+						<View style={{ alignItems: "center" }}>
+							<CredentialField
+								label={label}
+								placeholder={label}
+								value={typed}
+								onChange={setTyped}
+								onSubmit={submit}
+								secure={secure}
+								autoFocus
+							/>
+						</View>
+					) : (
+						<Text
+							accessibilityLabel={label}
+							selectable
+							style={{
+								marginTop: 12,
+								padding: 12,
+								borderRadius: 4,
+								borderWidth: 1,
+								borderColor: palette.border,
+								...fontStyle(),
+								fontSize: 16,
+								lineHeight: 26,
+								textAlign: "center",
+								color: palette.text,
+							}}
+						>
+							{value}
+						</Text>
+					)}
 					<View style={{ flexDirection: "row", justifyContent: "flex-end", marginTop: 24, gap: 8 }}>
 						{cancelLabel === null ? null : button(cancelLabel, onClose, false)}
 						{button(confirmLabel, submit, true)}

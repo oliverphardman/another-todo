@@ -65,7 +65,8 @@ describe("end-to-end encryption in settings", () => {
 		await press(settings.getByLabelText("Turn on end-to-end encryption…"));
 		await press(screen.getByLabelText("Turn on"));
 		await vi.waitFor(() => screen.getByLabelText("Recovery key"));
-		const shown = (screen.getByLabelText("Recovery key") as HTMLInputElement).value;
+		const shown = screen.getByLabelText("Recovery key").textContent;
+		expect(shown).toBe(app.container.encryption.recoveryKey());
 		expect(RecoveryKey.parse(shown)).not.toBeNull();
 		await press(screen.getByLabelText("Done"));
 		expect(screen.queryByLabelText("Recovery key")).toBeNull();
