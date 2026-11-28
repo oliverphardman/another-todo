@@ -2,6 +2,7 @@ import {
 	AuthRequiredError,
 	ProviderMirror,
 	type MirrorHub,
+	type ProviderCredentials,
 	type ProviderFactory,
 	type ProviderKind,
 } from "@atd/core";
@@ -10,8 +11,16 @@ import type { Connectivity } from "../state/connectivity";
 import { Observable } from "../state/observable";
 import type { Account } from "./account";
 import type { AccountAuthorizers } from "./account-authorizer";
-import type { AccountRegistry } from "./account-registry";
+import type { AccountDirection, AccountRegistry } from "./account-registry";
 import type { LinkLedger } from "./link-ledger";
+
+export interface CloudDestination {
+	connect(
+		credentials: ProviderCredentials,
+		direction: AccountDirection,
+		id: string,
+	): Promise<boolean>;
+}
 
 export type AccountStatus = "idle" | "syncing" | "failed" | "signInRequired";
 
@@ -71,19 +80,37 @@ export class AccountSync extends Observable<AccountStatuses> {
 		}
 	}
 
-	async connect(kind: ProviderKind, secret?: string): Promise<boolean> {
-		const { authorizers, registry, settings } = this.dependencies;
+	async authorize(kind: ProviderKind, secret?: string): Promise<ProviderCredentials | null> {
 		try {
-			const credentials = await authorizers.for(kind).authorize(secret);
-			if (credentials === null) {
-				return false;
-			}
-			const { receive, send } = settings.get().sync;
-			await registry.add(credentials, { receive, send });
-			return true;
+			return await this.dependencies.authorizers.for(kind).authorize(secret);
 		} catch {
+			return null;
+		}
+	}
+
+	async connect(kind: ProviderKind, secret?: string): Promise<boolean> {
+		const { registry, settings } = this.dependencies;
+		const credentials = await this.authorize(kind, secret);
+		if (credentials === null) {
 			return false;
 		}
+		const { receive, send } = settings.get().sync;
+		await registry.add(credentials, { receive, send });
+		return true;
+	}
+
+	async move(accountId: string, cloud: CloudDestination): Promise<boolean> {
+		const { registry } = this.dependencies;
+		const account = registry.get().find((candidate) => candidate.id === accountId);
+		const credentials = await registry.credentials(accountId);
+		if (account === undefined || credentials === null) {
+			return false;
+		}
+		const moved = await cloud.connect(credentials, account, account.id);
+		if (moved) {
+			await this.disconnect(accountId);
+		}
+		return moved;
 	}
 
 	async disconnect(accountId: string): Promise<void> {

@@ -10,7 +10,12 @@ import { MenuPreview } from "./menu-preview";
 import { PressableSurface } from "./pressable-surface";
 import { RowPreview } from "./row-preview";
 import { Checkbox, Choice, NumberField, SettingsSection } from "./settings-controls";
-import { useAccountAction, useAccountSettings } from "./settings-state";
+import {
+	useAccountAction,
+	useAccountSettings,
+	type AccountOffer,
+	type LinkedAccount,
+} from "./settings-state";
 import { TextField } from "./text-field";
 import { fontStyle } from "./typeface";
 import { useTheme } from "./theme-context";
@@ -106,33 +111,65 @@ function Note({ text }: { text: string }) {
 	);
 }
 
+function AccountEntry({ account }: { account: LinkedAccount }) {
+	const { t } = useI18n();
+	return (
+		<View accessibilityLabel={account.name} style={{ marginTop: 12 }}>
+			<AppText size={14} weight="600">
+				{account.name}
+			</AppText>
+			{account.note === null ? null : <Note text={account.note} />}
+			<Checkbox
+				label={t("accounts.receive", { name: account.name })}
+				checked={account.receive}
+				onChange={(on) => account.setDirection("receive", on)}
+			/>
+			<Checkbox
+				label={t("accounts.send", { name: account.name })}
+				checked={account.send}
+				onChange={(on) => account.setDirection("send", on)}
+			/>
+			{account.move === null ? null : (
+				<SettingsButton label={account.move.label} onPress={account.move.run} />
+			)}
+			<SettingsButton
+				label={t("accounts.remove", { name: account.name })}
+				onPress={account.remove}
+			/>
+		</View>
+	);
+}
+
+function Offers({ offers }: { offers: readonly AccountOffer[] }) {
+	return (
+		<>
+			{offers.map((offer) =>
+				offer.add === null ? (
+					<Note key={offer.kind} text={offer.note!} />
+				) : (
+					<SettingsButton key={offer.kind} label={offer.label} onPress={offer.add} />
+				),
+			)}
+		</>
+	);
+}
+
+function Failure({ text }: { text: string }) {
+	return (
+		<AppText accessibilityRole="alert" size={13} tone="danger" style={{ marginTop: 8 }}>
+			{text}
+		</AppText>
+	);
+}
+
 export function AccountsSection() {
 	const { t } = useI18n();
-	const { accounts, offers, failure, intervalMinutes, setInterval } = useAccountSettings();
+	const { accounts, offers, server, failure, intervalMinutes, setInterval } = useAccountSettings();
 	return (
 		<SettingsSection title={t("settings.accounts")}>
 			<Note text={t("accounts.intro")} />
 			{accounts.map((account) => (
-				<View key={account.id} accessibilityLabel={account.name} style={{ marginTop: 12 }}>
-					<AppText size={14} weight="600">
-						{account.name}
-					</AppText>
-					{account.note === null ? null : <Note text={account.note} />}
-					<Checkbox
-						label={t("accounts.receive", { name: account.name })}
-						checked={account.receive}
-						onChange={(on) => account.setDirection("receive", on)}
-					/>
-					<Checkbox
-						label={t("accounts.send", { name: account.name })}
-						checked={account.send}
-						onChange={(on) => account.setDirection("send", on)}
-					/>
-					<SettingsButton
-						label={t("accounts.remove", { name: account.name })}
-						onPress={account.remove}
-					/>
-				</View>
+				<AccountEntry key={account.id} account={account} />
 			))}
 			{accounts.length === 0 ? null : (
 				<View style={{ flexDirection: "row", alignItems: "center", paddingVertical: 8 }}>
@@ -145,18 +182,21 @@ export function AccountsSection() {
 					<AppText size={14}>{t("settings.syncMinutes")}</AppText>
 				</View>
 			)}
-			{offers.map((offer) =>
-				offer.add === null ? (
-					<Note key={offer.kind} text={offer.note!} />
-				) : (
-					<SettingsButton key={offer.kind} label={offer.label} onPress={offer.add} />
-				),
+			<Offers offers={offers} />
+			{server === null ? null : (
+				<View style={{ marginTop: 16 }}>
+					<Note text={t("cloud.intro")} />
+					{server.accounts.map((account) => (
+						<AccountEntry key={account.id} account={account} />
+					))}
+					{server.accounts.length === 0 ? null : (
+						<SettingsButton label={t("cloud.syncNow")} onPress={server.syncNow} />
+					)}
+					<Offers offers={server.offers} />
+					{server.error === null ? null : <Failure text={server.error} />}
+				</View>
 			)}
-			{failure === null ? null : (
-				<AppText accessibilityRole="alert" size={13} tone="danger" style={{ marginTop: 8 }}>
-					{failure}
-				</AppText>
-			)}
+			{failure === null ? null : <Failure text={failure} />}
 		</SettingsSection>
 	);
 }

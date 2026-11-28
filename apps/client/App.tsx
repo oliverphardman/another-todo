@@ -48,6 +48,7 @@ function Application({ config, session }: { config: AppConfig; session: ServerSe
 			});
 		container.sync.start();
 		container.photos.start();
+		container.cloud.start();
 		container.realtime.start();
 		void container.reminders.start();
 		const rollover = setInterval(() => container.store.refreshToday(), 60_000);
@@ -56,6 +57,7 @@ function Application({ config, session }: { config: AppConfig; session: ServerSe
 			clearInterval(rollover);
 			container.sync.stop();
 			container.photos.stop();
+			container.cloud.stop();
 			container.realtime.stop();
 			container.reminders.stop();
 			unwatchOffer();

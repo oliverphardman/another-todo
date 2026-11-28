@@ -343,6 +343,13 @@ export const EN_US = {
 	"accounts.tokenLabel": "API token",
 	"accounts.tokenConnect": "Connect",
 	"accounts.cancel": "Close without adding",
+	"cloud.intro":
+		"The server can keep accounts in step for all your devices, so you sign in to them only once.",
+	"cloud.add": "Add {name} to the server",
+	"cloud.move": "Move {name} to the server",
+	"cloud.name": "{name} on the server",
+	"cloud.syncNow": "Sync server accounts now",
+	"cloud.unreachable": "The server could not be reached. Try again.",
 	"provider.microsoft": "Microsoft To Do",
 	"provider.todoist": "Todoist",
 	"provider.google": "Google Tasks",

@@ -10,7 +10,12 @@ import type { NativeSettingsModel, NativeSettingsRow } from "./native-settings";
 import { STYLE_LABELS } from "./layout-labels";
 import { menuMetrics } from "./menu-metrics";
 import { rowMetrics } from "./row-metrics";
-import type { AccountAction, AccountSettingsState } from "./settings-state";
+import type {
+	AccountAction,
+	AccountOffer,
+	AccountSettingsState,
+	LinkedAccount,
+} from "./settings-state";
 
 export interface NativeSettingsContext {
 	readonly settings: AppSettings;
@@ -179,26 +184,48 @@ export class NativeSettingsForm {
 			row: { kind: "action", key, label },
 			apply: () => run(),
 		});
-		const linked = accounts.accounts.flatMap((account) => {
-			const key = `account.${account.id}`;
-			return [
-				note(`${key}.name`, account.name),
-				...(account.note === null ? [] : [note(`${key}.note`, account.note)]),
-				NativeSettingsForm.toggle(
-					`${key}.receive`,
-					t("accounts.receive", { name: account.name }),
-					account.receive,
-					(on) => account.setDirection("receive", on),
-				),
-				NativeSettingsForm.toggle(
-					`${key}.send`,
-					t("accounts.send", { name: account.name }),
-					account.send,
-					(on) => account.setDirection("send", on),
-				),
-				action(`${key}.remove`, t("accounts.remove", { name: account.name }), account.remove),
-			];
-		});
+		const entries = (listed: readonly LinkedAccount[]) =>
+			listed.flatMap((account) => {
+				const key = `account.${account.id}`;
+				const { move } = account;
+				return [
+					note(`${key}.name`, account.name),
+					...(account.note === null ? [] : [note(`${key}.note`, account.note)]),
+					NativeSettingsForm.toggle(
+						`${key}.receive`,
+						t("accounts.receive", { name: account.name }),
+						account.receive,
+						(on) => account.setDirection("receive", on),
+					),
+					NativeSettingsForm.toggle(
+						`${key}.send`,
+						t("accounts.send", { name: account.name }),
+						account.send,
+						(on) => account.setDirection("send", on),
+					),
+					...(move === null ? [] : [action(`${key}.move`, move.label, move.run)]),
+					action(`${key}.remove`, t("accounts.remove", { name: account.name }), account.remove),
+				];
+			});
+		const offered = (prefix: string, offers: readonly AccountOffer[]) =>
+			offers.map((offer) => {
+				const key = `${prefix}.add.${offer.kind}`;
+				return offer.add === null ? note(key, offer.note!) : action(key, offer.label, offer.add);
+			});
+		const linked = entries(accounts.accounts);
+		const { server } = accounts;
+		const hosted =
+			server === null
+				? []
+				: [
+						note("cloud.intro", t("cloud.intro")),
+						...entries(server.accounts),
+						...(server.accounts.length === 0
+							? []
+							: [action("cloud.sync", t("cloud.syncNow"), server.syncNow)]),
+						...offered("cloud", server.offers),
+						...(server.error === null ? [] : [note("cloud.error", server.error)]),
+					];
 		const interval: Field = {
 			row: {
 				kind: "number",
@@ -221,10 +248,8 @@ export class NativeSettingsForm {
 				note("accounts.intro", t("accounts.intro")),
 				...linked,
 				...(linked.length === 0 ? [] : [interval]),
-				...accounts.offers.map((offer) => {
-					const key = `accounts.add.${offer.kind}`;
-					return offer.add === null ? note(key, offer.note!) : action(key, offer.label, offer.add);
-				}),
+				...offered("accounts", accounts.offers),
+				...hosted,
 				...(accounts.failure === null ? [] : [note("accounts.failure", accounts.failure)]),
 			],
 		};

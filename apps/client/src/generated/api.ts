@@ -359,6 +359,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the accounts the server keeps in step (Cloud Sync) */
+        get: operations["listAccounts"];
+        put?: never;
+        /** Connect an account, or sign an existing one in again */
+        post: operations["connectAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sync every connected account now */
+        post: operations["syncAccounts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Disconnect an account, keeping the tasks */
+        delete: operations["disconnectAccount"];
+        options?: never;
+        head?: never;
+        /** Choose what travels to and from an account */
+        patch: operations["changeAccount"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -572,6 +627,16 @@ export interface components {
                 yesterday?: boolean;
                 dueToday?: boolean;
             };
+            /** @description What a newly added account starts with, and how often accounts sync */
+            sync?: {
+                receive?: boolean;
+                send?: boolean;
+                intervalMinutes?: number;
+            };
+            server?: {
+                receive?: boolean;
+                send?: boolean;
+            };
         };
         PhotoUpload: {
             url: string;
@@ -641,6 +706,47 @@ export interface components {
         /** @description The id this item has in each provider it is synced with, keyed by provider id. An update adds to or replaces these entries */
         ProviderLinks: {
             [key: string]: string;
+        };
+        Account: {
+            id: string;
+            /** @enum {string} */
+            kind: "microsoft" | "todoist" | "google";
+            receive: boolean;
+            send: boolean;
+            /** @enum {string} */
+            status: "idle" | "failed" | "signInRequired";
+            /** Format: date-time */
+            lastSyncedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AccountCollection: {
+            accounts: components["schemas"]["Account"][];
+        };
+        /** @description Sign-in details of an account. They are stored encrypted and never returned */
+        ProviderCredentials: {
+            /** @enum {string} */
+            kind: "microsoft" | "todoist" | "google";
+            /** @description A Todoist API token */
+            token?: string;
+            clientId?: string;
+            clientSecret?: string;
+            tokens?: {
+                accessToken: string;
+                refreshToken?: string | null;
+                expiresAt: number;
+            };
+        };
+        ConnectAccount: {
+            /** @description Optional client generated id that makes connecting idempotent */
+            id?: string;
+            receive?: boolean;
+            send?: boolean;
+            credentials: components["schemas"]["ProviderCredentials"];
+        };
+        ChangeAccount: {
+            receive?: boolean;
+            send?: boolean;
         };
     };
     responses: {
@@ -1289,6 +1395,8 @@ export interface operations {
                         } | null;
                         /** @description Whether the server stores the providers map of tasks, lists and groups */
                         providerLinks: boolean;
+                        /** @description Whether the server can keep provider accounts in step on the clients' behalf */
+                        cloudSync: boolean;
                     };
                 };
             };
@@ -1439,6 +1547,121 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connected accounts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountCollection"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    connectAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectAccount"];
+            };
+        };
+        responses: {
+            /** @description The connected account */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    syncAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connected accounts after syncing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountCollection"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    disconnectAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disconnected */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    changeAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeAccount"];
+            };
+        };
+        responses: {
+            /** @description The account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
             };
             default: components["responses"]["Error"];
         };

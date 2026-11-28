@@ -1,4 +1,5 @@
 import { createContainer, type Container } from "../../src/container";
+import type { CloudAccountGateway } from "../../src/cloud/cloud-account-gateway";
 import { FakeOAuthSignIn, FakeProviderServices } from "./fake-accounts";
 import { NO_MOTION, type Motion } from "../../src/ui/motion";
 import { MemoryKeyValueStore } from "../../src/storage/key-value-store";
@@ -41,6 +42,7 @@ export const TEST_CONFIG: AppConfig = {
 	defaultSettings: null,
 	presetThemes: true,
 	providerLinks: true,
+	cloudSync: false,
 };
 
 export interface TestContainer {
@@ -75,6 +77,7 @@ export function createTestContainer(
 	overrides: Partial<AppConfig> = {},
 	server?: ServerControls,
 	platform = "web",
+	cloudGateway?: CloudAccountGateway,
 ): TestContainer {
 	const clock = new FixedClock();
 	const connectivity = new ManualConnectivity();
@@ -117,6 +120,7 @@ export function createTestContainer(
 			motion,
 			shareGateway,
 			oauthSignIn: oauth,
+			cloudGateway,
 			providerFetcher: services.fetcher,
 			sockets: (url) => {
 				const socket = new FakeSocket(url);

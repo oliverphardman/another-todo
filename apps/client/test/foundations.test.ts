@@ -148,6 +148,7 @@ describe("AppConfigReader", () => {
 			defaultSettings: null,
 			presetThemes: true,
 			providerLinks: true,
+			cloudSync: false,
 		} as const;
 		expect(
 			AppConfigReader.compose(build, "https://x", {
@@ -179,6 +180,7 @@ describe("AppConfigReader", () => {
 				defaultSettings: null,
 				presetThemes: true,
 				providerLinks: true,
+				cloudSync: false,
 			},
 		);
 		expect(config).toMatchObject({ authUrl: "https://auth.example.com", clientId: "app" });
@@ -195,6 +197,7 @@ describe("AppConfigReader", () => {
 			defaultSettings: null,
 			presetThemes: true,
 			providerLinks: true,
+			cloudSync: false,
 		} as const;
 		expect(
 			AppConfigReader.compose(build, "https://todo.example.com/", { ...base, realtimeUrl: null }),

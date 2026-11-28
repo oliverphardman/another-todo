@@ -1,6 +1,5 @@
-import { act, cleanup, fireEvent, renderHook, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useAccountController } from "../src/ui/account-host";
 import { microsoftAccessToken } from "./support/fake-accounts";
 import { renderApp } from "./support/render-app";
 
@@ -164,14 +163,6 @@ describe("accounts in settings", () => {
 		await press(settings.getByLabelText("Receive tasks and updates from the server"));
 		await press(settings.getByLabelText("Send tasks and updates to the server"));
 		expect(app.container.settings.get().server).toEqual({ receive: false, send: false });
-	});
-
-	it("connects nothing outside an app", async () => {
-		const { result } = renderHook(() => useAccountController());
-		result.current.begin("google");
-		await vi.waitFor(() => expect(result.current.get().failed).toBe("google"));
-		result.current.cancel();
-		expect(result.current.get()).toEqual({ askingToken: false, failed: null });
 	});
 
 	it("accepts the token with Enter outside the field", async () => {

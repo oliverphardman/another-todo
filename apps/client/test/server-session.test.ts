@@ -29,6 +29,7 @@ describe("ServerInfoLoader", () => {
 			defaultSettings: null,
 			presetThemes: false,
 			providerLinks: false,
+			cloudSync: false,
 		});
 		expect(urls).toEqual(["https://todo.example.com/config"]);
 	});
@@ -93,6 +94,7 @@ describe("ServerInfoLoader", () => {
 			defaultSettings: null,
 			presetThemes: false,
 			providerLinks: false,
+			cloudSync: false,
 		});
 	});
 

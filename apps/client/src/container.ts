@@ -31,6 +31,9 @@ import { PhotoLibrary } from "./photos/photo-library";
 import { PRESET_PHOTOS, type PresetPhoto } from "./photos/preset-photos";
 import { PhotoTones } from "./photos/photo-tones";
 import type { PhotoGateway, PhotoPicker } from "./photos/photo-gateway";
+import type { CloudAccountGateway } from "./cloud/cloud-account-gateway";
+import { CloudAccounts } from "./cloud/cloud-accounts";
+import { HttpCloudAccountGateway } from "./cloud/http-cloud-account-gateway";
 import { createExportPlatform } from "./export/export-platform";
 import { Exporter, type ExportPlatform } from "./export/exporter";
 import { ExpoListPrinter } from "./print/expo-list-printer";
@@ -87,6 +90,7 @@ export interface Container {
 	readonly settings: AppSettings;
 	readonly shares: ShareGateway;
 	readonly registry: AccountRegistry;
+	readonly cloud: CloudAccounts;
 	readonly accounts: AccountSync;
 	readonly microsoftOffer: MicrosoftOffer;
 	readonly motion: Motion;
@@ -116,6 +120,7 @@ export interface ContainerOverrides {
 	readonly exportPlatform?: ExportPlatform;
 	readonly shareGateway?: ShareGateway;
 	readonly oauthSignIn?: OAuthSignIn;
+	readonly cloudGateway?: CloudAccountGateway;
 	readonly providerFetcher?: ProviderFetcher;
 	readonly motion?: Motion;
 	readonly sockets?: SocketFactory;
@@ -248,6 +253,14 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		store,
 		registry,
 		accounts,
+		cloud: new CloudAccounts(
+			overrides.cloudGateway ??
+				new HttpCloudAccountGateway(new AuthorizedHttp(config.apiUrl, auth, overrides.fetcher)),
+			auth,
+			ids,
+			() => sync.syncNow(),
+			config.cloudSync,
+		),
 		microsoftOffer: new MicrosoftOffer(auth, registry, accounts, dataStore),
 		sync,
 		photos,

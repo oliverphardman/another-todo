@@ -2,36 +2,56 @@ import type { ProviderKind } from "@atd/core";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { View } from "react-native";
 import type { AccountSync } from "../accounts/account-sync";
+import type { CloudAccounts } from "../cloud/cloud-accounts";
+import type { AppSettings } from "../state/app-settings";
 import { Observable } from "../state/observable";
 import { useContainer } from "./container-context";
 import { useObservable } from "./hooks";
 import { TokenDialog } from "./token-dialog";
 
+export type AccountPlace = "device" | "server";
+
 export interface AccountPrompt {
-	readonly askingToken: boolean;
+	readonly asking: AccountPlace | null;
 	readonly failed: ProviderKind | null;
 }
 
-const IDLE: AccountPrompt = { askingToken: false, failed: null };
+export interface AccountDestinations {
+	readonly accounts: Pick<AccountSync, "connect" | "authorize">;
+	readonly cloud: Pick<CloudAccounts, "connect">;
+	readonly settings: Pick<AppSettings, "get">;
+}
+
+const IDLE: AccountPrompt = { asking: null, failed: null };
 
 export class AccountController extends Observable<AccountPrompt> {
-	constructor(private readonly accounts: Pick<AccountSync, "connect">) {
+	constructor(private readonly destinations: AccountDestinations) {
 		super(IDLE);
 	}
 
-	begin(kind: ProviderKind): void {
+	begin(kind: ProviderKind, place: AccountPlace = "device"): void {
 		if (kind === "todoist") {
-			this.set({ askingToken: true, failed: null });
+			this.set({ asking: place, failed: null });
 			return;
 		}
-		void this.finish(kind);
+		void this.finish(kind, place);
 	}
 
-	async finish(kind: ProviderKind, secret?: string): Promise<void> {
+	async finish(kind: ProviderKind, place: AccountPlace, secret?: string): Promise<void> {
 		this.set(IDLE);
-		if (!(await this.accounts.connect(kind, secret))) {
-			this.set({ ...this.get(), failed: kind });
+		const { accounts, cloud, settings } = this.destinations;
+		if (place === "device") {
+			if (!(await accounts.connect(kind, secret))) {
+				this.set({ ...this.get(), failed: kind });
+			}
+			return;
 		}
+		const credentials = await accounts.authorize(kind, secret);
+		if (credentials === null) {
+			this.set({ ...this.get(), failed: kind });
+			return;
+		}
+		await cloud.connect(credentials, settings.get().sync);
 	}
 
 	cancel(): void {
@@ -39,28 +59,29 @@ export class AccountController extends Observable<AccountPrompt> {
 	}
 }
 
-const NOWHERE = { connect: () => Promise.resolve(false) };
-
-const AccountContext = createContext(new AccountController(NOWHERE));
+const AccountContext = createContext<AccountController | null>(null);
 
 export function useAccountController(): AccountController {
-	return useContext(AccountContext);
+	return useContext(AccountContext)!;
 }
 
 export function AccountHost({ children }: { children: ReactNode }) {
-	const { accounts } = useContainer();
-	const controller = useMemo(() => new AccountController(accounts), [accounts]);
-	const { askingToken } = useObservable(controller);
+	const { accounts, cloud, settings } = useContainer();
+	const controller = useMemo(
+		() => new AccountController({ accounts, cloud, settings }),
+		[accounts, cloud, settings],
+	);
+	const { asking } = useObservable(controller);
 	return (
 		<AccountContext.Provider value={controller}>
 			<View style={{ flex: 1 }}>
 				{children}
-				{askingToken ? (
+				{asking === null ? null : (
 					<TokenDialog
-						onSubmit={(token) => void controller.finish("todoist", token)}
+						onSubmit={(token) => void controller.finish("todoist", asking, token)}
 						onClose={() => controller.cancel()}
 					/>
-				) : null}
+				)}
 			</View>
 		</AccountContext.Provider>
 	);

@@ -23,6 +23,7 @@ export interface AppConfig {
 	readonly defaultSettings: unknown;
 	readonly presetThemes: boolean;
 	readonly providerLinks: boolean;
+	readonly cloudSync: boolean;
 }
 
 export interface BuildConfig {
@@ -49,6 +50,7 @@ export interface ServerInfo {
 	readonly defaultSettings: unknown;
 	readonly presetThemes: boolean;
 	readonly providerLinks: boolean;
+	readonly cloudSync: boolean;
 }
 
 export interface RuntimeConfig {
@@ -101,6 +103,7 @@ export class AppConfigReader {
 			defaultSettings: info.defaultSettings,
 			presetThemes: info.presetThemes,
 			providerLinks: info.providerLinks,
+			cloudSync: info.cloudSync,
 		};
 	}
 
@@ -116,6 +119,7 @@ export class AppConfigReader {
 				defaultSettings: null,
 				presetThemes: true,
 				providerLinks: false,
+				cloudSync: false,
 			}),
 			hosted: false,
 		};
