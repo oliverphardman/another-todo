@@ -115,7 +115,7 @@ describe("using the app without a server", () => {
 		const settings = within(screen.getByRole("dialog", { name: "Settings" }));
 		expect(settings.queryByLabelText("Server URL")).toBeNull();
 		expect(settings.queryByLabelText("Log Out")).toBeNull();
-		await press(settings.getByLabelText("Connect to a server…"));
+		await press(settings.getByLabelText("Connect to an ATD Server…"));
 		expect(connectServer).toHaveBeenCalledTimes(1);
 	});
 

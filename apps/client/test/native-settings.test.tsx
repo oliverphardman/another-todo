@@ -84,7 +84,7 @@ describe("the macOS settings window", () => {
 			"General",
 			"Appearance",
 			"Accounts",
-			"Server",
+			"ATD Server",
 			"Lists",
 			"My Day",
 			"Export",

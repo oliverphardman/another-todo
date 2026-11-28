@@ -48,7 +48,7 @@ describe("the About details", () => {
 			</I18nProvider>,
 		);
 		expect(shown.at(-1)).toEqual({
-			serverLabel: "Server",
+			serverLabel: "ATD Server",
 			serverUrl: null,
 			sourceLabel: "Source code",
 			sourceUrl: REPOSITORY_URL,
