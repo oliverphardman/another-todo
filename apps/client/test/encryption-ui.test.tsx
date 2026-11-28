@@ -108,7 +108,9 @@ describe("end-to-end encryption in settings", () => {
 		await press(settings.getByLabelText("Turn on end-to-end encryption…"));
 		gateway.failure = new NetworkError();
 		await press(screen.getByLabelText("Turn on"));
-		await vi.waitFor(() => settings.getByText("The server could not be reached. Try again."));
+		await vi.waitFor(() =>
+			settings.getByText("Wait until your changes have synced, then try again."),
+		);
 		expect(screen.queryByLabelText("Recovery key")).toBeNull();
 	});
 
