@@ -1,5 +1,5 @@
 @startuml api
-title Another To Do API
+title ATD Server on AWS
 
 skinparam componentStyle rectangle
 
@@ -15,13 +15,16 @@ cloud "AWS" {
     component "TaskController\n/tasks" as Tasks
     component "ListController\n/lists" as Lists
     component "McpController\n/mcp" as Mcp
+    component "AccountController\n/accounts" as AccountRoutes
+    component "EncryptionController\n/encryption" as Encryption
     component "DiscoveryController\n/.well-known" as Discovery
     component "TaskService / ListService" as Service
     interface "Task / TodoList\nRepository" as TaskRepository
     component "DynamoRepository" as Repo
   }
 
-  database "DynamoDB\ntasks, lists, settings, photos, attachments\nownerId + id" as Table
+  database "DynamoDB\ntasks, lists, groups, shares, settings, photos,\nattachments, accounts, sync, encryption" as Table
+  component "Sync function\n(EventBridge schedule)" as Scheduled
   database "S3 photos bucket\n(private, presigned URLs)" as Photos
 }
 
@@ -41,5 +44,11 @@ Service --> TaskRepository
 Repo ..|> TaskRepository
 Repo --> Table
 Service --> Photos : presigned upload and download
+Validator --> AccountRoutes
+Validator --> Encryption
+Scheduled --> Table
+cloud "Microsoft To Do, Todoist, Google Tasks" as Services
+Scheduled --> Services : Cloud Sync
+AccountRoutes --> Services
 Client ..> Photos : upload photo directly
 @enduml

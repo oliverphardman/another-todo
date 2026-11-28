@@ -9,31 +9,36 @@ Welcome to Another To Do (ATD)! This is designed to be a replacement for Microso
 
 Check out the [live demo](https://itsanothertodo.app/).
 
+## How it works
+
+You do not need a server. The apps keep your tasks on the device and bring in your Microsoft To Do, Todoist and Google Tasks accounts, as many as you like, into one place. For each you choose whether to receive its tasks and whether to send tasks to it.
+
+An optional **ATD Server** adds:
+
+- **Cloud Store:** your tasks on all your devices, optionally end-to-end encrypted
+- **Cloud Sync:** the server keeps your accounts in step, so each device signs in once
+- Sharing, attachments, photo themes, live updates and MCP
+
+See [docs/architecture.md](docs/architecture.md).
+
 ## Components
 
-### API
+| Package                    | What it is                                                                                                                                                             |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [apps/client](apps/client) | Expo/React Native app for web, iOS, Android, [macOS](https://microsoft.github.io/react-native-macos/) and [Windows](https://microsoft.github.io/react-native-windows/) |
+| [apps/api](apps/api)       | The headless ATD Server: Express on Amazon Lambda Web Functions, or a container                                                                                        |
+| [apps/web](apps/web)       | The web app's own server and container image                                                                                                                           |
+| [apps/core](apps/core)     | Todo providers and mirroring, shared by the app and the server                                                                                                         |
 
-Designed to run serverless for minimal cost, or as a single Docker container.
-
-- REST (Express on Amazon Lambda Web Functions, or in a container)
-- Sign in with Amazon Cognito, with usernames and passwords, or with Microsoft
-- MCP
-
-The logic is independent of where it runs: databases, file storage, authentication and real time delivery are swappable providers (DynamoDB, S3, Cognito and API Gateway on AWS; SQLite, local disk and WebSockets in Docker).
-
-### Client
-
-Expo/React Native client for managing your tasks.
-
-Supports web, iOS, Android, [macOS](https://microsoft.github.io/react-native-macos/) and [Windows](https://microsoft.github.io/react-native-windows/).
+The server's logic is independent of where it runs: databases, file storage, authentication and real time delivery are swappable providers (DynamoDB, S3, Cognito and API Gateway on AWS; SQLite, local disk and WebSockets in Docker).
 
 ## Hosting
 
-Pick one of two ways to run your own server.
+Pick one of two ways to run your own ATD Server.
 
 ### Option 1: Docker
 
-One container runs the API, a SQLite database, photo storage, real time updates and the web app.
+Two containers: the ATD Server, and the web app.
 
 ```sh
 git clone https://github.com/oliverphardman/another-todo.git
@@ -41,13 +46,13 @@ cd another-todo
 ADMIN_PASSWORD='choose-a-password' docker compose up -d
 ```
 
-Open http://localhost:3000 and sign in as `admin`. Your data lives in the `data` volume, so back it up. For a public server, put the container behind a reverse proxy that terminates HTTPS and forwards WebSockets, then set `PUBLIC_API_URL` to your address.
+Open http://localhost:8080, connect to `http://localhost:3000` and sign in as `admin`. Your data lives in the `data` volume, so back it up. For a public server, put both behind a reverse proxy that terminates HTTPS and forwards WebSockets.
 
 See [docs/self-hosting.md](docs/self-hosting.md) for all the settings and [docs/azure-app-registration.md](docs/azure-app-registration.md) to enable Sign in with Microsoft.
 
 ### Option 2: AWS (serverless)
 
-Runs the API on an Amazon Lambda Web Function with DynamoDB, S3, Cognito and an API Gateway WebSocket API, and the web app on S3 and CloudFront. You need an AWS account, a domain you can delegate to Route 53, and Terraform, Node.js, pnpm and the AWS CLI installed.
+Runs the ATD Server on an Amazon Lambda Web Function with DynamoDB, S3, Cognito, an API Gateway WebSocket API and a scheduled Cloud Sync function, and the web app on S3 and CloudFront. You need an AWS account, a domain you can delegate to Route 53, and Terraform, Node.js, pnpm and the AWS CLI installed.
 
 1. Create the Terraform state bucket (run once; this keeps local state):
 
@@ -75,12 +80,12 @@ Runs the API on an Amazon Lambda Web Function with DynamoDB, S3, Cognito and an 
    infra/deploy-web.sh
    ```
 
-By default Terraform serves everyone as the single `enforced_username` user. Set `enforced_username` to an empty string to require Cognito sign-in instead. To deploy automatically when a release is made, see `.github/workflows/deploy.yml`.
+By default Terraform serves everyone as the single `enforced_username` user, with Cloud Sync off. Set `enforced_username` to an empty string to require Cognito sign-in instead. To deploy automatically when a release is made, see `.github/workflows/deploy.yml`.
 
 ## Features
 
-- Sign in with a custom login or using a Microsoft account
-- Signing in with Microsoft offers to import your Microsoft To Do lists and tasks, and keeps them in sync while the app is open
+- Use it with no account at all, or link several task services
+- Sign in to your ATD Server with a custom login or a Microsoft account
 - Attach files to tasks
 - Reminders show as browser notifications on the web and as notifications on mobile
 - Works offline

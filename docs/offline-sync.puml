@@ -21,6 +21,11 @@ else online
   SyncCoordinator -> SyncEngine : sync() after a short debounce
 end
 
+opt the server offers encryption
+  SyncEngine -> Provider : prepare()
+  note right : without the recovery key the sync stops\nand every change stays queued
+end
+
 loop each queued operation, in order
   SyncEngine -> Provider : create (client id) / update / delete
   alt accepted

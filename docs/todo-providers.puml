@@ -1,62 +1,56 @@
 @startuml todo-providers
-title Client: todo provider interfaces
+title Todo provider interfaces
 
 hide empty members
 
-interface TodoProvider {
-  taskFields
-  identify()
-}
-interface CompleteTodoProvider
-interface TaskRepository {
-  all()
-  create(task) : id
-  update(id, changes)
-  delete(id)
-}
-interface ListRepository {
-  all()
-  create(list) : id
-  rename(id, name)
-  delete(id)
-}
-interface CompleteListRepository {
-  move(id, position)
-  setGroup(id, groupId)
-  link(id, providers)
-}
-interface GroupRepository {
-  all()
-  create(group) : id
-  rename(id, name)
-  delete(id)
-}
-interface ViewSettingsRepository {
-  all()
-  put(settings)
+package "apps/core" {
+  interface TodoProvider {
+    taskFields
+    hidesOldCompletedTasks
+    identify()
+  }
+  interface MirrorHub
+  interface LinkStore
+  class ProviderMirror
+  class ProviderFactory
+  class MicrosoftTodoProvider
+  class TodoistProvider
+  class GoogleTasksProvider
+  class ProviderHttp
 }
 
-class AnotherToDoProvider
-class AnotherToDoClient
-class MicrosoftTodoProvider
-class GraphClient
-class SyncEngine
-class ProviderMirror
+package "apps/client" {
+  interface CompleteTodoProvider
+  class AnotherToDoProvider
+  class EncryptedProvider
+  class SyncEngine
+  class TodoStoreHub
+  class LinkLedger
+}
 
-TodoProvider <|-- CompleteTodoProvider
-ListRepository <|-- CompleteListRepository
+package "apps/api" {
+  class CloudHub
+  class AccountLinkStore
+}
 
-TodoProvider *-- TaskRepository
-TodoProvider *-- ListRepository
-CompleteTodoProvider *-- CompleteListRepository
-CompleteTodoProvider *-- GroupRepository
-CompleteTodoProvider *-- ViewSettingsRepository
+TodoProvider <|.. MicrosoftTodoProvider
+TodoProvider <|.. TodoistProvider
+TodoProvider <|.. GoogleTasksProvider
+ProviderFactory ..> TodoProvider
+MicrosoftTodoProvider --> ProviderHttp
+TodoistProvider --> ProviderHttp
+GoogleTasksProvider --> ProviderHttp
+
+ProviderMirror --> TodoProvider
+ProviderMirror --> MirrorHub
+ProviderMirror --> LinkStore
+MirrorHub <|.. TodoStoreHub
+MirrorHub <|.. CloudHub
+LinkStore <|.. LinkLedger
+LinkStore <|.. AccountLinkStore
 
 CompleteTodoProvider <|.. AnotherToDoProvider
-TodoProvider <|.. MicrosoftTodoProvider
-AnotherToDoProvider ..> AnotherToDoClient : errors translated by
-MicrosoftTodoProvider ..> GraphClient : errors translated by
-
+CompleteTodoProvider <|.. EncryptedProvider
+EncryptedProvider o-- CompleteTodoProvider
 SyncEngine --> CompleteTodoProvider
-ProviderMirror --> TodoProvider
 @enduml

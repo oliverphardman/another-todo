@@ -2,8 +2,8 @@
 title Mirroring a provider without duplicating items
 
 participant "ProviderMirror" as Mirror
-participant "SyncEngine" as Engine
-participant "TodoStore\n(local hub)" as Store
+participant "SyncEngine\n(device only)" as Engine
+participant "MirrorHub" as Store
 database "LinkLedger" as Ledger
 participant "TodoProvider" as Provider
 
@@ -16,7 +16,7 @@ Mirror -> Provider : lists.all(), then tasks.all()
 loop each remote list, then each remote task
   alt in the ledger
     Mirror -> Mirror : merge against the last agreed content
-  else a local item has providers[UUID] = remote id,\nor has the id derived from it
+  else a local item has providers[UUID] = remote id,\nthe id derived from it, or the same content
     Mirror -> Mirror : adopt it (no base, so the provider wins)
   else unknown
     Mirror -> Store : import under an id derived from\nprovider UUID + remote id

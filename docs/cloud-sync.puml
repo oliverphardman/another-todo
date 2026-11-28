@@ -1,0 +1,32 @@
+@startuml cloud-sync
+title Cloud Sync
+
+participant App
+participant "AccountService" as Accounts
+participant "CredentialVault" as Vault
+participant "Scheduler\n(interval or EventBridge)" as Scheduler
+participant "CloudSyncService" as Sync
+participant "ProviderMirror" as Mirror
+participant "CloudHub" as Hub
+participant "Provider" as Provider
+
+App -> Accounts : POST /accounts (credentials)
+Accounts -> Provider : renew the sign-in, identify()
+Accounts -> Vault : seal for owner + account
+Accounts --> App : account, without credentials
+
+Scheduler -> Sync : syncAll()
+loop each owner
+  Sync -> Sync : lease the owner (skip if taken)
+  loop each account that receives or sends
+    Sync -> Vault : open
+    Sync -> Mirror : run(direction)
+    Mirror -> Provider : lists and tasks
+    Mirror -> Hub : read and change the owner's tasks
+    Mirror -> Sync : links and last agreed content
+    Sync -> Sync : record status; keep renewed credentials
+  end
+  Sync -> Sync : release the lease
+  Sync --> App : "changed", if anything did
+end
+@enduml

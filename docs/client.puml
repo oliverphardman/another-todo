@@ -28,17 +28,19 @@ package "Offline sync" {
 package "Adapters" {
   interface "TodoProvider" as Provider
   component "AnotherToDoProvider" as OwnApi
-  component "MicrosoftTodoProvider" as MicrosoftApi
-  component "ProviderMirror\n(see multi-provider.puml)" as Mirror
+  component "EncryptedProvider\n(see encryption.puml)" as Encrypted
+  component "AccountSync\n(see multi-provider.puml)" as Accounts
   component "ExpoAuthorizationServer\n(Cognito code + PKCE)" as AuthServer
   component "AsyncStorage / SecureStore" as Storage
   component "NetInfo" as NetInfo
 }
 
-cloud "AWS" {
+cloud "Optional" {
   component "Cognito hosted UI" as Cognito
-  component "API (Lambda Web Function)" as Api
+  component "ATD Server" as Api
 }
+cloud "Microsoft To Do, Todoist, Google Tasks" as Services
+Accounts --> Services
 
 Shell --> Sidebar
 Shell --> ListPane
@@ -59,9 +61,9 @@ Coordinator --> NetInfo
 Engine --> Db
 Engine --> Provider
 Provider <|.. OwnApi
-Provider <|.. MicrosoftApi
-Mirror --> Provider
-Mirror --> Store
+Provider <|.. Encrypted
+Encrypted --> OwnApi
+Accounts --> Store
 OwnApi --> Auth : access token
 OwnApi --> Api : REST, client generated ids
 Auth --> AuthServer

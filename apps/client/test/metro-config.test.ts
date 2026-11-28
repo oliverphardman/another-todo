@@ -61,3 +61,15 @@ describe.each(["ios", "android", "web"])("Metro resolution on %s", (platform) =>
 		},
 	);
 });
+
+describe("Metro and the shared core package", () => {
+	it("watches it and resolves what it needs from the app's own packages", () => {
+		const { watchFolders, resolver } = load("./metro.config.js") as {
+			watchFolders: string[];
+			resolver: { nodeModulesPaths: string[] };
+		};
+
+		expect(watchFolders).toContain(join(process.cwd(), "../core"));
+		expect(resolver.nodeModulesPaths).toContain(join(process.cwd(), "node_modules"));
+	});
+});
