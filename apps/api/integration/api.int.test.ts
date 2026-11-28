@@ -1,10 +1,13 @@
 import { CreateTableCommand, DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, PutCommand } from "@aws-sdk/lib-dynamodb";
 import { beforeAll, describe, expect, it } from "vitest";
+import { ConnectedAccount } from "../src/domain/connected-account";
+import { EncryptionProfile } from "../src/domain/encryption-profile";
 import { Task } from "../src/domain/task";
+import { DynamoDataStore } from "../src/infrastructure/aws/dynamo-data-store";
 import { DynamoTaskRepository } from "../src/infrastructure/aws/dynamo-task-repository";
 import { event, rpcEvent } from "../test/support/events";
-import { createTestApi } from "../test/support/test-api";
+import { createTestApi, TEST_TABLES } from "../test/support/test-api";
 
 const rawClient = (): DynamoDBClient =>
 	new DynamoDBClient({
@@ -153,5 +156,51 @@ describe("API against DynamoDB Local", () => {
 		);
 		const reply = await api(event({ path: "/tasks/old", sub: "legacy" }));
 		expect(reply.body.listId).toBeNull();
+	});
+});
+
+describe("Cloud Sync and encryption records against DynamoDB Local", () => {
+	const store = new DynamoDataStore(documentClient, TEST_TABLES);
+	const at = (seconds: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, seconds));
+
+	it("leases an owner to one holder at a time", async () => {
+		const { syncState } = store;
+		expect(await syncState.lease("leased", at(0), at(60))).toBe(true);
+		expect(await syncState.lease("leased", at(30), at(90))).toBe(false);
+		expect(await syncState.lease("leased", at(60), at(120))).toBe(true);
+		await syncState.release("leased");
+		expect(await syncState.lease("leased", at(61), at(121))).toBe(true);
+	});
+
+	it("stores links larger than one item", async () => {
+		const task = { local: "x".repeat(60), list: null, base: "b".repeat(64), mine: "m" };
+		const links = {
+			providerId: "provider",
+			links: {
+				lists: {},
+				tasks: Object.fromEntries(
+					Array.from({ length: 3_000 }, (_, index) => [`remote-${index}`, task]),
+				),
+			},
+		};
+		await store.syncState.save("large", "account", links);
+		expect(await store.syncState.load("large", "account")).toEqual(links);
+		await store.syncState.forget("large", "account");
+		expect(await store.syncState.load("large", "account")).toBeNull();
+	});
+
+	it("finds every owner of a connected account", async () => {
+		for (const owner of ["second", "first"]) {
+			await store.accounts.save(ConnectedAccount.create(owner, "a", "todoist", "s", at(0)));
+		}
+		expect(await store.accounts.owners()).toEqual(["first", "second"]);
+	});
+
+	it("remembers encryption", async () => {
+		const profile = EncryptionProfile.create("locked", "k", "atd1.k.abc", at(0));
+		await store.encryption.save(profile);
+		expect((await store.encryption.findById("locked", profile.id))?.toRecord()).toEqual(
+			profile.toRecord(),
+		);
 	});
 });
