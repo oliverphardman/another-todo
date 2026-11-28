@@ -346,6 +346,7 @@ resource "aws_iam_role_policy" "lambda_tasks" {
         aws_dynamodb_table.connections.arn,
         aws_dynamodb_table.accounts.arn,
         aws_dynamodb_table.sync.arn,
+        aws_dynamodb_table.encryption.arn,
       ]
     }]
   })
@@ -439,6 +440,7 @@ locals {
     SHARES_TABLE_NAME            = aws_dynamodb_table.shares.name
     ACCOUNTS_TABLE_NAME          = aws_dynamodb_table.accounts.name
     SYNC_TABLE_NAME              = aws_dynamodb_table.sync.name
+    ENCRYPTION_TABLE_NAME        = aws_dynamodb_table.encryption.name
     SECRET_KEY                   = random_password.credentials_key.result
     CLOUD_SYNC_INTERVAL_MINUTES  = tostring(local.cloud_sync_minutes)
     PHOTOS_BUCKET                = aws_s3_bucket.photos.id

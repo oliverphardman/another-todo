@@ -57,6 +57,7 @@ function dynamodb(env: Env): DynamoDataStore {
 		"SHARES_TABLE_NAME",
 		"ACCOUNTS_TABLE_NAME",
 		"SYNC_TABLE_NAME",
+		"ENCRYPTION_TABLE_NAME",
 	);
 	return new DynamoDataStore(AwsClients.documents(), {
 		tasks: names.TABLE_NAME,
@@ -68,6 +69,7 @@ function dynamodb(env: Env): DynamoDataStore {
 		shares: names.SHARES_TABLE_NAME,
 		accounts: names.ACCOUNTS_TABLE_NAME,
 		syncState: names.SYNC_TABLE_NAME,
+		encryption: names.ENCRYPTION_TABLE_NAME,
 	});
 }
 

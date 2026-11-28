@@ -19,7 +19,7 @@ export class ConfigController {
 	router(): Router {
 		const router = Router();
 		router.get("/config", (_request, response) => {
-			response.json({ ...this.config, presetThemes: true, providerLinks: true });
+			response.json({ ...this.config, presetThemes: true, providerLinks: true, encryption: true });
 		});
 		return router;
 	}

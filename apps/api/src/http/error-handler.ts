@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler } from "express";
 import {
+	ConflictError,
 	ForbiddenError,
 	NotFoundError,
 	UnauthorizedError,
@@ -32,6 +33,9 @@ export class ErrorHandler {
 		}
 		if (error instanceof NotFoundError) {
 			return { status: 404, message: error.message };
+		}
+		if (error instanceof ConflictError) {
+			return { status: 409, message: error.message };
 		}
 		if (error instanceof UnavailableError) {
 			return { status: 503, message: error.message };

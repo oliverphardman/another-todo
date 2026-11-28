@@ -13,6 +13,8 @@ import { CloudSyncInterval } from "./application/cloud-sync-interval";
 import { CloudSyncService } from "./application/cloud-sync-service";
 import type { CredentialVault } from "./application/credential-vault";
 import { DefaultSettings, type DefaultSettingsData } from "./application/default-settings";
+import { EncryptionGate, EncryptionService } from "./application/encryption-service";
+import { SealedDataStore } from "./application/sealed-data-store";
 import { GroupService } from "./application/group-service";
 import { ListService } from "./application/list-service";
 import { AttachmentService } from "./application/attachment-service";
@@ -32,6 +34,7 @@ import { ChangeBroadcast } from "./http/change-broadcast";
 import { ConfigController } from "./http/config-controller";
 import { CorsPolicy } from "./http/cors-policy";
 import { DiscoveryController } from "./http/discovery-controller";
+import { EncryptionController } from "./http/encryption-controller";
 import { ErrorHandler } from "./http/error-handler";
 import { GroupController } from "./http/group-controller";
 import { ListController } from "./http/list-controller";
@@ -76,6 +79,7 @@ export interface Services {
 	readonly groups: GroupService;
 	readonly shares: ShareService;
 	readonly notifier: ChangeNotifier;
+	readonly encryption: EncryptionService;
 	readonly cloud: CloudServices | null;
 }
 
@@ -128,13 +132,23 @@ export function createApp(
 		app.use(media.router);
 	}
 	app.use(
-		["/tasks", "/lists", "/groups", "/view-settings", "/photos", "/accounts", "/mcp"],
+		[
+			"/tasks",
+			"/lists",
+			"/groups",
+			"/view-settings",
+			"/photos",
+			"/accounts",
+			"/encryption",
+			"/mcp",
+		],
 		RouteSupport.authenticate(identity.authenticator),
 	);
 	app.use(
-		["/tasks", "/lists", "/view-settings", "/photos", "/mcp"],
+		["/tasks", "/lists", "/view-settings", "/photos", "/encryption", "/mcp"],
 		new ChangeBroadcast(services.notifier).middleware(),
 	);
+	app.use("/mcp", RouteSupport.refuseWhen(new EncryptionGate(services.encryption), "MCP"));
 	app.use(
 		"/mcp",
 		new McpController(new McpServer(createTools(services.tasks, services.lists))).router(),
@@ -154,6 +168,7 @@ export function createApp(
 	app.use("/lists", new ListController(services.lists, services.shares).router());
 	app.use("/groups", new GroupController(services.groups).router());
 	app.use("/view-settings", new SettingsController(services.settings).router());
+	app.use("/encryption", new EncryptionController(services.encryption).router());
 	app.use("/photos", new PhotoController(services.photos).router());
 	app.use(
 		"/accounts",
@@ -166,22 +181,26 @@ export function createApp(
 }
 
 export function createServices(
-	data: DataStore,
+	store: DataStore,
 	storage: MediaStorage,
 	channel: ChangeChannel,
 	directory: UserDirectory,
 	maxUploadBytes: number = DEFAULT_MAX_UPLOAD_BYTES,
 	cloud: CloudOptions | null = null,
 ): Services {
-	const access = new SharedAccess(data.shares);
 	const ids = new UuidGenerator();
 	const clock = new SystemClock();
+	const encryption = new EncryptionService(store.encryption, store, clock);
+	const gate = new EncryptionGate(encryption);
+	const data = SealedDataStore.wrap(store, encryption);
+	const access = new SharedAccess(data.shares);
 	const attachments = new AttachmentService(
 		data.attachments,
 		data.tasks,
 		storage,
 		ids,
 		clock,
+		gate,
 		maxUploadBytes,
 	);
 	const tasks = new TaskService(data.tasks, data.lists, access, ids, clock, attachments);
@@ -201,15 +220,16 @@ export function createServices(
 		lists,
 		attachments,
 		taskViews: new TaskPresenter(data.attachments),
-		shares: new ShareService(data.shares, data.lists, access, directory, clock),
+		shares: new ShareService(data.shares, data.lists, access, directory, clock, gate),
 		groups: new GroupService(data.groups, data.lists, ids, clock),
 		settings: new ViewSettingsService(data.settings, data.photos, clock),
 		photos: new PhotoService(data.photos, data.settings, storage, ids, clock, maxUploadBytes),
 		notifier,
+		encryption,
 		cloud:
 			cloud === null
 				? null
-				: createCloudServices(data, cloud, notifier, {
+				: createCloudServices(data, cloud, gate, notifier, {
 						taskService: tasks,
 						listService: lists,
 						tasks: data.tasks,
@@ -222,6 +242,7 @@ export function createServices(
 function createCloudServices(
 	data: DataStore,
 	{ vault, providers }: CloudOptions,
+	gate: EncryptionGate,
 	notifier: ChangeNotifier,
 	hub: CloudHubDependencies,
 ): CloudServices {
@@ -229,7 +250,15 @@ function createCloudServices(
 	const secrets = new AccountSecrets(vault);
 	const source = providers ?? new ProviderFactory(clock);
 	return {
-		accounts: new AccountService(data.accounts, data.syncState, secrets, source, hub.ids, clock),
+		accounts: new AccountService(
+			data.accounts,
+			data.syncState,
+			secrets,
+			source,
+			hub.ids,
+			clock,
+			gate,
+		),
 		sync: new CloudSyncService({
 			accounts: data.accounts,
 			state: data.syncState,

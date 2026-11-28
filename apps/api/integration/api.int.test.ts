@@ -47,6 +47,7 @@ describe("API against DynamoDB Local", () => {
 		await createTable("shares");
 		await createTable("accounts");
 		await createTable("sync");
+		await createTable("encryption");
 		await createTable("connections");
 	});
 

@@ -1,5 +1,6 @@
 import type { DataStore } from "../../application/data-store";
 import { Attachment } from "../../domain/attachment";
+import { EncryptionProfile } from "../../domain/encryption-profile";
 import { Group } from "../../domain/group";
 import { Photo } from "../../domain/photo";
 import { Share } from "../../domain/share";
@@ -21,6 +22,7 @@ export class SqliteDataStore implements DataStore {
 	readonly settings;
 	readonly accounts;
 	readonly syncState;
+	readonly encryption;
 
 	constructor(database: SqliteDatabase) {
 		const { connection } = database;
@@ -50,6 +52,10 @@ export class SqliteDataStore implements DataStore {
 		});
 		this.accounts = new SqliteConnectedAccountRepository(connection);
 		this.syncState = new SqliteSyncStateRepository(connection);
+		this.encryption = new SqliteRepository(connection, "encryption", {
+			toRecord: (profile: EncryptionProfile) => profile.toRecord(),
+			restore: EncryptionProfile.restore,
+		});
 		this.settings = new SqliteRepository(connection, "settings", {
 			toRecord: (settings: ViewSettings) => settings.toRecord(),
 			restore: ViewSettings.restore,

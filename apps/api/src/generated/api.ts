@@ -414,6 +414,25 @@ export interface paths {
         patch: operations["changeAccount"];
         trace?: never;
     };
+    "/encryption": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the caller's tasks are end-to-end encrypted */
+        get: operations["getEncryption"];
+        /** Turn on end-to-end encryption; the key never reaches the server */
+        put: operations["enableEncryption"];
+        post?: never;
+        /** Turn off end-to-end encryption */
+        delete: operations["disableEncryption"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -433,6 +452,7 @@ export interface components {
             /** @description Whether any file is attached to the task */
             hasAttachments: boolean;
             id: string;
+            /** @description Plain text, or an atd1 envelope for an end-to-end encrypted account */
             title: string;
             completed: boolean;
             importance: components["schemas"]["Importance"];
@@ -463,6 +483,7 @@ export interface components {
         CreateTask: {
             /** @description Optional client generated id that makes creation idempotent */
             id?: string;
+            /** @description Plain text, or an atd1 envelope for an end-to-end encrypted account */
             title: string;
             completed?: boolean;
             importance?: components["schemas"]["Importance"];
@@ -486,6 +507,7 @@ export interface components {
             providers?: components["schemas"]["ProviderLinks"];
         };
         UpdateTask: {
+            /** @description Plain text, or an atd1 envelope for an end-to-end encrypted account */
             title?: string;
             completed?: boolean;
             importance?: components["schemas"]["Importance"];
@@ -747,6 +769,16 @@ export interface components {
         ChangeAccount: {
             receive?: boolean;
             send?: boolean;
+        };
+        Encryption: {
+            enabled: boolean;
+            keyId: string | null;
+            /** @description Known text sealed with the key, so an app can tell whether it has the right one */
+            check: string | null;
+        };
+        EnableEncryption: {
+            keyId: string;
+            check: string;
         };
     };
     responses: {
@@ -1397,6 +1429,8 @@ export interface operations {
                         providerLinks: boolean;
                         /** @description Whether the server can keep provider accounts in step on the clients' behalf */
                         cloudSync: boolean;
+                        /** @description Whether the server supports end-to-end encryption */
+                        encryption: boolean;
                     };
                 };
             };
@@ -1662,6 +1696,71 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Account"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getEncryption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's encryption */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Encryption"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    enableEncryption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnableEncryption"];
+            };
+        };
+        responses: {
+            /** @description The caller's encryption */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Encryption"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    disableEncryption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Off */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

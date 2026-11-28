@@ -31,6 +31,7 @@ const AWS_ENV = {
 	SHARES_TABLE_NAME: "sh",
 	ACCOUNTS_TABLE_NAME: "ac",
 	SYNC_TABLE_NAME: "sy",
+	ENCRYPTION_TABLE_NAME: "en",
 	PHOTOS_BUCKET: "bucket",
 	CONNECTIONS_TABLE_NAME: "c",
 	WEBSOCKET_MANAGEMENT_URL: "https://ws.example.com/prod",
@@ -164,6 +165,7 @@ describe("public configuration", () => {
 			maxUploadBytes: 26214400,
 			presetThemes: true,
 			providerLinks: true,
+			encryption: true,
 			cloudSync: false,
 			defaultSettings: {},
 		});
@@ -233,6 +235,7 @@ describe("mounted provider routers", () => {
 			maxUploadBytes: 26214400,
 			presetThemes: true,
 			providerLinks: true,
+			encryption: true,
 			cloudSync: false,
 			defaultSettings: {},
 		});
