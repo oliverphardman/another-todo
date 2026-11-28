@@ -68,6 +68,12 @@ describe("using the app without a server", () => {
 		app.container.realtime.stop();
 	});
 
+	it("leaves no sign-in behind for a server connected later", async () => {
+		const app = await start();
+		await act(() => app.container.auth.signIn());
+		expect(await app.tokenStore.get("atd.tokens")).toBeNull();
+	});
+
 	it("keeps saving while there is no connection", async () => {
 		const app = await start();
 		act(() => app.connectivity.setOnline(false));
@@ -210,6 +216,15 @@ describe("moving from this device to a server", () => {
 			"putSettings",
 		]);
 		expect(new Set(again.get().outbox.map((operation) => operation.opId)).size).toBe(7);
+		await again.apply((snapshot) => ({
+			...snapshot,
+			outbox: [...snapshot.outbox, { kind: "deleteTask", opId: "later", taskId: "gone" }],
+		}));
+		await LocalData.upload(data);
+		const repeated = new LocalDatabase(data);
+		await repeated.load();
+		expect(repeated.get().outbox).toHaveLength(8);
+		expect(repeated.get().outbox.at(-1)).toMatchObject({ opId: "later" });
 	});
 
 	it("keeps the device's data until it has all arrived", async () => {

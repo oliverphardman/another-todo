@@ -26,6 +26,9 @@ export class Device {
 	async connect(url: string): Promise<this> {
 		await this.session.connect(url);
 		await this.open();
+		if (this.app.auth.get() !== "signedOut") {
+			throw new Error("A new server must ask for sign-in");
+		}
 		await this.app.auth.signInWithPassword({
 			username: "admin",
 			password: "end-to-end-password",

@@ -68,7 +68,7 @@ import { PaneWidths } from "./state/pane-widths";
 import { STANDARD_MOTION, type Motion } from "./ui/motion";
 import { TodoStore } from "./state/todo-store";
 import { AsyncStorageKeyValueStore } from "./storage/async-storage-key-value-store";
-import type { KeyValueStore } from "./storage/key-value-store";
+import { MemoryKeyValueStore, type KeyValueStore } from "./storage/key-value-store";
 import { LocalDatabase } from "./storage/local-database";
 import { createTokenStore } from "./storage/token-store";
 import { RealtimeClient, type SocketFactory, type SocketLike } from "./sync/realtime-client";
@@ -149,7 +149,7 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 	);
 	const auth = new AuthenticationService(
 		overrides.authorizationServer ?? authorizationServer,
-		new TokenRepository(tokenStore),
+		new TokenRepository(config.hosted ? tokenStore : new MemoryKeyValueStore()),
 		clock,
 		config.authentication === "none",
 	);

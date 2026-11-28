@@ -11,6 +11,8 @@ type Change = Operation extends infer Each
 		: never
 	: never;
 
+const UPLOAD = "upload-";
+
 const DATA_KEYS = ["atd.snapshot", "atd.paneWidths", "atd.msLinks", "atd.msPrefs", ACCOUNTS_KEY];
 const TOKEN_KEYS = ["atd.tokens", "atd.msTokens", ENCRYPTION_KEY];
 
@@ -20,7 +22,10 @@ export class LocalData {
 		await database.load();
 		await database.apply((snapshot) => ({
 			...snapshot,
-			outbox: LocalData.creations(snapshot),
+			outbox: [
+				...LocalData.creations(snapshot),
+				...snapshot.outbox.filter((operation) => !operation.opId.startsWith(UPLOAD)),
+			],
 		}));
 	}
 
@@ -39,7 +44,7 @@ export class LocalData {
 			...tasks.map((task): Change => ({ kind: "createTask", task })),
 			...settings.map((entry): Change => ({ kind: "putSettings", settings: entry })),
 		];
-		return changes.map((change, index) => ({ ...change, opId: `upload-${index}` }));
+		return changes.map((change, index) => ({ ...change, opId: `${UPLOAD}${index}` }));
 	}
 
 	static async discard(data: KeyValueStore, tokens: KeyValueStore): Promise<void> {
