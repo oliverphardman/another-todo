@@ -1,4 +1,5 @@
-import { Task, type TaskData } from "../domain/task";
+import { Task, type TaskChanges, type TaskData } from "../domain/task";
+import { TodoList } from "../domain/todo-list";
 import type { Operation } from "./operation";
 
 export class Outbox {
@@ -28,6 +29,8 @@ export class Outbox {
 				return this.enqueueListGroup(operation);
 			case "deleteList":
 				return this.enqueueListDelete(operation);
+			case "linkList":
+				return this.enqueueListLink(operation);
 			default:
 				return new Outbox([...this.operations, operation]);
 		}
@@ -97,6 +100,7 @@ export class Outbox {
 				operation.kind === "setListGroup" ||
 				operation.kind === "renameList" ||
 				operation.kind === "moveList" ||
+				operation.kind === "linkList" ||
 				operation.kind === "deleteList"
 			) {
 				ids.add(operation.listId);
@@ -131,10 +135,10 @@ export class Outbox {
 					}
 				: {
 						...(existing as Extract<Operation, { kind: "updateTask" }>),
-						changes: {
-							...(existing as Extract<Operation, { kind: "updateTask" }>).changes,
-							...operation.changes,
-						},
+						changes: Outbox.combine(
+							(existing as Extract<Operation, { kind: "updateTask" }>).changes,
+							operation.changes,
+						),
 					};
 		return new Outbox(
 			this.operations.map((candidate, index) => (index === target ? merged : candidate)),
@@ -273,10 +277,43 @@ export class Outbox {
 					(candidate.kind === "createList" && candidate.list.id === operation.listId) ||
 					(candidate.kind === "renameList" && candidate.listId === operation.listId) ||
 					(candidate.kind === "moveList" && candidate.listId === operation.listId) ||
+					(candidate.kind === "linkList" && candidate.listId === operation.listId) ||
 					(candidate.kind === "setListGroup" && candidate.listId === operation.listId)
 				),
 		);
 		return created ? new Outbox(remaining) : new Outbox([...remaining, operation]);
+	}
+
+	private enqueueListLink(operation: Extract<Operation, { kind: "linkList" }>): Outbox {
+		const target = this.operations.findIndex(
+			(candidate) =>
+				((candidate.kind === "createList" && candidate.list.id === operation.listId) ||
+					(candidate.kind === "linkList" && candidate.listId === operation.listId)) &&
+				!candidate.sending,
+		);
+		if (target === -1) {
+			return new Outbox([...this.operations, operation]);
+		}
+		const existing = this.operations[target] as Extract<
+			Operation,
+			{ kind: "createList" | "linkList" }
+		>;
+		const merged: Operation =
+			existing.kind === "createList"
+				? { ...existing, list: new TodoList(existing.list).link(operation.providers).data }
+				: { ...existing, providers: { ...existing.providers, ...operation.providers } };
+		return new Outbox(
+			this.operations.map((candidate, index) => (index === target ? merged : candidate)),
+		);
+	}
+
+	private static combine(earlier: TaskChanges, later: TaskChanges): TaskChanges {
+		const providers = { ...earlier.providers, ...later.providers };
+		return {
+			...earlier,
+			...later,
+			...(Object.keys(providers).length > 0 && { providers }),
+		};
 	}
 
 	private findMergeTarget(taskId: string): number {
@@ -292,6 +329,7 @@ export class Outbox {
 				candidate.kind === "createList" ||
 				candidate.kind === "renameList" ||
 				candidate.kind === "moveList" ||
+				candidate.kind === "linkList" ||
 				candidate.kind === "setListGroup" ||
 				candidate.kind === "createGroup" ||
 				candidate.kind === "renameGroup" ||

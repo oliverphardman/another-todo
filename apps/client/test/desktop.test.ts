@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { Linking, AppRegistry } from "react-native";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DesktopAuthorizationServer } from "../src/auth/desktop-authorization-server";
@@ -7,7 +7,6 @@ import { ExpoAuthorizationServer as WinAuth } from "../src/auth/expo-authorizati
 import { LinkingDeepLinks, type DeepLinks } from "../src/auth/deep-links";
 import { Pkce } from "../src/auth/pkce";
 import { SystemRandom } from "../src/domain/random";
-import { Base64Url, Sha256 } from "../src/auth/sha256";
 import { ExpoSoundPlayer as MacSound } from "../src/audio/expo-sound-player.macos";
 import { ExpoSoundPlayer as WinSound } from "../src/audio/expo-sound-player.windows";
 import { DesktopSoundPlayer } from "../src/audio/desktop-sound-player";
@@ -31,30 +30,6 @@ vi.mock("../App", () => ({ default: () => null }));
 afterEach(() => {
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
-});
-
-describe("Sha256", () => {
-	it("matches the platform digest for messages around every padding boundary", () => {
-		for (const length of [0, 1, 3, 55, 56, 63, 64, 65, 119, 120, 1000]) {
-			const message = randomBytes(length);
-			expect(Buffer.from(Sha256.digest(message)).toString("hex")).toBe(
-				createHash("sha256").update(message).digest("hex"),
-			);
-		}
-		expect(Buffer.from(Sha256.digest(new TextEncoder().encode("abc"))).toString("hex")).toBe(
-			"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
-		);
-	});
-});
-
-describe("Base64Url", () => {
-	it("encodes with the URL alphabet and no padding", () => {
-		for (const length of [0, 1, 2, 3, 4, 5, 32]) {
-			const bytes = randomBytes(length);
-			expect(Base64Url.encode(bytes)).toBe(bytes.toString("base64url"));
-		}
-		expect(Base64Url.encode(Uint8Array.from([0xfb, 0xff]))).toBe("-_8");
-	});
 });
 
 describe("Pkce and SystemRandom", () => {

@@ -1,0 +1,41 @@
+@startuml architecture
+title Another To Do: packages
+
+skinparam componentStyle rectangle
+
+actor "Person" as Person
+
+package "Device" {
+  component "apps/client\nExpo app" as Client
+  component "apps/core\nproviders + mirror" as DeviceCore
+}
+
+package "apps/web (own container)" {
+  component "Web UI server\nstatic app + runtime config" as Web
+}
+
+package "apps/api: ATD Server (optional, headless)" {
+  component "REST, MCP, real time" as Api
+  component "Cloud Sync" as CloudSync
+  component "apps/core" as ServerCore
+  database "Cloud Store\nSQLite or DynamoDB" as Store
+}
+
+cloud "Microsoft To Do" as Microsoft
+cloud "Todoist" as Todoist
+cloud "Google Tasks" as Google
+
+Person --> Client
+Web ..> Client : serves the web build
+Client --> DeviceCore
+DeviceCore --> Microsoft : accounts on this device
+DeviceCore --> Todoist
+DeviceCore --> Google
+Client --> Api : optional
+Api --> Store
+CloudSync --> Store
+CloudSync --> ServerCore
+ServerCore --> Microsoft : accounts on the server
+ServerCore --> Todoist
+ServerCore --> Google
+@enduml

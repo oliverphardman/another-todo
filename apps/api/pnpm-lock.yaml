@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@atd/core':
+        specifier: link:../core
+        version: link:../core
       '@aws-sdk/client-apigatewaymanagementapi':
         specifier: ^3.1171.0
         version: 3.1171.0

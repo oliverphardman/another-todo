@@ -11,6 +11,7 @@ export interface ListContextMenuContext {
 	readonly deleteList: (listId: string) => void;
 	readonly exportList: (() => void) | null;
 	readonly onRename: () => void;
+	readonly sharing: boolean;
 }
 
 export function buildListContextMenu({
@@ -21,6 +22,7 @@ export function buildListContextMenu({
 	deleteList,
 	exportList,
 	onRename,
+	sharing,
 }: ListContextMenuContext): ContextMenuEntry[] {
 	const { t } = i18n;
 	const state = store.get();
@@ -117,14 +119,18 @@ export function buildListContextMenu({
 			disabled: position === siblings.length - 1,
 			onPress: () => store.shiftList(listId, 1),
 		},
-		{
-			kind: "panel",
-			key: "share",
-			separatorBefore: true,
-			glyph: "addPerson",
-			label: t("ctx.shareList"),
-			render: (close) => <SharePanel listId={listId} onClose={close} />,
-		},
+		...(sharing
+			? [
+					{
+						kind: "panel" as const,
+						key: "share",
+						separatorBefore: true,
+						glyph: "addPerson" as const,
+						label: t("ctx.shareList"),
+						render: (close: () => void) => <SharePanel listId={listId} onClose={close} />,
+					},
+				]
+			: []),
 		{
 			kind: "action",
 			key: "rename",

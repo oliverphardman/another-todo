@@ -1,10 +1,12 @@
 import { ValidationError } from "./errors";
+import { ProviderLinks, type ProviderLinksRecord } from "./provider-links";
 
 export interface TodoListRecord {
 	readonly ownerId: string;
 	readonly id: string;
 	readonly name: string;
 	readonly createdAt: string;
+	readonly providers?: ProviderLinksRecord;
 	readonly position?: number;
 	readonly groupId?: string | null;
 }
@@ -14,6 +16,7 @@ interface ListFields {
 	readonly id: string;
 	readonly name: string;
 	readonly createdAt: Date;
+	readonly providers: ProviderLinks;
 	readonly position: number;
 	readonly groupId: string | null;
 }
@@ -27,6 +30,7 @@ export class TodoList {
 			id,
 			name: TodoList.validateName(name),
 			createdAt,
+			providers: ProviderLinks.NONE,
 			position: createdAt.getTime(),
 			groupId: null,
 		});
@@ -39,6 +43,7 @@ export class TodoList {
 			id: record.id,
 			name: record.name,
 			createdAt,
+			providers: ProviderLinks.restore(record.providers),
 			position: record.position ?? createdAt.getTime(),
 			groupId: record.groupId ?? null,
 		});
@@ -76,6 +81,10 @@ export class TodoList {
 		return this.fields.groupId;
 	}
 
+	get providers(): ProviderLinks {
+		return this.fields.providers;
+	}
+
 	rename(name: string): TodoList {
 		return new TodoList({ ...this.fields, name: TodoList.validateName(name) });
 	}
@@ -91,12 +100,17 @@ export class TodoList {
 		return new TodoList({ ...this.fields, groupId });
 	}
 
+	link(providers: unknown): TodoList {
+		return new TodoList({ ...this.fields, providers: this.fields.providers.merge(providers) });
+	}
+
 	toRecord(): TodoListRecord {
 		return {
 			ownerId: this.ownerId,
 			id: this.id,
 			name: this.name,
 			createdAt: this.createdAt.toISOString(),
+			...this.fields.providers.toRecord(),
 			position: this.position,
 			groupId: this.groupId,
 		};

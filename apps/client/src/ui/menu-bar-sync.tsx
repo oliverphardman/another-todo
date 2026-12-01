@@ -17,7 +17,8 @@ const PANEL_HALF_WIDTH = 135;
 const PANEL_TOP = 80;
 
 export function MenuBarSync() {
-	const { store } = useContainer();
+	const { store, config, encryption } = useContainer();
+	const encrypted = useObservable(encryption).phase === "on";
 	const i18n = useI18n();
 	useObservable(store);
 	const deleteTasks = useDeleteTasks();
@@ -29,7 +30,16 @@ export function MenuBarSync() {
 	const { width } = useWindowDimensions();
 	const bridge = MenuBar.bridge;
 	const menus = bridge.isAvailable()
-		? MenuBarMenus.build({ store, i18n, print, exportList, deleteTasks, deleteList, logOut })
+		? MenuBarMenus.build({
+				store,
+				i18n,
+				print,
+				exportList,
+				deleteTasks,
+				deleteList,
+				logOut,
+				sharing: config.hosted && !encrypted,
+			})
 		: [];
 	const items = NativeMenu.items(menus);
 	const shown = JSON.stringify(items);

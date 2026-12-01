@@ -14,7 +14,6 @@ import type { Platform } from "../../src/composition/platform";
 import { LOCAL_DEFAULTS, localProviders } from "../../src/infrastructure/local/local-providers";
 import { SqliteDatabase } from "../../src/infrastructure/local/sqlite-database";
 import { sharedProviders } from "../../src/infrastructure/shared/enforced-identity";
-import type { Router } from "express";
 
 export interface LocalApp {
 	readonly base: string;
@@ -32,7 +31,6 @@ afterAll(async () => {
 
 export async function startLocalApp(
 	env: Record<string, string | undefined> = {},
-	web: Router | null = null,
 ): Promise<LocalApp> {
 	const directory = mkdtempSync(join(tmpdir(), "atd-local-"));
 	const merged = { DATA_DIR: directory, ADMIN_PASSWORD: "admin-password", ...env };
@@ -41,7 +39,7 @@ export async function startLocalApp(
 		ProviderRegistries.merge(localProviders, sharedProviders),
 		ProviderDefaultsFor.withEnforcedUser(LOCAL_DEFAULTS),
 	).create(merged, config.publicUrl);
-	const server = createApplication(config, platform, web).listen(0, "127.0.0.1");
+	const server = createApplication(config, platform).listen(0, "127.0.0.1");
 	platform.realtime.attach(server);
 	await new Promise((resolve) => server.once("listening", resolve));
 	const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

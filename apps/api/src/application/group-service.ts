@@ -9,6 +9,7 @@ export interface GroupInput {
 	readonly id?: unknown;
 	readonly name?: unknown;
 	readonly position?: unknown;
+	readonly providers?: unknown;
 }
 
 export class GroupService {
@@ -25,7 +26,8 @@ export class GroupService {
 		if (existing !== null) {
 			return existing;
 		}
-		const group = Group.create(ownerId, id, GroupService.nameOf(input), this.clock.now());
+		const created = Group.create(ownerId, id, GroupService.nameOf(input), this.clock.now());
+		const group = input.providers === undefined ? created : created.link(input.providers);
 		await this.groups.save(group);
 		return group;
 	}
@@ -44,8 +46,8 @@ export class GroupService {
 	}
 
 	async update(ownerId: string, id: string, input: GroupInput): Promise<Group> {
-		if (input.name === undefined && input.position === undefined) {
-			throw new ValidationError("name or position is required");
+		if (Object.values(input).every((value) => value === undefined)) {
+			throw new ValidationError("name, position or providers is required");
 		}
 		let group = await this.get(ownerId, id);
 		if (input.name !== undefined) {
@@ -56,6 +58,9 @@ export class GroupService {
 				throw new ValidationError("position must be a number");
 			}
 			group = group.moveTo(input.position);
+		}
+		if (input.providers !== undefined) {
+			group = group.link(input.providers);
 		}
 		await this.groups.save(group);
 		return group;

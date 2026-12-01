@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useI18n } from "../i18n/i18n-context";
 import { useContainer } from "./container-context";
+import { useEncryptionSettings } from "./encryption-state";
 import { useExportActions } from "./export-host";
 import { useObservable } from "./hooks";
 import { NativeSettings } from "./native-settings";
 import { NativeSettingsForm } from "./native-settings-form";
-import { useAccountAction, useMicrosoftSettings } from "./settings-state";
+import { useAccountAction, useAccountSettings } from "./settings-state";
 
 function useSignedOutMessage(): () => void {
 	const { t } = useI18n();
@@ -35,11 +36,12 @@ export function NativeSettingsSync() {
 }
 
 function NativeSettingsWindow() {
-	const { settings, store, config } = useContainer();
+	const { settings, store, config, server } = useContainer();
 	const i18n = useI18n();
 	useObservable(settings);
 	const { today } = useObservable(store);
-	const microsoft = useMicrosoftSettings();
+	const accounts = useAccountSettings();
+	const encryption = useEncryptionSettings();
 	const account = useAccountAction();
 	const signedOut = useSignedOutMessage();
 	const exportLists = useExportActions()?.exportLists ?? null;
@@ -48,7 +50,9 @@ function NativeSettingsWindow() {
 		i18n,
 		today,
 		serverUrl: config.serverUrl,
-		microsoft,
+		connectServer: config.hosted ? null : () => server.connectServer(),
+		accounts,
+		encryption,
 		account,
 		exportLists,
 	});

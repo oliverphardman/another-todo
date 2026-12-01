@@ -2,9 +2,9 @@ import type { AuthStatus } from "../auth/authentication-service";
 import type { Clock } from "../domain/ports";
 import type { Connectivity } from "../state/connectivity";
 import { Observable } from "../state/observable";
-import type { SyncEngine } from "./sync-engine";
+import type { Synchronizer } from "./sync-engine";
 
-export type SyncPhase = "idle" | "syncing" | "offline" | "unauthorized";
+export type SyncPhase = "idle" | "syncing" | "offline" | "unauthorized" | "locked";
 
 export interface SyncStatus {
 	readonly phase: SyncPhase;
@@ -26,7 +26,7 @@ export class SyncCoordinator extends Observable<SyncStatus> implements SyncTrigg
 	private unsubscribeAuth: (() => void) | null = null;
 
 	constructor(
-		private readonly engine: SyncEngine,
+		private readonly engine: Synchronizer,
 		private readonly connectivity: Connectivity,
 		private readonly clock: Clock,
 		private readonly auth: Observable<AuthStatus>,

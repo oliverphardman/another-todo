@@ -15,6 +15,7 @@ import {
 	enforced,
 	sharedProviders,
 } from "../src/infrastructure/shared/enforced-identity";
+import { vaultProviders } from "../src/infrastructure/shared/aes-credential-vault";
 import { UnauthorizedError } from "../src/domain/errors";
 import { BearerAuthenticator } from "../src/http/authenticator";
 import { createTestApi, TokenIsSubjectAuthenticator } from "./support/test-api";
@@ -28,6 +29,9 @@ const AWS_ENV = {
 	ATTACHMENTS_TABLE_NAME: "a",
 	GROUPS_TABLE_NAME: "g",
 	SHARES_TABLE_NAME: "sh",
+	ACCOUNTS_TABLE_NAME: "ac",
+	SYNC_TABLE_NAME: "sy",
+	ENCRYPTION_TABLE_NAME: "en",
 	PHOTOS_BUCKET: "bucket",
 	CONNECTIONS_TABLE_NAME: "c",
 	WEBSOCKET_MANAGEMENT_URL: "https://ws.example.com/prod",
@@ -55,7 +59,7 @@ describe("Settings", () => {
 
 describe("PlatformFactory", () => {
 	const factory = new PlatformFactory(
-		ProviderRegistries.merge(awsProviders, sharedProviders),
+		ProviderRegistries.merge(awsProviders, sharedProviders, vaultProviders),
 		ProviderDefaultsFor.withEnforcedUser(AWS_DEFAULTS),
 	);
 
@@ -160,6 +164,9 @@ describe("public configuration", () => {
 			signIn: null,
 			maxUploadBytes: 26214400,
 			presetThemes: true,
+			providerLinks: true,
+			encryption: true,
+			cloudSync: false,
 			defaultSettings: {},
 		});
 	});
@@ -227,6 +234,9 @@ describe("mounted provider routers", () => {
 			signIn: { url: "https://auth.example.com", clientId: "app" },
 			maxUploadBytes: 26214400,
 			presetThemes: true,
+			providerLinks: true,
+			encryption: true,
+			cloudSync: false,
 			defaultSettings: {},
 		});
 		const discovery = await (await fetch(`${base}/.well-known/oauth-protected-resource`)).json();

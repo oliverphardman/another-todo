@@ -1,5 +1,5 @@
 @startuml providers
-title Another To Do: logic and providers
+title ATD Server: logic and providers
 
 skinparam componentStyle rectangle
 
@@ -11,6 +11,7 @@ package "Logic (no SDKs, no infrastructure imports)" {
   interface "MediaStorage" as Media
   interface "Authenticator\nUserDirectory" as Auth
   interface "ChangeChannel" as Realtime
+  interface "CredentialVault" as Vault
 }
 
 package "Provider: AWS (serverless)" {
@@ -32,7 +33,9 @@ package "Shared / tests" {
   component "InMemoryDataStore" as Memory
 }
 
-component "lambda.ts" as Lambda
+component "AesCredentialVault\n(SECRET_KEY or a key file)" as Aes
+
+component "lambda.ts, sync/main.ts" as Lambda
 component "server.ts" as Server
 
 Http --> App
@@ -52,6 +55,8 @@ Auth <|.. Password
 Auth <|.. Enforced
 Realtime <|.. ApiGateway
 Realtime <|.. Sockets
+App --> Vault
+Vault <|.. Aes
 
 Lambda ..> Dynamo : DATA_PROVIDER
 Lambda ..> S3 : MEDIA_PROVIDER
@@ -61,6 +66,8 @@ Server ..> Sqlite : DATA_PROVIDER
 Server ..> Disk : MEDIA_PROVIDER
 Server ..> Password : AUTH_PROVIDER
 Server ..> Sockets : REALTIME_PROVIDER
+Lambda ..> Aes : SECRETS_PROVIDER
+Server ..> Aes : SECRETS_PROVIDER
 Lambda ..> Enforced : ENFORCED_USERNAME
 Server ..> Enforced : ENFORCED_USERNAME
 

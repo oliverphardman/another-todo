@@ -1,3 +1,4 @@
+import type { TaskChanges } from "../src/domain/task";
 import { describe, expect, it } from "vitest";
 import type { Operation } from "../src/sync/operation";
 import { Outbox } from "../src/sync/outbox";
@@ -322,5 +323,76 @@ describe("Outbox", () => {
 		);
 		expect([...outbox.pendingTaskIds()].sort()).toEqual(["1", "2", "3"]);
 		expect([...outbox.pendingListIds()].sort()).toEqual(["a", "b", "c"]);
+	});
+});
+
+describe("Outbox links", () => {
+	const link = (opId: string, providers: Record<string, string>, listId = "l"): Operation => ({
+		kind: "linkList",
+		opId,
+		listId,
+		providers,
+	});
+	const queue = (...operations: Operation[]) =>
+		operations.reduce((outbox, operation) => outbox.enqueue(operation), new Outbox());
+
+	it("folds links into a list that has not been created yet", () => {
+		const result = queue(
+			{ kind: "createList", opId: "c", list: { id: "l", name: "L", createdAt: "x" } },
+			link("a", { one: "1" }),
+		);
+		expect(result.operations).toMatchObject([
+			{ kind: "createList", list: { providers: { one: "1" } } },
+		]);
+	});
+
+	it("merges waiting links to the same list, and leaves other lists alone", () => {
+		const result = queue(
+			link("a", { one: "1" }),
+			link("b", { two: "2" }, "other"),
+			link("c", { three: "3" }),
+		);
+		expect(result.operations).toEqual([
+			link("a", { one: "1", three: "3" }),
+			link("b", { two: "2" }, "other"),
+		]);
+		expect([...result.pendingListIds()]).toEqual(["l", "other"]);
+	});
+
+	it("does not change a link that is being sent", () => {
+		const result = queue(link("a", { one: "1" }))
+			.markSending("a")
+			.enqueue(link("b", { two: "2" }));
+		expect(result.operations).toHaveLength(2);
+	});
+
+	it("drops waiting links when the list is deleted", () => {
+		const result = queue(link("a", { one: "1" }), { kind: "deleteList", opId: "d", listId: "l" });
+		expect(result.operations.map((operation) => operation.kind)).toEqual(["deleteList"]);
+	});
+
+	it("keeps every provider when task links are combined", () => {
+		const update = (opId: string, changes: TaskChanges): Operation => ({
+			kind: "updateTask",
+			opId,
+			taskId: "t",
+			changes,
+		});
+		const result = queue(
+			update("a", { providers: { one: "1" } }),
+			update("b", { title: "T" }),
+			update("c", { providers: { two: "2" } }),
+		);
+		expect(result.operations).toMatchObject([
+			{ changes: { title: "T", providers: { one: "1", two: "2" } } },
+		]);
+		expect(queue(update("a", { title: "A" }), update("b", { title: "B" })).operations).toEqual([
+			update("a", { title: "B" }),
+		]);
+		const created = queue(
+			{ kind: "createTask", opId: "c", task: taskData({ id: "t", providers: { one: "1" } }) },
+			update("a", { providers: { two: "2" } }),
+		);
+		expect(created.operations).toMatchObject([{ task: { providers: { one: "1", two: "2" } } }]);
 	});
 });

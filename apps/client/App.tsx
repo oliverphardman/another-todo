@@ -31,25 +31,37 @@ function Application({ config, session }: { config: AppConfig; session: ServerSe
 		[config, session],
 	);
 	useEffect(() => {
+		let active = true;
+		let unwatchOffer: () => void = () => undefined;
 		void Promise.all([
 			container.database.load(),
 			container.paneWidths.load(),
 			container.settings.load(),
-		]).then(() => container.auth.restore());
+		])
+			.then(() => container.registry.load())
+			.then(() => container.auth.restore())
+			.then(() => {
+				if (active) {
+					container.accounts.start();
+					unwatchOffer = container.microsoftOffer.watch();
+				}
+			});
 		container.sync.start();
 		container.photos.start();
+		container.cloud.start();
 		container.realtime.start();
 		void container.reminders.start();
-		const unwatchMicrosoft = container.microsoft.watch();
 		const rollover = setInterval(() => container.store.refreshToday(), 60_000);
 		return () => {
+			active = false;
 			clearInterval(rollover);
 			container.sync.stop();
 			container.photos.stop();
+			container.cloud.stop();
 			container.realtime.stop();
 			container.reminders.stop();
-			unwatchMicrosoft();
-			container.microsoft.stop();
+			unwatchOffer();
+			container.accounts.stop();
 		};
 	}, [container]);
 	return (

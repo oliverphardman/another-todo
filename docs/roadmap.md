@@ -55,7 +55,7 @@ The list was clipped after "Rearrange lists by dragging them around"; the remain
 ## 6. Self-hosting
 
 - [x] The logic is independent of the infrastructure: DataStore, MediaStorage, Authenticator and ChangeChannel ports with AWS (DynamoDB, S3, Cognito, API Gateway), local (SQLite, disk, passwords, WebSockets) and in-memory providers (docs/providers.puml)
-- [x] Dockerfile and docker-compose.yml: one container with the API, SQLite, photo storage, real time and the web app
+- [x] Dockerfile and docker-compose.yml for the API, SQLite, photo storage, real time and the web app (since split into two images, see section 9)
 - [x] Enforced server URL, enforced username (no authentication) and a temporary admin password variable
 - [x] Clients ask for the server address, remember it and keep each server's data apart
 - [x] Sign in with Microsoft on self-hosted servers when an app registration is configured (docs/azure-app-registration.md)
@@ -78,6 +78,20 @@ The list was clipped after "Rearrange lists by dragging them around"; the remain
 - [x] Export the current list or every list to CSV, XLSX, JSON or PDF from the list menus and the macOS List menu, through the system save dialog
 - [x] Export chosen lists from Settings, with Select all
 - [ ] PDF export on Windows (written with WebView2, not yet compiled or run on Windows)
+
+## 9. Decentralized accounts and the ATD Server
+
+- [x] Use the app without a server, and connect one later without losing anything
+- [x] Link several Microsoft To Do, Todoist and Google Tasks accounts, each with receive and send choices
+- [x] Items record their id in each provider, and identical items from two services are merged
+- [x] The ATD Server is headless; the web app has its own Docker image
+- [x] Cloud Sync: the server keeps accounts in step for every device
+- [x] End-to-end encryption for Cloud Store
+- [ ] Try Todoist and Google Tasks against the real services
+- [ ] Google sign-in on the phone and desktop apps
+- [ ] Add Microsoft accounts to Cloud Sync from the web app
+- [ ] Encrypted attachments
+- [ ] Mirror groups, and moves between lists
 
 ## Dependencies
 

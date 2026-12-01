@@ -2,7 +2,7 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import type { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import { afterAll } from "vitest";
-import { createApp, createServices, type ApiConfig } from "../../src/bootstrap";
+import { createApp, createServices, type ApiConfig, type CloudOptions } from "../../src/bootstrap";
 import type { Identity } from "../../src/composition/platform";
 import {
 	ApiGatewayChangeChannel,
@@ -31,6 +31,7 @@ export const TEST_CONFIG: ApiConfig = {
 	publicUrl: "https://api.example.com",
 	corsOrigins: [TEST_ORIGIN],
 	notice: null,
+	cloudSyncMinutes: 5,
 	maxUploadBytes: 25 * 1024 * 1024,
 	defaultSettings: {},
 };
@@ -43,6 +44,9 @@ export const TEST_TABLES = {
 	attachments: "attachments",
 	groups: "groups",
 	shares: "shares",
+	accounts: "accounts",
+	syncState: "sync",
+	encryption: "encryption",
 };
 
 export class TokenIsSubjectAuthenticator implements Authenticator {
@@ -84,6 +88,7 @@ export function createTestApi(
 	client: { asClient(): DynamoDBDocumentClient } = new FakeDocumentClient(2),
 	pusher: ConnectionPusher = new RecordingPusher(),
 	directory: FakeUserDirectory = testDirectory,
+	cloud: CloudOptions | null = null,
 ) {
 	const identity: Identity = {
 		mode: "external",
@@ -104,6 +109,8 @@ export function createTestApi(
 				pusher,
 			),
 			directory,
+			undefined,
+			cloud,
 		),
 		{ identity, media: { router: null }, realtime: { endpoint: null } },
 	);

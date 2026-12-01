@@ -1,8 +1,10 @@
+import type { ProviderLinks } from "@atd/core";
 export interface GroupData {
 	readonly id: string;
 	readonly name: string;
 	readonly createdAt: string;
 	readonly position?: number;
+	readonly providers?: ProviderLinks;
 }
 
 export class Group {

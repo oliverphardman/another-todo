@@ -22,6 +22,10 @@ export class InMemoryRepository<T extends Owned> {
 		return [...this.items.values()].filter((item) => item.ownerId === ownerId);
 	}
 
+	protected all(): T[] {
+		return [...this.items.values()];
+	}
+
 	async delete(ownerId: string, id: string): Promise<void> {
 		this.items.delete(InMemoryRepository.key(ownerId, id));
 	}

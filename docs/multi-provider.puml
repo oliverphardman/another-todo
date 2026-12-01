@@ -1,0 +1,38 @@
+@startuml multi-provider
+title Accounts on a device
+
+skinparam componentStyle rectangle
+
+component "UI" as Ui
+
+package "Local hub" {
+  component "TodoStore" as Store
+  database "LocalDatabase\nsnapshot + outbox" as Db
+}
+
+package "Sync" {
+  component "SyncEngine\n(ATD Server, if any)" as Engine
+  component "AccountSync\nschedule and status" as Accounts
+  component "AccountRegistry\nreceive and send per account" as Registry
+  component "ProviderMirror\none per account" as Mirror
+  database "LinkLedger\none per account" as Ledger
+}
+
+cloud "ATD Server" as Server
+cloud "Microsoft To Do" as Microsoft
+cloud "Todoist" as Todoist
+cloud "Google Tasks" as Google
+
+Ui --> Store
+Store --> Db
+Engine --> Db
+Engine --> Server
+Accounts --> Engine : catch up first
+Accounts --> Registry
+Accounts --> Mirror
+Mirror --> Store : through TodoStoreHub
+Mirror --> Ledger
+Mirror --> Microsoft
+Mirror --> Todoist
+Mirror --> Google
+@enduml

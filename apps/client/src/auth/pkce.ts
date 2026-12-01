@@ -1,5 +1,5 @@
 import type { RandomSource } from "../domain/random";
-import { Base64Url, Sha256 } from "./sha256";
+import { Base64Url, Sha256 } from "@atd/core";
 
 export interface PkcePair {
 	readonly verifier: string;

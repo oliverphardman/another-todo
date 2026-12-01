@@ -140,7 +140,13 @@ describe("the menu bar", () => {
 	it("logs out to the server prompt, asking first when changes would be lost", async () => {
 		const logOut = vi.fn(async () => undefined);
 		const app = await renderApp({
-			server: { enforced: false, change: async () => undefined, logOut },
+			server: {
+				enforced: false,
+				change: async () => undefined,
+				connectServer: () => undefined,
+				uploaded: async () => undefined,
+				logOut,
+			},
 		});
 		stop = app.stop;
 		expect(bar.menu("Another To Do").map((item) => item.label)).toEqual(["Log Out"]);
@@ -166,7 +172,13 @@ describe("the menu bar", () => {
 	it("logs straight out when everything is synced", async () => {
 		const logOut = vi.fn(async () => undefined);
 		const app = await renderApp({
-			server: { enforced: false, change: async () => undefined, logOut },
+			server: {
+				enforced: false,
+				change: async () => undefined,
+				connectServer: () => undefined,
+				uploaded: async () => undefined,
+				logOut,
+			},
 		});
 		stop = app.stop;
 		await bar.choose("app/log-out");
@@ -177,7 +189,13 @@ describe("the menu bar", () => {
 	it("only signs out of a locked server that has accounts", async () => {
 		const logOut = vi.fn(async () => undefined);
 		const app = await renderApp({
-			server: { enforced: true, change: async () => undefined, logOut },
+			server: {
+				enforced: true,
+				change: async () => undefined,
+				connectServer: () => undefined,
+				uploaded: async () => undefined,
+				logOut,
+			},
 			config: { authentication: "external" },
 		});
 		stop = app.stop;

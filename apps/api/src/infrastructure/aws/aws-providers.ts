@@ -55,6 +55,9 @@ function dynamodb(env: Env): DynamoDataStore {
 		"ATTACHMENTS_TABLE_NAME",
 		"GROUPS_TABLE_NAME",
 		"SHARES_TABLE_NAME",
+		"ACCOUNTS_TABLE_NAME",
+		"SYNC_TABLE_NAME",
+		"ENCRYPTION_TABLE_NAME",
 	);
 	return new DynamoDataStore(AwsClients.documents(), {
 		tasks: names.TABLE_NAME,
@@ -64,6 +67,9 @@ function dynamodb(env: Env): DynamoDataStore {
 		attachments: names.ATTACHMENTS_TABLE_NAME,
 		groups: names.GROUPS_TABLE_NAME,
 		shares: names.SHARES_TABLE_NAME,
+		accounts: names.ACCOUNTS_TABLE_NAME,
+		syncState: names.SYNC_TABLE_NAME,
+		encryption: names.ENCRYPTION_TABLE_NAME,
 	});
 }
 
@@ -94,6 +100,7 @@ export const awsProviders: ProviderRegistry = {
 	media: { s3 },
 	identity: { cognito },
 	realtime: { apigateway },
+	secrets: {},
 };
 
 export const AWS_DEFAULTS = {
@@ -101,4 +108,5 @@ export const AWS_DEFAULTS = {
 	media: "s3",
 	identity: "cognito",
 	realtime: "apigateway",
+	secrets: "environment",
 } as const;

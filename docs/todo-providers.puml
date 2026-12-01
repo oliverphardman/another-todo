@@ -1,0 +1,56 @@
+@startuml todo-providers
+title Todo provider interfaces
+
+hide empty members
+
+package "apps/core" {
+  interface TodoProvider {
+    taskFields
+    hidesOldCompletedTasks
+    identify()
+  }
+  interface MirrorHub
+  interface LinkStore
+  class ProviderMirror
+  class ProviderFactory
+  class MicrosoftTodoProvider
+  class TodoistProvider
+  class GoogleTasksProvider
+  class ProviderHttp
+}
+
+package "apps/client" {
+  interface CompleteTodoProvider
+  class AnotherToDoProvider
+  class EncryptedProvider
+  class SyncEngine
+  class TodoStoreHub
+  class LinkLedger
+}
+
+package "apps/api" {
+  class CloudHub
+  class AccountLinkStore
+}
+
+TodoProvider <|.. MicrosoftTodoProvider
+TodoProvider <|.. TodoistProvider
+TodoProvider <|.. GoogleTasksProvider
+ProviderFactory ..> TodoProvider
+MicrosoftTodoProvider --> ProviderHttp
+TodoistProvider --> ProviderHttp
+GoogleTasksProvider --> ProviderHttp
+
+ProviderMirror --> TodoProvider
+ProviderMirror --> MirrorHub
+ProviderMirror --> LinkStore
+MirrorHub <|.. TodoStoreHub
+MirrorHub <|.. CloudHub
+LinkStore <|.. LinkLedger
+LinkStore <|.. AccountLinkStore
+
+CompleteTodoProvider <|.. AnotherToDoProvider
+CompleteTodoProvider <|.. EncryptedProvider
+EncryptedProvider o-- CompleteTodoProvider
+SyncEngine --> CompleteTodoProvider
+@enduml

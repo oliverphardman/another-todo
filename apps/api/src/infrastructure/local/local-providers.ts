@@ -15,6 +15,7 @@ import {
 } from "./password-identity";
 import { MicrosoftSignIn } from "./microsoft-sign-in";
 import { PasswordHasher } from "./password-hasher";
+import { AesCredentialVault } from "../shared/aes-credential-vault";
 import { SecretKey } from "./secret-key";
 import { SqliteDataStore } from "./sqlite-data-store";
 import { SqliteDatabase } from "./sqlite-database";
@@ -92,11 +93,18 @@ function websocket(_env: Env, identity: Identity): Realtime {
 	return new WebSocketRealtime(identity.authenticator);
 }
 
+function keyFile(env: Env): AesCredentialVault {
+	return new AesCredentialVault(
+		SecretKey.load(directoryOf(env), new Settings(env).optional("SECRET_KEY")),
+	);
+}
+
 export const localProviders: ProviderRegistry = {
 	data: { sqlite },
 	media: { disk },
 	identity: { password },
 	realtime: { websocket },
+	secrets: { "key-file": keyFile },
 };
 
 export const LOCAL_DEFAULTS = {
@@ -104,4 +112,5 @@ export const LOCAL_DEFAULTS = {
 	media: "disk",
 	identity: "password",
 	realtime: "websocket",
+	secrets: "key-file",
 } as const;

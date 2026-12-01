@@ -12,9 +12,12 @@ export type OptionalList = (typeof OPTIONAL_LISTS)[number];
 
 export const SYNC_MINUTES = { min: 1, max: 1440 } as const;
 
-export interface MicrosoftPreferences {
+export interface DirectionPreferences {
 	readonly receive: boolean;
 	readonly send: boolean;
+}
+
+export interface SyncPreferences extends DirectionPreferences {
 	readonly intervalMinutes: number;
 }
 
@@ -29,7 +32,8 @@ export interface AppSettingsState {
 	readonly rowStyle: RowStyle;
 	readonly menuStyle: MenuStyle;
 	readonly addTaskPosition: AddTaskPosition;
-	readonly microsoft: MicrosoftPreferences;
+	readonly sync: SyncPreferences;
+	readonly server: DirectionPreferences;
 	readonly lists: Readonly<Record<OptionalList, boolean>>;
 	readonly myDay: MyDayPreferences;
 }
@@ -40,7 +44,8 @@ export const DEFAULT_SETTINGS: AppSettingsState = {
 	rowStyle: "cozy",
 	menuStyle: "compact",
 	addTaskPosition: "top",
-	microsoft: { receive: true, send: true, intervalMinutes: 2 },
+	sync: { receive: true, send: true, intervalMinutes: 2 },
+	server: { receive: true, send: true },
 	lists: { all: true, important: true, planned: true, completed: true },
 	myDay: { yesterday: false, dueToday: true },
 };
@@ -55,7 +60,8 @@ export interface SettingsChanges {
 	readonly rowStyle?: RowStyle;
 	readonly menuStyle?: MenuStyle;
 	readonly addTaskPosition?: AddTaskPosition;
-	readonly microsoft?: Partial<MicrosoftPreferences>;
+	readonly sync?: Partial<SyncPreferences>;
+	readonly server?: Partial<DirectionPreferences>;
 	readonly lists?: Partial<Record<OptionalList, boolean>>;
 	readonly myDay?: Partial<MyDayPreferences>;
 }
@@ -105,8 +111,12 @@ export class AppSettings extends Observable<AppSettingsState> {
 		void this.storage.set(KEY, JSON.stringify(merged));
 	}
 
-	changeMicrosoft(microsoft: Partial<MicrosoftPreferences>): void {
-		this.change({ microsoft });
+	changeSync(sync: Partial<SyncPreferences>): void {
+		this.change({ sync });
+	}
+
+	changeServer(server: Partial<DirectionPreferences>): void {
+		this.change({ server });
 	}
 
 	changeMyDay(myDay: Partial<MyDayPreferences>): void {
@@ -119,27 +129,35 @@ export class AppSettings extends Observable<AppSettingsState> {
 
 	private static resolve(value: unknown, fallback: AppSettingsState): AppSettingsState {
 		const saved = AppSettings.section(value);
-		const microsoft = AppSettings.section(saved.microsoft);
+		const sync = {
+			...AppSettings.section(saved.microsoft),
+			...AppSettings.section(saved.sync),
+		} as Saved;
+		const server = AppSettings.section(saved.server);
 		const lists = AppSettings.section(saved.lists);
 		const myDay = AppSettings.section(saved.myDay);
 		const flag = (stored: unknown, otherwise: boolean) =>
 			typeof stored === "boolean" ? stored : otherwise;
 		const choice = <T extends string>(stored: unknown, choices: readonly T[], otherwise: T) =>
 			choices.find((candidate) => candidate === stored) ?? otherwise;
-		const minutes = microsoft.intervalMinutes;
+		const minutes = sync.intervalMinutes;
 		return {
 			completionSound: flag(saved.completionSound, fallback.completionSound),
 			confirmDelete: flag(saved.confirmDelete, fallback.confirmDelete),
 			rowStyle: choice(saved.rowStyle, LAYOUT_STYLES, fallback.rowStyle),
 			menuStyle: choice(saved.menuStyle, LAYOUT_STYLES, fallback.menuStyle),
 			addTaskPosition: choice(saved.addTaskPosition, ["top", "bottom"], fallback.addTaskPosition),
-			microsoft: {
-				receive: flag(microsoft.receive, fallback.microsoft.receive),
-				send: flag(microsoft.send, fallback.microsoft.send),
+			sync: {
+				receive: flag(sync.receive, fallback.sync.receive),
+				send: flag(sync.send, fallback.sync.send),
 				intervalMinutes:
 					typeof minutes === "number"
 						? AppSettings.minutes(minutes)
-						: fallback.microsoft.intervalMinutes,
+						: fallback.sync.intervalMinutes,
+			},
+			server: {
+				receive: flag(server.receive, fallback.server.receive),
+				send: flag(server.send, fallback.server.send),
 			},
 			lists: {
 				all: flag(lists.all, fallback.lists.all),

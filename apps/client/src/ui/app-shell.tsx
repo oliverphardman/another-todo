@@ -1,4 +1,5 @@
 import { useI18n } from "../i18n/i18n-context";
+import { AccountHost } from "./account-host";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Keyboard, useWindowDimensions, View } from "react-native";
 import type { IdentityProvider } from "../auth/authorization-server";
@@ -9,6 +10,7 @@ import { useLayoutMode, useObservable } from "./hooks";
 import { Layout } from "./theme";
 import { ConfirmHost, useConfirm } from "./confirm";
 import { ContextMenuHost } from "./context-menu";
+import { EncryptionHost } from "./encryption-host";
 import { ExportHost } from "./export-host";
 import { MenuBarSync } from "./menu-bar-sync";
 import { NativeSettingsSync } from "./native-settings-sync";
@@ -62,15 +64,19 @@ export function AppShell({ providers }: AppShellProps) {
 		<ConfirmHost>
 			<ContextMenuHost>
 				<ExportHost>
-					<SettingsHost>
-						<MenuBarSync />
-						<NativeSettingsSync />
-						<KeyboardSafe>
-							<NoticeBanner>
-								<MainLayout />
-							</NoticeBanner>
-						</KeyboardSafe>
-					</SettingsHost>
+					<EncryptionHost>
+						<AccountHost>
+							<SettingsHost>
+								<MenuBarSync />
+								<NativeSettingsSync />
+								<KeyboardSafe>
+									<NoticeBanner>
+										<MainLayout />
+									</NoticeBanner>
+								</KeyboardSafe>
+							</SettingsHost>
+						</AccountHost>
+					</EncryptionHost>
 				</ExportHost>
 			</ContextMenuHost>
 		</ConfirmHost>
@@ -88,21 +94,21 @@ function MainLayout() {
 		Keyboard.dismiss();
 		setSidebarOpen(open);
 	};
-	const { microsoft } = useContainer();
-	const microsoftStatus = useObservable(microsoft);
+	const { microsoftOffer } = useContainer();
+	const offered = useObservable(microsoftOffer);
 	const confirm = useConfirm();
 	const { t } = useI18n();
 	useEffect(() => {
-		if (microsoftStatus === "offered") {
+		if (offered) {
 			void confirm({
 				title: t("ms.consentTitle"),
 				body: t("ms.consentBody"),
 				confirmLabel: t("ms.consentConfirm"),
 				cancelLabel: t("ms.consentDecline"),
 				destructive: false,
-			}).then((accepted) => (accepted ? microsoft.accept() : microsoft.decline()));
+			}).then((accepted) => (accepted ? microsoftOffer.accept() : microsoftOffer.decline()));
 		}
-	}, [microsoftStatus]);
+	}, [offered]);
 	const task = store.selectedTask;
 	const lastTask = useRef<Task | null>(null);
 	if (task !== null) {

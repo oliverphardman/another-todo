@@ -1,3 +1,4 @@
+import { ownedData } from "./support/owned-data";
 import { act, cleanup, render } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -35,7 +36,7 @@ describe("the About details", () => {
 		let up = true;
 		const session = new ServerSession(
 			AppConfigReader.read({}, undefined, undefined),
-			new ServerSettings(new MemoryKeyValueStore(), null, async () => undefined),
+			new ServerSettings(new MemoryKeyValueStore(), null, ownedData()),
 			new ServerInfoLoader(
 				async () =>
 					new Response(JSON.stringify({ authentication: "none" }), { status: up ? 200 : 500 }),
@@ -47,7 +48,7 @@ describe("the About details", () => {
 			</I18nProvider>,
 		);
 		expect(shown.at(-1)).toEqual({
-			serverLabel: "Server",
+			serverLabel: "ATD Server",
 			serverUrl: null,
 			sourceLabel: "Source code",
 			sourceUrl: REPOSITORY_URL,

@@ -71,14 +71,26 @@ describe("changing server", () => {
 		const change = vi.fn(async () => undefined);
 		await renderApp({
 			signedIn: false,
-			server: { enforced: false, change, logOut: vi.fn(async () => undefined) },
+			server: {
+				enforced: false,
+				change,
+				connectServer: () => undefined,
+				uploaded: async () => undefined,
+				logOut: vi.fn(async () => undefined),
+			},
 		});
 		fireEvent.click(screen.getByLabelText("Change server"));
 		expect(change).toHaveBeenCalledTimes(1);
 		cleanup();
 		await renderApp({
 			signedIn: false,
-			server: { enforced: true, change, logOut: vi.fn(async () => undefined) },
+			server: {
+				enforced: true,
+				change,
+				connectServer: () => undefined,
+				uploaded: async () => undefined,
+				logOut: vi.fn(async () => undefined),
+			},
 		});
 		expect(screen.queryByLabelText("Change server")).toBeNull();
 	});
