@@ -135,28 +135,30 @@ export function ThemePanel({ viewId, onClose }: ThemePanelProps) {
 						</View>
 					);
 				})}
-				<PressableSurface
-					accessibilityRole="button"
-					accessibilityLabel={t("photo.uploadA11y")}
-					accessibilityState={{ busy: library.busy === "uploading" }}
-					disabled={library.busy === "uploading"}
-					onPress={() => void photos.upload()}
-					hoverColor={palette.surfaceHover}
-					style={{
-						width: THUMBNAIL,
-						height: THUMBNAIL,
-						borderRadius: 6,
-						borderWidth: 1,
-						borderColor: palette.border,
-						alignItems: "center",
-						justifyContent: "center",
-					}}
-				>
-					<Icon glyph="plus" size={22} color={palette.accent} />
-					<AppText size={11} tone="secondary">
-						{library.busy === "uploading" ? t("photo.uploading") : t("photo.upload")}
-					</AppText>
-				</PressableSurface>
+				{photos.available ? (
+					<PressableSurface
+						accessibilityRole="button"
+						accessibilityLabel={t("photo.uploadA11y")}
+						accessibilityState={{ busy: library.busy === "uploading" }}
+						disabled={library.busy === "uploading"}
+						onPress={() => void photos.upload()}
+						hoverColor={palette.surfaceHover}
+						style={{
+							width: THUMBNAIL,
+							height: THUMBNAIL,
+							borderRadius: 6,
+							borderWidth: 1,
+							borderColor: palette.border,
+							alignItems: "center",
+							justifyContent: "center",
+						}}
+					>
+						<Icon glyph="plus" size={22} color={palette.accent} />
+						<AppText size={11} tone="secondary">
+							{library.busy === "uploading" ? t("photo.uploading") : t("photo.upload")}
+						</AppText>
+					</PressableSurface>
+				) : null}
 			</View>
 			{doomed === undefined ? null : (
 				<View style={{ marginTop: 12 }}>

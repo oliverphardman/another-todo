@@ -1,3 +1,4 @@
+import { vaultProviders } from "../infrastructure/shared/aes-credential-vault";
 import { SystemClock } from "../application/ports";
 import {
 	PlatformFactory,
@@ -11,7 +12,7 @@ import { WebSocketHandler, type WebSocketEvent } from "./websocket-handler";
 export class WebSocketEntry {
 	static create(env: Record<string, string | undefined>): WebSocketHandler {
 		const identity = new PlatformFactory(
-			ProviderRegistries.merge(awsProviders, sharedProviders),
+			ProviderRegistries.merge(awsProviders, sharedProviders, vaultProviders),
 			ProviderDefaultsFor.withEnforcedUser(AWS_DEFAULTS),
 		).identity(env);
 		return new WebSocketHandler(

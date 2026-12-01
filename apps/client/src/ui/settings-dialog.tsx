@@ -9,11 +9,12 @@ import { PressableSurface } from "./pressable-surface";
 import { insetPadding, useInsets } from "./safe-area";
 import {
 	AccountSection,
+	AccountsSection,
 	AppearanceSection,
+	EncryptionSection,
 	ExportSection,
 	GeneralSection,
 	ListsSection,
-	MicrosoftSection,
 	MyDaySection,
 	ServerSection,
 } from "./settings-sections";
@@ -85,8 +86,9 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 			>
 				<GeneralSection />
 				<AppearanceSection />
-				<MicrosoftSection />
+				<AccountsSection />
 				<ServerSection />
+				<EncryptionSection />
 				<ListsSection />
 				<MyDaySection />
 				<ExportSection />

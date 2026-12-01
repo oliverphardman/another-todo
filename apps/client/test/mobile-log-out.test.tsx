@@ -20,6 +20,8 @@ afterEach(() => {
 const server = (enforced: boolean) => ({
 	enforced,
 	change: vi.fn(async () => undefined),
+	connectServer: () => undefined,
+	uploaded: async () => undefined,
 	logOut: vi.fn(async () => undefined),
 });
 

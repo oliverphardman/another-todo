@@ -10,6 +10,7 @@
 #include "DeepLinks.h"
 #include "NativeExport.h"
 #include "NativeMenu.h"
+#include "NativeRandom.h"
 #include "NativeReminders.h"
 
 // A PackageProvider containing any turbo modules you define within this app project

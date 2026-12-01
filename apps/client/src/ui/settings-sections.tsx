@@ -10,7 +10,13 @@ import { MenuPreview } from "./menu-preview";
 import { PressableSurface } from "./pressable-surface";
 import { RowPreview } from "./row-preview";
 import { Checkbox, Choice, NumberField, SettingsSection } from "./settings-controls";
-import { useAccountAction, useMicrosoftSettings, type SyncDirectionKey } from "./settings-state";
+import { useEncryptionSettings } from "./encryption-state";
+import {
+	useAccountAction,
+	useAccountSettings,
+	type AccountOffer,
+	type LinkedAccount,
+} from "./settings-state";
 import { TextField } from "./text-field";
 import { fontStyle } from "./typeface";
 import { useTheme } from "./theme-context";
@@ -73,52 +79,145 @@ export function AppearanceSection() {
 	);
 }
 
-export function MicrosoftSection() {
-	const { t } = useI18n();
-	const microsoft = useMicrosoftSettings();
-	const disabled = !microsoft.enabled;
-	const direction = (key: SyncDirectionKey, label: string) => (
-		<Checkbox
-			label={label}
-			checked={microsoft[key]}
-			disabled={disabled}
-			onChange={(checked) => microsoft.setDirection(key, checked)}
-		/>
-	);
+function SettingsButton({ label, onPress }: { label: string; onPress: () => void }) {
+	const palette = useTheme();
 	return (
-		<SettingsSection title={t("settings.microsoft")}>
-			{microsoft.note === null ? null : (
-				<AppText size={13} tone="secondary" style={{ marginBottom: 4 }}>
-					{t(microsoft.note)}
-				</AppText>
+		<PressableSurface
+			accessibilityRole="button"
+			accessibilityLabel={label}
+			onPress={onPress}
+			hoverColor={palette.surfaceHover}
+			style={{
+				alignSelf: "flex-start",
+				marginTop: 6,
+				paddingHorizontal: 16,
+				paddingVertical: 8,
+				borderRadius: 4,
+				borderWidth: 1,
+				borderColor: palette.border,
+			}}
+		>
+			<AppText size={14} weight="600">
+				{label}
+			</AppText>
+		</PressableSurface>
+	);
+}
+
+function Note({ text }: { text: string }) {
+	return (
+		<AppText size={13} tone="secondary" style={{ marginTop: 4 }}>
+			{text}
+		</AppText>
+	);
+}
+
+function AccountEntry({ account }: { account: LinkedAccount }) {
+	const { t } = useI18n();
+	return (
+		<View accessibilityLabel={account.name} style={{ marginTop: 12 }}>
+			<AppText size={14} weight="600">
+				{account.name}
+			</AppText>
+			{account.note === null ? null : <Note text={account.note} />}
+			<Checkbox
+				label={t("accounts.receive", { name: account.name })}
+				checked={account.receive}
+				onChange={(on) => account.setDirection("receive", on)}
+			/>
+			<Checkbox
+				label={t("accounts.send", { name: account.name })}
+				checked={account.send}
+				onChange={(on) => account.setDirection("send", on)}
+			/>
+			{account.move === null ? null : (
+				<SettingsButton label={account.move.label} onPress={account.move.run} />
 			)}
-			{direction("receive", t("settings.msReceive"))}
-			{direction("send", t("settings.msSend"))}
-			<View
-				style={{
-					flexDirection: "row",
-					alignItems: "center",
-					paddingVertical: 8,
-					opacity: disabled ? 0.45 : 1,
-				}}
-			>
-				<AppText size={14}>{t("settings.msEvery")}</AppText>
-				<NumberField
-					label={t("settings.msInterval")}
-					value={microsoft.intervalMinutes}
-					disabled={disabled}
-					onCommit={microsoft.setInterval}
-				/>
-				<AppText size={14}>{t("settings.msMinutes")}</AppText>
-			</View>
+			<SettingsButton
+				label={t("accounts.remove", { name: account.name })}
+				onPress={account.remove}
+			/>
+		</View>
+	);
+}
+
+function Offers({ offers }: { offers: readonly AccountOffer[] }) {
+	return (
+		<>
+			{offers.map((offer) =>
+				offer.add === null ? (
+					<Note key={offer.kind} text={offer.note!} />
+				) : (
+					<SettingsButton key={offer.kind} label={offer.label} onPress={offer.add} />
+				),
+			)}
+		</>
+	);
+}
+
+function Failure({ text }: { text: string }) {
+	return (
+		<AppText accessibilityRole="alert" size={13} tone="danger" style={{ marginTop: 8 }}>
+			{text}
+		</AppText>
+	);
+}
+
+export function AccountsSection() {
+	const { t } = useI18n();
+	const { accounts, offers, server, failure, intervalMinutes, setInterval } = useAccountSettings();
+	return (
+		<SettingsSection title={t("settings.accounts")}>
+			<Note text={t("accounts.intro")} />
+			{accounts.map((account) => (
+				<AccountEntry key={account.id} account={account} />
+			))}
+			{accounts.length === 0 ? null : (
+				<View style={{ flexDirection: "row", alignItems: "center", paddingVertical: 8 }}>
+					<AppText size={14}>{t("settings.syncEvery")}</AppText>
+					<NumberField
+						label={t("settings.syncInterval")}
+						value={intervalMinutes}
+						onCommit={setInterval}
+					/>
+					<AppText size={14}>{t("settings.syncMinutes")}</AppText>
+				</View>
+			)}
+			<Offers offers={offers} />
+			{server === null ? null : (
+				<View style={{ marginTop: 16 }}>
+					<Note text={t("cloud.intro")} />
+					{server.accounts.map((account) => (
+						<AccountEntry key={account.id} account={account} />
+					))}
+					{server.accounts.length === 0 ? null : (
+						<SettingsButton label={t("cloud.syncNow")} onPress={server.syncNow} />
+					)}
+					<Offers offers={server.offers} />
+					{server.error === null ? null : <Failure text={server.error} />}
+				</View>
+			)}
+			{failure === null ? null : <Failure text={failure} />}
 		</SettingsSection>
 	);
 }
 
 export function ServerSection() {
-	const { config } = useContainer();
+	const { config, settings, server: controls } = useContainer();
 	const { t } = useI18n();
 	const palette = useTheme();
+	const { server } = useObservable(settings);
+	if (!config.hosted) {
+		return (
+			<SettingsSection title={t("settings.server")}>
+				<Note text={t("settings.deviceOnly")} />
+				<SettingsButton
+					label={t("settings.connectServer")}
+					onPress={() => controls.connectServer()}
+				/>
+			</SettingsSection>
+		);
+	}
 	return (
 		<SettingsSection title={t("settings.server")}>
 			<AppText size={14} style={{ marginBottom: 6 }}>
@@ -143,6 +242,33 @@ export function ServerSection() {
 					} as object
 				}
 			/>
+			<Checkbox
+				label={t("settings.serverReceive")}
+				checked={server.receive}
+				onChange={(receive) => settings.changeServer({ receive })}
+			/>
+			<Checkbox
+				label={t("settings.serverSend")}
+				checked={server.send}
+				onChange={(send) => settings.changeServer({ send })}
+			/>
+		</SettingsSection>
+	);
+}
+
+export function EncryptionSection() {
+	const { t } = useI18n();
+	const encryption = useEncryptionSettings();
+	if (encryption === null) {
+		return null;
+	}
+	return (
+		<SettingsSection title={t("encryption.title")}>
+			<Note text={encryption.note} />
+			{encryption.actions.map((action) => (
+				<SettingsButton key={action.key} label={action.label} onPress={action.run} />
+			))}
+			{encryption.error === null ? null : <Failure text={encryption.error} />}
 		</SettingsSection>
 	);
 }

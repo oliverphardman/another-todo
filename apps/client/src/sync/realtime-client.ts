@@ -56,7 +56,12 @@ export class RealtimeClient {
 	}
 
 	private wanted(): boolean {
-		return this.running && this.auth.get() === "signedIn" && this.connectivity.isOnline();
+		return (
+			this.url !== "" &&
+			this.running &&
+			this.auth.get() === "signedIn" &&
+			this.connectivity.isOnline()
+		);
 	}
 
 	private reconcile(): void {

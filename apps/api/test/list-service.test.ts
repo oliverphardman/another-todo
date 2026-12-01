@@ -32,7 +32,7 @@ describe("ListService", () => {
 		const both = await lists.update("u", first.id, { name: "Both", position: 5 });
 		expect([both.name, both.position]).toEqual(["Both", 5]);
 		await expect(lists.update("u", first.id, {})).rejects.toThrow(
-			"name, position or groupId is required",
+			"name, position, groupId or providers is required",
 		);
 		await expect(lists.update("u", first.id, { position: "x" })).rejects.toThrow(
 			"position must be a number",

@@ -1,15 +1,21 @@
 import type { KeyValueStore } from "../storage/key-value-store";
+import { DEVICE } from "./app-config";
 
 const SERVER_KEY = "atd.serverUrl";
 const OWNER_KEY = "atd.dataServer";
 
 export class InvalidServerUrlError extends Error {}
 
+export interface OwnedData {
+	discard(): Promise<void>;
+	upload(): Promise<void>;
+}
+
 export class ServerSettings {
 	constructor(
 		private readonly store: KeyValueStore,
 		readonly enforcedUrl: string | null,
-		private readonly discardLocalData: () => Promise<void>,
+		private readonly data: OwnedData,
 	) {}
 
 	get enforced(): boolean {
@@ -26,22 +32,36 @@ export class ServerSettings {
 		return url;
 	}
 
+	async chooseDevice(): Promise<void> {
+		await this.store.set(SERVER_KEY, DEVICE);
+	}
+
 	async forget(): Promise<void> {
 		await this.store.remove(SERVER_KEY);
 	}
 
 	async logOut(): Promise<void> {
 		await this.forget();
-		await this.discardLocalData();
+		await this.data.discard();
 		await this.store.set(OWNER_KEY, "");
 	}
 
 	async claim(url: string): Promise<void> {
 		const owner = await this.store.get(OWNER_KEY);
+		if (owner === DEVICE && url !== DEVICE) {
+			await this.data.upload();
+			return;
+		}
 		if (owner !== null && owner !== url) {
-			await this.discardLocalData();
+			await this.data.discard();
 		}
 		await this.store.set(OWNER_KEY, url);
+	}
+
+	async uploaded(url: string): Promise<void> {
+		if ((await this.store.get(OWNER_KEY)) === DEVICE) {
+			await this.store.set(OWNER_KEY, url);
+		}
 	}
 
 	static normalize(input: string): string {

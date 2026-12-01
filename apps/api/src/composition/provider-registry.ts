@@ -1,3 +1,4 @@
+import type { CredentialVault } from "../application/credential-vault";
 import type { DataStore } from "../application/data-store";
 import type { Env, Identity, Media, Platform, Realtime } from "./platform";
 
@@ -6,6 +7,7 @@ export interface ProviderRegistry {
 	readonly media: Readonly<Record<string, (env: Env, publicUrl: string) => Media>>;
 	readonly identity: Readonly<Record<string, (env: Env) => Identity>>;
 	readonly realtime: Readonly<Record<string, (env: Env, identity: Identity) => Realtime>>;
+	readonly secrets: Readonly<Record<string, (env: Env) => CredentialVault | null>>;
 }
 
 export interface ProviderDefaults {
@@ -13,6 +15,7 @@ export interface ProviderDefaults {
 	readonly media: string;
 	readonly identity: string;
 	readonly realtime: string;
+	readonly secrets: string;
 }
 
 export const PROVIDER_VARIABLES = {
@@ -20,6 +23,7 @@ export const PROVIDER_VARIABLES = {
 	media: "MEDIA_PROVIDER",
 	identity: "AUTH_PROVIDER",
 	realtime: "REALTIME_PROVIDER",
+	secrets: "SECRETS_PROVIDER",
 } as const;
 
 export class ProviderRegistries {
@@ -29,6 +33,7 @@ export class ProviderRegistries {
 			media: Object.assign({}, ...registries.map((registry) => registry.media)),
 			identity: Object.assign({}, ...registries.map((registry) => registry.identity)),
 			realtime: Object.assign({}, ...registries.map((registry) => registry.realtime)),
+			secrets: Object.assign({}, ...registries.map((registry) => registry.secrets)),
 		};
 	}
 }
@@ -57,6 +62,7 @@ export class PlatformFactory {
 			media: this.choose(this.registry.media, "media", env)(env, publicUrl),
 			identity,
 			realtime: this.choose(this.registry.realtime, "realtime", env)(env, identity),
+			vault: this.choose(this.registry.secrets, "secrets", env)(env),
 		};
 	}
 

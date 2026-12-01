@@ -1,3 +1,21 @@
+import { ProviderFactory, type Fetcher as ProviderFetcher } from "@atd/core";
+import {
+	AccountAuthorizers,
+	BrowserAccountAuthorizer,
+	TodoistAccountAuthorizer,
+	UnavailableAccountAuthorizer,
+	type AccountAuthorizer,
+} from "./accounts/account-authorizer";
+import { AccountKeys } from "./accounts/account-keys";
+import { AccountRegistry } from "./accounts/account-registry";
+import { AccountSync } from "./accounts/account-sync";
+import { ExpoOAuthSignIn } from "./accounts/expo-oauth-sign-in";
+import { LEGACY_ACCOUNT_ID, LegacyMicrosoftAccount } from "./accounts/legacy-microsoft-account";
+import { LegacyMicrosoftLinks } from "./accounts/legacy-microsoft-links";
+import { LinkLedger } from "./accounts/link-ledger";
+import { MicrosoftOffer } from "./accounts/microsoft-offer";
+import type { OAuthSignIn } from "./accounts/oauth-sign-in";
+import { TodoStoreHub } from "./accounts/todo-store-hub";
 import { AuthorizedHttp, type Fetcher } from "./api/authorized-http";
 import type { AttachmentGateway, FilePicker } from "./attachments/attachment-gateway";
 import { ExpoFilePicker } from "./attachments/expo-file-picker";
@@ -7,20 +25,21 @@ import { ExpoPhotoPicker } from "./photos/expo-photo-picker";
 import { HttpPhotoGateway } from "./photos/http-photo-gateway";
 import { HttpShareGateway } from "./shares/http-share-gateway";
 import type { ShareGateway } from "./shares/share-gateway";
-import { ExpoMicrosoftAuthorizer } from "./microsoft/expo-microsoft-authorizer";
-import { GraphTodoGateway, type GraphFetcher } from "./microsoft/graph-todo-gateway";
-import type { MicrosoftAuthorizer } from "./microsoft/microsoft-authorizer";
-import { UnavailableMicrosoftAuthorizer } from "./microsoft/unavailable-microsoft-authorizer";
-import { LinkRepository } from "./microsoft/microsoft-links";
-import { MicrosoftSession } from "./microsoft/microsoft-session";
-import { MicrosoftSyncEngine } from "./microsoft/microsoft-sync-engine";
-import { MicrosoftSyncService } from "./microsoft/microsoft-sync-service";
 import { createImageSampler } from "./photos/create-image-sampler";
 import type { ImageSampler } from "./photos/image-sampler";
 import { PhotoLibrary } from "./photos/photo-library";
 import { PRESET_PHOTOS, type PresetPhoto } from "./photos/preset-photos";
 import { PhotoTones } from "./photos/photo-tones";
 import type { PhotoGateway, PhotoPicker } from "./photos/photo-gateway";
+import type { CloudAccountGateway } from "./cloud/cloud-account-gateway";
+import { CloudAccounts } from "./cloud/cloud-accounts";
+import { HttpCloudAccountGateway } from "./cloud/http-cloud-account-gateway";
+import { EncryptedProvider } from "./encryption/encrypted-provider";
+import type { EncryptionGateway } from "./encryption/encryption-gateway";
+import { EncryptionService } from "./encryption/encryption-service";
+import { HttpEncryptionGateway } from "./encryption/http-encryption-gateway";
+import { createSecureRandom } from "./encryption/secure-random";
+import type { RandomSource } from "./domain/random";
 import { createExportPlatform } from "./export/export-platform";
 import { Exporter, type ExportPlatform } from "./export/exporter";
 import { ExpoListPrinter } from "./print/expo-list-printer";
@@ -31,7 +50,7 @@ import { ReminderService } from "./reminders/reminder-service";
 import { PreferredSoundPlayer } from "./audio/preferred-sound-player";
 import { ExpoSoundPlayer } from "./audio/expo-sound-player";
 import type { SoundPlayer } from "./audio/sound-player";
-import { HttpApiGateway } from "./api/http-api-gateway";
+import { AnotherToDoProvider } from "./providers/another-todo/another-todo-provider";
 import { AuthenticationService } from "./auth/authentication-service";
 import type { AuthorizationServer } from "./auth/authorization-server";
 import type { BrowserSession } from "./auth/browser-session";
@@ -49,12 +68,14 @@ import { PaneWidths } from "./state/pane-widths";
 import { STANDARD_MOTION, type Motion } from "./ui/motion";
 import { TodoStore } from "./state/todo-store";
 import { AsyncStorageKeyValueStore } from "./storage/async-storage-key-value-store";
-import type { KeyValueStore } from "./storage/key-value-store";
+import { MemoryKeyValueStore, type KeyValueStore } from "./storage/key-value-store";
 import { LocalDatabase } from "./storage/local-database";
 import { createTokenStore } from "./storage/token-store";
 import { RealtimeClient, type SocketFactory, type SocketLike } from "./sync/realtime-client";
 import { SyncCoordinator } from "./sync/sync-coordinator";
 import { SyncEngine } from "./sync/sync-engine";
+import { LocalSyncEngine } from "./sync/local-sync-engine";
+import { AlwaysOnlineConnectivity } from "./state/always-online-connectivity";
 
 export interface Container {
 	readonly platform: string;
@@ -74,7 +95,11 @@ export interface Container {
 	readonly paneWidths: PaneWidths;
 	readonly settings: AppSettings;
 	readonly shares: ShareGateway;
-	readonly microsoft: MicrosoftSyncService;
+	readonly registry: AccountRegistry;
+	readonly cloud: CloudAccounts;
+	readonly encryption: EncryptionService;
+	readonly accounts: AccountSync;
+	readonly microsoftOffer: MicrosoftOffer;
 	readonly motion: Motion;
 	readonly realtime: RealtimeClient;
 }
@@ -101,8 +126,11 @@ export interface ContainerOverrides {
 	readonly printer?: ListPrinter;
 	readonly exportPlatform?: ExportPlatform;
 	readonly shareGateway?: ShareGateway;
-	readonly microsoftAuthorizer?: MicrosoftAuthorizer;
-	readonly graphFetcher?: GraphFetcher;
+	readonly oauthSignIn?: OAuthSignIn;
+	readonly cloudGateway?: CloudAccountGateway;
+	readonly encryptionGateway?: EncryptionGateway;
+	readonly secureRandom?: RandomSource | null;
+	readonly providerFetcher?: ProviderFetcher;
 	readonly motion?: Motion;
 	readonly sockets?: SocketFactory;
 }
@@ -121,14 +149,53 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 	);
 	const auth = new AuthenticationService(
 		overrides.authorizationServer ?? authorizationServer,
-		new TokenRepository(tokenStore),
+		new TokenRepository(config.hosted ? tokenStore : new MemoryKeyValueStore()),
 		clock,
 		config.authentication === "none",
 	);
 	const database = new LocalDatabase(dataStore);
-	const gateway = new HttpApiGateway(config.apiUrl, auth, overrides.fetcher);
+	const server: ServerControls = overrides.server ?? {
+		enforced: true,
+		change: async () => undefined,
+		connectServer: () => undefined,
+		uploaded: async () => undefined,
+		logOut: async () => undefined,
+	};
+	const provider = new AnotherToDoProvider(
+		new AuthorizedHttp(config.apiUrl, auth, overrides.fetcher),
+		config.providerLinks,
+	);
+	const encryption = new EncryptionService(
+		overrides.encryptionGateway ??
+			new HttpEncryptionGateway(new AuthorizedHttp(config.apiUrl, auth, overrides.fetcher)),
+		tokenStore,
+		overrides.secureRandom === undefined ? createSecureRandom() : overrides.secureRandom,
+		config.encryption,
+	);
 	const connectivity = overrides.connectivity ?? new NetInfoConnectivity();
-	const sync = new SyncCoordinator(new SyncEngine(database, gateway), connectivity, clock, auth);
+	const settings = new AppSettings(dataStore, config.defaultSettings);
+	const sync = config.hosted
+		? new SyncCoordinator(
+				new SyncEngine(
+					database,
+					new EncryptedProvider(provider, encryption),
+					() => settings.get().server,
+				),
+				connectivity,
+				clock,
+				auth,
+			)
+		: new SyncCoordinator(
+				new LocalSyncEngine(database),
+				new AlwaysOnlineConnectivity(),
+				clock,
+				auth,
+			);
+	sync.subscribe(() => {
+		if (config.hosted && sync.get().lastSyncedAt !== null && database.get().outbox.length === 0) {
+			void server.uploaded(config.serverUrl);
+		}
+	});
 	const photos = new PhotoLibrary(
 		overrides.photoGateway ??
 			new HttpPhotoGateway(
@@ -138,6 +205,7 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		overrides.photoPicker ?? new ExpoPhotoPicker(),
 		auth,
 		config.maxUploadBytes,
+		config.hosted,
 	);
 	const attachments = new TaskAttachments(
 		overrides.attachmentGateway ??
@@ -147,8 +215,8 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 			),
 		overrides.filePicker ?? new ExpoFilePicker(),
 		config.maxUploadBytes,
+		config.hosted,
 	);
-	const settings = new AppSettings(dataStore, config.defaultSettings);
 	const store = new TodoStore(
 		database,
 		ids,
@@ -157,6 +225,13 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		new PreferredSoundPlayer(overrides.sounds ?? new ExpoSoundPlayer(), settings),
 		settings,
 	);
+	encryption.attach({
+		synchronize: async () => {
+			await sync.syncNow();
+			return database.get().outbox.length === 0 && sync.get().phase === "idle";
+		},
+		rewrite: () => store.rewriteContent(),
+	});
 	attachments.subscribe(() => {
 		const { taskId, items, busy, error } = attachments.get();
 		if (taskId !== null && busy === "idle" && error === null) {
@@ -168,39 +243,53 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		store,
 		clock,
 	);
-	const authorizer =
-		overrides.microsoftAuthorizer ?? createMicrosoftAuthorizer(config, overrides.platform, clock);
-	const microsoftSession = new MicrosoftSession(tokenStore, authorizer, clock);
-	const microsoftLinks = new LinkRepository(dataStore);
-	const microsoft = new MicrosoftSyncService(
-		auth,
-		authorizer,
-		microsoftSession,
-		new MicrosoftSyncEngine(
-			store,
-			new GraphTodoGateway(microsoftSession, overrides.graphFetcher),
-			microsoftLinks,
-			ids,
-			clock,
-		),
-		microsoftLinks,
+	const factory = new ProviderFactory(clock, overrides.providerFetcher);
+	const registry = new AccountRegistry(
 		dataStore,
+		tokenStore,
+		ids,
+		new LegacyMicrosoftAccount(dataStore, tokenStore, settings, config.microsoftClientId),
+	);
+	const accounts = new AccountSync({
+		registry,
+		authorizers: createAuthorizers(
+			config,
+			overrides.platform,
+			factory,
+			overrides.oauthSignIn ?? new ExpoOAuthSignIn(config.scheme, clock),
+		),
+		factory,
+		hub: new TodoStoreHub(store, ids, clock),
+		ledger: (id) =>
+			new LinkLedger(
+				dataStore,
+				AccountKeys.links(id),
+				id === LEGACY_ACCOUNT_ID ? new LegacyMicrosoftLinks(dataStore) : undefined,
+			),
 		connectivity,
 		settings,
-	);
+		refresh: () => sync.syncNow(),
+	});
 	return {
 		platform: overrides.platform,
 		settings,
 		config,
-		server: overrides.server ?? {
-			enforced: true,
-			change: async () => undefined,
-			logOut: async () => undefined,
-		},
+		server,
 		auth,
 		database,
 		store,
-		microsoft,
+		registry,
+		accounts,
+		encryption,
+		cloud: new CloudAccounts(
+			overrides.cloudGateway ??
+				new HttpCloudAccountGateway(new AuthorizedHttp(config.apiUrl, auth, overrides.fetcher)),
+			auth,
+			ids,
+			() => sync.syncNow(),
+			config.cloudSync,
+		),
+		microsoftOffer: new MicrosoftOffer(auth, registry, accounts, dataStore),
 		sync,
 		photos,
 		presetPhotos: config.presetThemes ? PRESET_PHOTOS : [],
@@ -224,18 +313,36 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 	};
 }
 
-function createMicrosoftAuthorizer(
+function createAuthorizers(
 	config: AppConfig,
 	platform: string,
-	clock: Clock,
-): MicrosoftAuthorizer {
-	if (platform === "web" && config.authentication !== "external") {
-		return new UnavailableMicrosoftAuthorizer();
-	}
-	return new ExpoMicrosoftAuthorizer(
-		{ clientId: config.microsoftClientId, scheme: config.scheme },
-		clock,
-	);
+	factory: ProviderFactory,
+	signIn: OAuthSignIn,
+): AccountAuthorizers {
+	const unavailable = new UnavailableAccountAuthorizer();
+	const registeredOrigin = config.authentication === "external" || config.microsoftConfigured;
+	const microsoft: AccountAuthorizer =
+		platform !== "web" || registeredOrigin
+			? new BrowserAccountAuthorizer("microsoft", { clientId: config.microsoftClientId }, signIn)
+			: unavailable;
+	const google: AccountAuthorizer =
+		config.googleClientId === ""
+			? unavailable
+			: new BrowserAccountAuthorizer(
+					"google",
+					{
+						clientId: config.googleClientId,
+						...(config.googleClientSecret !== "" && {
+							clientSecret: config.googleClientSecret,
+						}),
+					},
+					signIn,
+				);
+	return new AccountAuthorizers({
+		microsoft,
+		google,
+		todoist: new TodoistAccountAuthorizer(factory),
+	});
 }
 
 function createAuthorizationServer(

@@ -1,6 +1,11 @@
 # Self-hosting
 
-Another To Do runs as a single container: the API, a SQLite database, local photo storage, real time updates and the web app.
+You do not need a server to use Another To Do. Run an ATD Server to keep tasks on all your devices, and to keep your Microsoft To Do, Todoist and Google Tasks accounts in step centrally. See [architecture.md](architecture.md).
+
+There are two containers:
+
+- `server`: the headless ATD Server, with its API, a SQLite database, local photo storage, real time updates and Cloud Sync.
+- `web`: the web app. It is optional if you only use the phone and desktop apps.
 
 You are responsible for your own domain and TLS. Put the container behind a reverse proxy (Caddy, nginx, Traefik) that terminates HTTPS and forwards WebSocket upgrades.
 
@@ -12,34 +17,39 @@ cd another-todo
 ADMIN_PASSWORD='choose-a-password' docker compose up -d
 ```
 
-Open http://localhost:3000 and sign in as `admin`.
+Open http://localhost:8080, choose to connect to `http://localhost:3000` and sign in as `admin`.
 
-If you leave `ADMIN_PASSWORD` blank on first start, a random password is generated and printed once in the container log (`docker compose logs another-todo`).
+If you leave `ADMIN_PASSWORD` blank on first start, a random password is generated and printed once in the container log (`docker compose logs server`).
 
-Your data lives in the `data` volume (`/data` in the container): the SQLite database, uploaded photos and the key that signs sessions. Back up that volume.
+Your data lives in the `data` volume (`/data` in the server container): the SQLite database, uploaded photos and the key that signs sessions and encrypts connected accounts. Back up that volume. Losing the key means adding Cloud Sync accounts again.
 
 ## Settings
 
 Everything is an environment variable. Set them in your shell, in a `.env` file next to `docker-compose.yml`, or edit the file.
 
-| Variable                                         | Default                 | What it does                                                                                                                                                   |
-| ------------------------------------------------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PUBLIC_API_URL`                                 | `http://localhost:3000` | The address people reach the server at, including `https://`. Used in links to uploaded photos and for sign-in redirects. Set it when you add a domain.         |
-| `ADMIN_PASSWORD`                                 | generated               | Sets the `admin` password every time the container starts. Remove it afterwards to keep the password you changed it to; the stored password then stays as is. |
-| `ADMIN_USERNAME`                                 | `admin`                 | Name of the first (administrator) account.                                                                                                                     |
-| `ENFORCED_USERNAME`                              | none                    | Bypasses authentication entirely: every request is served as this one user. Use it only on a private network.                                                  |
-| `ENFORCED_SERVER_URL`                            | this server             | Locks the bundled web app to a server. Leave it blank to use the server that hosts the web app.                                                                |
-| `SERVER_NOTICE`                                  | none                    | A yellow notice shown to everyone at the top of the app (for example "This is a shared demo").                                                                 |
-| `CORS_ORIGINS`                                   | none                    | Comma-separated origins allowed to call the API from a browser, for a web app hosted somewhere else.                                                           |
-| `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`         | none                    | Turns on Sign in with Microsoft. See [azure-app-registration.md](azure-app-registration.md). Leave blank to disable it.                                        |
-| `AZURE_TENANT_ID`                                | `common`                | Which Microsoft accounts may sign in: `common`, `consumers`, `organizations` or a tenant id.                                                                   |
-| `DEFAULT_SETTINGS`                               | none                    | Settings apps start with until someone changes them. See below.                                                                                                |
-| `MAX_UPLOAD_MB`                                  | `10`                    | Largest file that can be attached to a task, in megabytes. Photos are also limited to 5 MB.                                                                    |
-| `MEDIA_PUBLIC_URL`                               | `PUBLIC_API_URL`        | Another address of this server to upload and download files through, such as `https://files.example.com`.                                                      |
-| `SECRET_KEY`                                     | generated and stored    | Key that signs sessions and photo links. Set it to share sessions between replicas.                                                                            |
-| `PORT`                                           | `3000`                  | Port the server listens on. With Docker Compose it is instead the port published on your machine; the container always listens on 3000.                         |
-| `DATA_DIR`                                       | `/data`                 | Where the database and photos are stored.                                                                                                                      |
-| `DATA_PROVIDER`, `MEDIA_PROVIDER`, `AUTH_PROVIDER`, `REALTIME_PROVIDER` | `sqlite`, `disk`, `password`, `websocket` | Which providers the server uses. See below.                                                                          |
+| Container | Variable                                                                                    | Default                                               | What it does                                                                                                                                                  |
+| --------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server    | `PUBLIC_API_URL`                                                                            | `http://localhost:3000`                               | The address people reach the server at, including `https://`. Used in links to uploaded photos and for sign-in redirects. Set it when you add a domain.       |
+| Server    | `ADMIN_PASSWORD`                                                                            | generated                                             | Sets the `admin` password every time the container starts. Remove it afterwards to keep the password you changed it to; the stored password then stays as is. |
+| Server    | `ADMIN_USERNAME`                                                                            | `admin`                                               | Name of the first (administrator) account.                                                                                                                    |
+| Server    | `ENFORCED_USERNAME`                                                                         | none                                                  | Bypasses authentication entirely: every request is served as this one user. Use it only on a private network.                                                 |
+| Server    | `CORS_ORIGINS`                                                                              | `http://localhost:8080` in Compose                    | Comma-separated origins allowed to call the server from a browser. Include the address of your web app.                                                       |
+| Server    | `SERVER_NOTICE`                                                                             | none                                                  | A yellow notice shown to everyone at the top of the app (for example "This is a shared demo").                                                                |
+| Server    | `CLOUD_SYNC_INTERVAL_MINUTES`                                                               | `5`                                                   | How often connected accounts are synced, from 1 to 1440. `0` turns Cloud Sync off.                                                                            |
+| Server    | `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`                                                    | none                                                  | Turns on Sign in with Microsoft. See [azure-app-registration.md](azure-app-registration.md). Leave blank to disable it.                                       |
+| Server    | `AZURE_TENANT_ID`                                                                           | `common`                                              | Which Microsoft accounts may sign in: `common`, `consumers`, `organizations` or a tenant id.                                                                  |
+| Server    | `DEFAULT_SETTINGS`                                                                          | none                                                  | Settings apps start with until someone changes them. See below.                                                                                               |
+| Server    | `MAX_UPLOAD_MB`                                                                             | `10`                                                  | Largest file that can be attached to a task, in megabytes. Photos are also limited to 5 MB.                                                                   |
+| Server    | `MEDIA_PUBLIC_URL`                                                                          | `PUBLIC_API_URL`                                      | Another address of this server to upload and download files through, such as `https://files.example.com`.                                                     |
+| Server    | `SECRET_KEY`                                                                                | generated and stored                                  | Key that signs sessions and photo links and encrypts connected accounts. At least 16 characters. Set it to share it between replicas.                         |
+| Server    | `PORT`                                                                                      | `3000`                                                | Port the server listens on. With Docker Compose it is instead the port published on your machine; the container always listens on 3000.                       |
+| Server    | `DATA_DIR`                                                                                  | `/data`                                               | Where the database and photos are stored.                                                                                                                     |
+| Server    | `DATA_PROVIDER`, `MEDIA_PROVIDER`, `AUTH_PROVIDER`, `REALTIME_PROVIDER`, `SECRETS_PROVIDER` | `sqlite`, `disk`, `password`, `websocket`, `key-file` | Which providers the server uses. See below.                                                                                                                   |
+| Web       | `WEB_PORT`                                                                                  | `8080`                                                | Port the web app is published on by Docker Compose; the container listens on `PORT`, 8080.                                                                    |
+| Web       | `ENFORCED_SERVER_URL`                                                                       | none                                                  | Locks the web app to a server. Blank lets people choose one, or use none.                                                                                     |
+| Web       | `MICROSOFT_CLIENT_ID`                                                                       | none                                                  | Your app registration for adding Microsoft To Do accounts in the browser. See [accounts.md](accounts.md).                                                     |
+| Web       | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                                  | none                                                  | Your OAuth client for adding Google Tasks accounts. The secret is visible to the browser. See [accounts.md](accounts.md).                                     |
+| Web       | `WEB_DIR`                                                                                   | `/app/web`                                            | Folder holding the built web app.                                                                                                                             |
 
 ## Default settings
 
@@ -53,13 +63,19 @@ that device. This shows every setting with its built-in value:
 	"rowStyle": "cozy",
 	"menuStyle": "compact",
 	"addTaskPosition": "top",
-	"microsoft": { "receive": true, "send": true, "intervalMinutes": 2 },
-	"lists": { "all": true, "important": true, "planned": true, "completed": true },
+	"sync": { "receive": true, "send": true, "intervalMinutes": 2 },
+	"server": { "receive": true, "send": true },
+	"lists": {
+		"all": true,
+		"important": true,
+		"planned": true,
+		"completed": true
+	},
 	"myDay": { "yesterday": false, "dueToday": true }
 }
 ```
 
-`completionSound` and `confirmDelete` are `true` or `false`, `rowStyle` (the task style) and `menuStyle` (the list sidebar) are `cozy` or `compact`, `addTaskPosition` is `top` or `bottom`, and `intervalMinutes` is 1 to 1440. In a
+`completionSound` and `confirmDelete` are `true` or `false`, `rowStyle` (the task style) and `menuStyle` (the list sidebar) are `cozy` or `compact`, `addTaskPosition` is `top` or `bottom`, and `intervalMinutes` is 1 to 1440. `sync` is what a newly added account starts with and how often accounts on the device sync (`microsoft`, its earlier name, still works). `server` chooses what travels to and from the ATD Server. In a
 `.env` file, write it on one line in single quotes: `DEFAULT_SETTINGS='{"rowStyle":"compact"}'`. The server refuses
 to start if it contains anything else. Apps pick up a change the next time they start.
 
@@ -84,21 +100,25 @@ Lists are shared with other people by the email address (or username) of their a
 
 ## Clients
 
-- **Web:** served by the container at its address. It always uses that server.
-- **iOS, Android, macOS, Windows:** use the builds attached to each GitHub release. At first start the app asks for your server address. The address is saved; **Change server** on the sign-in screen forgets it, and also removes the local copy of the previous server's tasks so they are never sent to the new one.
+- **Web:** served by the `web` container. Unless `ENFORCED_SERVER_URL` is set it asks for a server address, or works without one.
+- **iOS, Android, macOS, Windows:** use the builds attached to each GitHub release. At first start the app asks for your server address, or you can use it without one. The address is saved; **Change server** on the sign-in screen forgets it, and also removes the local copy of the previous server's tasks so they are never sent to the new one.
 - **Building a client yourself:** set `EXPO_PUBLIC_ENFORCED_SERVER_URL` at build time to lock the build to your server and skip the prompt.
 
 ## Behind a reverse proxy
 
-Forward everything, including WebSocket upgrades on `/realtime`, to port 3000. With Caddy:
+Give the server and the web app an address each. Forward everything for the server, including WebSocket upgrades on `/realtime`, to port 3000, and the web app to port 8080. With Caddy:
 
 ```
 todo.example.com {
+	reverse_proxy localhost:8080
+}
+
+api.todo.example.com {
 	reverse_proxy localhost:3000
 }
 ```
 
-Then set `PUBLIC_API_URL=https://todo.example.com`.
+Then set `PUBLIC_API_URL=https://api.todo.example.com`, `CORS_ORIGINS=https://todo.example.com` and, to skip the address prompt, `ENFORCED_SERVER_URL=https://api.todo.example.com`.
 
 Uploaded files are served by the same server under `/media`, so they already use your domain. To give them their own
 subdomain, proxy it to the same port and set `MEDIA_PUBLIC_URL=https://files.example.com`.
@@ -107,14 +127,19 @@ subdomain, proxy it to the same port and set `MEDIA_PUBLIC_URL=https://files.exa
 
 The logic never talks to a database, file store or identity service directly. It depends on small interfaces, and each is chosen by a variable:
 
-| Variable            | Choices                 | Notes                                                       |
-| ------------------- | ----------------------- | ----------------------------------------------------------- |
-| `DATA_PROVIDER`     | `sqlite`                | `dynamodb` in the AWS build                                 |
-| `MEDIA_PROVIDER`    | `disk`                  | `s3` in the AWS build                                       |
-| `AUTH_PROVIDER`     | `password`, `enforced`  | `cognito` in the AWS build. `enforced` is chosen automatically when `ENFORCED_USERNAME` is set |
-| `REALTIME_PROVIDER` | `websocket`             | `apigateway` in the AWS build                               |
+| Variable            | Choices                   | Notes                                                                                          |
+| ------------------- | ------------------------- | ---------------------------------------------------------------------------------------------- |
+| `DATA_PROVIDER`     | `sqlite`                  | `dynamodb` in the AWS build                                                                    |
+| `MEDIA_PROVIDER`    | `disk`                    | `s3` in the AWS build                                                                          |
+| `AUTH_PROVIDER`     | `password`, `enforced`    | `cognito` in the AWS build. `enforced` is chosen automatically when `ENFORCED_USERNAME` is set |
+| `REALTIME_PROVIDER` | `websocket`               | `apigateway` in the AWS build                                                                  |
+| `SECRETS_PROVIDER`  | `key-file`, `environment` | `environment` (requires `SECRET_KEY`) in the AWS build                                         |
 
 The same code also runs serverless on AWS (Lambda Web Functions, DynamoDB, S3, Cognito, API Gateway); see [api.puml](api.puml) and the `infra` directory. [providers.puml](providers.puml) shows how the pieces fit together. To add another database or storage backend, add one provider under `apps/api/src/infrastructure` and register it in the entry point; nothing else changes.
+
+## Upgrading from a single container
+
+Earlier releases ran one `another-todo` container that also served the web app. The web app is now the separate `web` container, on port 8080, and `ENFORCED_SERVER_URL` belongs to it. Your `data` volume is unchanged. If a proxy sent the web app's address to port 3000, point it at 8080 and give the server its own address; people using the apps need to change to that address.
 
 ## Updating
 

@@ -12,12 +12,15 @@
 		"generate": "openapi-typescript ../api/openapi.json -o src/generated/api.ts",
 		"lint": "eslint . && tsc --noEmit",
 		"test": "vitest run --coverage",
+		"test:e2e": "vitest run -c vitest.e2e.config.mts",
 		"format": "prettier --check .",
 		"macos": "react-native run-macos",
 		"windows": "react-native run-windows",
 		"pods": "pod install --project-directory=macos"
 	},
 	"dependencies": {
+		"@atd/core": "link:../core",
+		"@noble/ciphers": "^2.4.0",
 		"@react-native-async-storage/async-storage": "^2.2.0",
 		"@react-native-community/datetimepicker": "8.6.0",
 		"@react-native-community/netinfo": "^11.4.1",

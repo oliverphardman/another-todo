@@ -6,7 +6,7 @@ participant TodoStore
 participant LocalDatabase
 participant SyncCoordinator
 participant SyncEngine
-participant API
+participant "TodoProvider" as Provider
 
 User -> TodoStore : add or edit a task
 TodoStore -> LocalDatabase : apply change + enqueue operation
@@ -21,19 +21,24 @@ else online
   SyncCoordinator -> SyncEngine : sync() after a short debounce
 end
 
+opt the server offers encryption
+  SyncEngine -> Provider : prepare()
+  note right : without the recovery key the sync stops\nand every change stays queued
+end
+
 loop each queued operation, in order
-  SyncEngine -> API : create (client id) / update / delete
+  SyncEngine -> Provider : create (client id) / update / delete
   alt accepted
     SyncEngine -> LocalDatabase : remove operation
-  else retryable (network, 5xx, 408, 429)
+  else ProviderUnavailableError (network, 5xx, 408, 429)
     SyncEngine --> SyncCoordinator : offline, keep the queue
-  else rejected (other 4xx)
+  else ProviderRejectedError (other 4xx)
     SyncEngine -> LocalDatabase : remove operation
     SyncEngine --> SyncCoordinator : rejected + 1
   end
 end
 
-SyncEngine -> API : GET /lists, GET /tasks
+SyncEngine -> Provider : all lists, groups, tasks and view settings
 SyncEngine -> LocalDatabase : replace local data, keeping entities with pending operations
 SyncCoordinator --> User : banner reports changes the server refused
 @enduml

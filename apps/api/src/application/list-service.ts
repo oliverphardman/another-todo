@@ -14,6 +14,7 @@ export interface ListInput {
 	readonly name?: unknown;
 	readonly position?: unknown;
 	readonly groupId?: unknown;
+	readonly providers?: unknown;
 }
 
 export class ListService {
@@ -34,7 +35,8 @@ export class ListService {
 		if (existing !== null) {
 			return existing;
 		}
-		const list = TodoList.create(ownerId, id, ListService.nameOf(input), this.clock.now());
+		const created = TodoList.create(ownerId, id, ListService.nameOf(input), this.clock.now());
+		const list = input.providers === undefined ? created : created.link(input.providers);
 		await this.lists.save(list);
 		return list;
 	}
@@ -66,8 +68,8 @@ export class ListService {
 	}
 
 	async update(userId: string, id: string, input: ListInput): Promise<TodoList> {
-		if (input.name === undefined && input.position === undefined && input.groupId === undefined) {
-			throw new ValidationError("name, position or groupId is required");
+		if (Object.values(input).every((value) => value === undefined)) {
+			throw new ValidationError("name, position, groupId or providers is required");
 		}
 		let list = await this.get(userId, id);
 		if (list.ownerId !== userId) {
@@ -84,6 +86,9 @@ export class ListService {
 		}
 		if (input.groupId !== undefined) {
 			list = list.assignToGroup(await this.groupIdOf(userId, input.groupId));
+		}
+		if (input.providers !== undefined) {
+			list = list.link(input.providers);
 		}
 		await this.lists.save(list);
 		return list;

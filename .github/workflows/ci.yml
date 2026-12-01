@@ -11,6 +11,69 @@ permissions:
   contents: read
 
 jobs:
+  core:
+    name: Core
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 11
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/core/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm run lint
+
+      - name: Format
+        run: pnpm run format
+
+      - name: Test
+        run: pnpm test
+
+  web:
+    name: Web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 11
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm run lint
+
+      - name: Format
+        run: pnpm run format
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm run build
+
   api:
     name: API
     runs-on: ubuntu-latest
@@ -90,6 +153,38 @@ jobs:
           pnpm exec react-native bundle --platform windows --entry-file index.windows.ts --dev false
           --bundle-output "$RUNNER_TEMP/index.windows.bundle" --assets-dest "$RUNNER_TEMP/windows-assets"
 
+  e2e:
+    name: End to End
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 11
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/*/pnpm-lock.yaml
+
+      - name: Build the server
+        run: pnpm install --frozen-lockfile && pnpm run build
+        working-directory: apps/api
+
+      - name: Build the web server
+        run: pnpm install --frozen-lockfile && pnpm run build
+        working-directory: apps/web
+
+      - name: Build the client
+        run: pnpm install --frozen-lockfile && pnpm run build
+        working-directory: apps/client
+
+      - name: Test the apps together
+        run: pnpm run test:e2e
+        working-directory: apps/client
+
   terraform:
     name: Terraform
     runs-on: ubuntu-latest
@@ -117,21 +212,21 @@ jobs:
         working-directory: infra/bootstrap
 
   docker:
-    name: Docker Image
+    name: Docker Images
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Build
-        run: docker build --tag another-todo:ci .
+        run: docker compose build
 
       - name: Start and check
         run: |
-          docker run --detach --name another-todo --publish 3000:3000 \
-            --env ADMIN_PASSWORD=ci-password another-todo:ci
-          for attempt in $(seq 1 30); do
-            curl --fail --silent http://localhost:3000/config && exit 0
-            sleep 1
-          done
-          docker logs another-todo
-          exit 1
+          ADMIN_PASSWORD=ci-password docker compose up --detach --wait
+          curl --fail --silent http://localhost:3000/config
+          curl --fail --silent http://localhost:8080/runtime-config.js
+          curl --fail --silent http://localhost:8080/ | grep --quiet "Another To Do"
+
+      - name: Logs
+        if: failure()
+        run: docker compose logs

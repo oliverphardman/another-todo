@@ -1,9 +1,9 @@
 {
 	"openapi": "3.0.3",
 	"info": {
-		"title": "Another To Do API",
+		"title": "ATD Server API",
 		"version": "1.7.0",
-		"description": "REST and MCP API for Another To Do. All endpoints except discovery require a Cognito access token."
+		"description": "REST and MCP API of the ATD Server, the optional headless sync server of Another To Do. Discovery and configuration need no sign-in; everything else takes a bearer access token."
 	},
 	"security": [
 		{
@@ -654,7 +654,10 @@
 										"signIn",
 										"maxUploadBytes",
 										"defaultSettings",
-										"presetThemes"
+										"presetThemes",
+										"providerLinks",
+										"cloudSync",
+										"encryption"
 									],
 									"properties": {
 										"authentication": {
@@ -709,6 +712,18 @@
 													"type": "string"
 												}
 											}
+										},
+										"providerLinks": {
+											"type": "boolean",
+											"description": "Whether the server stores the providers map of tasks, lists and groups"
+										},
+										"cloudSync": {
+											"type": "boolean",
+											"description": "Whether the server can keep provider accounts in step on the clients' behalf"
+										},
+										"encryption": {
+											"type": "boolean",
+											"description": "Whether the server supports end-to-end encryption"
 										}
 									}
 								}
@@ -923,6 +938,187 @@
 					}
 				}
 			}
+		},
+		"/accounts": {
+			"get": {
+				"operationId": "listAccounts",
+				"summary": "List the accounts the server keeps in step (Cloud Sync)",
+				"responses": {
+					"200": {
+						"description": "Connected accounts",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/AccountCollection"
+								}
+							}
+						}
+					},
+					"default": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			},
+			"post": {
+				"operationId": "connectAccount",
+				"summary": "Connect an account, or sign an existing one in again",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ConnectAccount"
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "The connected account",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Account"
+								}
+							}
+						}
+					},
+					"default": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			}
+		},
+		"/accounts/sync": {
+			"post": {
+				"operationId": "syncAccounts",
+				"summary": "Sync every connected account now",
+				"responses": {
+					"200": {
+						"description": "Connected accounts after syncing",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/AccountCollection"
+								}
+							}
+						}
+					},
+					"default": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			}
+		},
+		"/accounts/{id}": {
+			"parameters": [
+				{
+					"$ref": "#/components/parameters/ResourceId"
+				}
+			],
+			"patch": {
+				"operationId": "changeAccount",
+				"summary": "Choose what travels to and from an account",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ChangeAccount"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The account",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Account"
+								}
+							}
+						}
+					},
+					"default": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			},
+			"delete": {
+				"operationId": "disconnectAccount",
+				"summary": "Disconnect an account, keeping the tasks",
+				"responses": {
+					"204": {
+						"description": "Disconnected"
+					},
+					"default": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			}
+		},
+		"/encryption": {
+			"get": {
+				"operationId": "getEncryption",
+				"summary": "Whether the caller's tasks are end-to-end encrypted",
+				"responses": {
+					"200": {
+						"description": "The caller's encryption",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Encryption"
+								}
+							}
+						}
+					},
+					"default": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			},
+			"put": {
+				"operationId": "enableEncryption",
+				"summary": "Turn on end-to-end encryption; the key never reaches the server",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/EnableEncryption"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The caller's encryption",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Encryption"
+								}
+							}
+						}
+					},
+					"default": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			},
+			"delete": {
+				"operationId": "disableEncryption",
+				"summary": "Turn off end-to-end encryption",
+				"responses": {
+					"204": {
+						"description": "Off"
+					},
+					"default": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			}
 		}
 	},
 	"components": {
@@ -1039,7 +1235,8 @@
 						"type": "string"
 					},
 					"title": {
-						"type": "string"
+						"type": "string",
+						"description": "Plain text, or an atd1 envelope for an end-to-end encrypted account"
 					},
 					"completed": {
 						"type": "boolean"
@@ -1081,7 +1278,7 @@
 					},
 					"note": {
 						"type": "string",
-						"maxLength": 10000
+						"maxLength": 80000
 					},
 					"position": {
 						"type": "number",
@@ -1096,6 +1293,9 @@
 					},
 					"repeat": {
 						"$ref": "#/components/schemas/Repeat"
+					},
+					"providers": {
+						"$ref": "#/components/schemas/ProviderLinks"
 					}
 				}
 			},
@@ -1127,7 +1327,8 @@
 					},
 					"title": {
 						"type": "string",
-						"minLength": 1
+						"minLength": 1,
+						"description": "Plain text, or an atd1 envelope for an end-to-end encrypted account"
 					},
 					"completed": {
 						"type": "boolean"
@@ -1166,7 +1367,7 @@
 					},
 					"note": {
 						"type": "string",
-						"maxLength": 10000
+						"maxLength": 80000
 					},
 					"position": {
 						"type": "number",
@@ -1181,6 +1382,9 @@
 					},
 					"repeat": {
 						"$ref": "#/components/schemas/Repeat"
+					},
+					"providers": {
+						"$ref": "#/components/schemas/ProviderLinks"
 					}
 				}
 			},
@@ -1190,7 +1394,8 @@
 				"properties": {
 					"title": {
 						"type": "string",
-						"minLength": 1
+						"minLength": 1,
+						"description": "Plain text, or an atd1 envelope for an end-to-end encrypted account"
 					},
 					"completed": {
 						"type": "boolean"
@@ -1229,7 +1434,7 @@
 					},
 					"note": {
 						"type": "string",
-						"maxLength": 10000
+						"maxLength": 80000
 					},
 					"position": {
 						"type": "number",
@@ -1244,6 +1449,9 @@
 					},
 					"repeat": {
 						"$ref": "#/components/schemas/Repeat"
+					},
+					"providers": {
+						"$ref": "#/components/schemas/ProviderLinks"
 					}
 				}
 			},
@@ -1319,6 +1527,9 @@
 					"shared": {
 						"type": "boolean",
 						"description": "True when the list is shared with anyone"
+					},
+					"providers": {
+						"$ref": "#/components/schemas/ProviderLinks"
 					}
 				}
 			},
@@ -1351,6 +1562,9 @@
 					"name": {
 						"type": "string",
 						"minLength": 1
+					},
+					"providers": {
+						"$ref": "#/components/schemas/ProviderLinks"
 					}
 				}
 			},
@@ -1369,6 +1583,9 @@
 					"groupId": {
 						"type": "string",
 						"nullable": true
+					},
+					"providers": {
+						"$ref": "#/components/schemas/ProviderLinks"
 					}
 				}
 			},
@@ -1388,7 +1605,7 @@
 					"title": {
 						"type": "string",
 						"minLength": 1,
-						"maxLength": 256
+						"maxLength": 2048
 					},
 					"completed": {
 						"type": "boolean"
@@ -1691,6 +1908,36 @@
 								"type": "boolean"
 							}
 						}
+					},
+					"sync": {
+						"type": "object",
+						"additionalProperties": false,
+						"properties": {
+							"receive": {
+								"type": "boolean"
+							},
+							"send": {
+								"type": "boolean"
+							},
+							"intervalMinutes": {
+								"type": "integer",
+								"minimum": 1,
+								"maximum": 1440
+							}
+						},
+						"description": "What a newly added account starts with, and how often accounts sync"
+					},
+					"server": {
+						"type": "object",
+						"additionalProperties": false,
+						"properties": {
+							"receive": {
+								"type": "boolean"
+							},
+							"send": {
+								"type": "boolean"
+							}
+						}
 					}
 				}
 			},
@@ -1748,6 +1995,9 @@
 					},
 					"position": {
 						"type": "number"
+					},
+					"providers": {
+						"$ref": "#/components/schemas/ProviderLinks"
 					}
 				}
 			},
@@ -1779,6 +2029,9 @@
 					"name": {
 						"type": "string",
 						"minLength": 1
+					},
+					"providers": {
+						"$ref": "#/components/schemas/ProviderLinks"
 					}
 				}
 			},
@@ -1793,6 +2046,9 @@
 					},
 					"position": {
 						"type": "number"
+					},
+					"providers": {
+						"$ref": "#/components/schemas/ProviderLinks"
 					}
 				}
 			},
@@ -1930,6 +2186,207 @@
 					},
 					"upload": {
 						"$ref": "#/components/schemas/PhotoUpload"
+					}
+				}
+			},
+			"ProviderLinks": {
+				"type": "object",
+				"description": "The id this item has in each provider it is synced with, keyed by provider id. An update adds to or replaces these entries",
+				"maxProperties": 20,
+				"additionalProperties": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 1024
+				}
+			},
+			"Account": {
+				"type": "object",
+				"required": [
+					"id",
+					"kind",
+					"receive",
+					"send",
+					"status",
+					"lastSyncedAt",
+					"createdAt"
+				],
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"kind": {
+						"type": "string",
+						"enum": [
+							"microsoft",
+							"todoist",
+							"google"
+						]
+					},
+					"receive": {
+						"type": "boolean"
+					},
+					"send": {
+						"type": "boolean"
+					},
+					"status": {
+						"type": "string",
+						"enum": [
+							"idle",
+							"failed",
+							"signInRequired"
+						]
+					},
+					"lastSyncedAt": {
+						"type": "string",
+						"format": "date-time",
+						"nullable": true
+					},
+					"createdAt": {
+						"type": "string",
+						"format": "date-time"
+					}
+				}
+			},
+			"AccountCollection": {
+				"type": "object",
+				"required": [
+					"accounts"
+				],
+				"properties": {
+					"accounts": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Account"
+						}
+					}
+				}
+			},
+			"ProviderCredentials": {
+				"type": "object",
+				"description": "Sign-in details of an account. They are stored encrypted and never returned",
+				"required": [
+					"kind"
+				],
+				"additionalProperties": false,
+				"properties": {
+					"kind": {
+						"type": "string",
+						"enum": [
+							"microsoft",
+							"todoist",
+							"google"
+						]
+					},
+					"token": {
+						"type": "string",
+						"maxLength": 4096,
+						"description": "A Todoist API token"
+					},
+					"clientId": {
+						"type": "string",
+						"maxLength": 512
+					},
+					"clientSecret": {
+						"type": "string",
+						"maxLength": 512
+					},
+					"tokens": {
+						"type": "object",
+						"required": [
+							"accessToken",
+							"expiresAt"
+						],
+						"additionalProperties": false,
+						"properties": {
+							"accessToken": {
+								"type": "string",
+								"maxLength": 16384
+							},
+							"refreshToken": {
+								"type": "string",
+								"nullable": true,
+								"maxLength": 16384
+							},
+							"expiresAt": {
+								"type": "number"
+							}
+						}
+					}
+				}
+			},
+			"ConnectAccount": {
+				"type": "object",
+				"required": [
+					"credentials"
+				],
+				"additionalProperties": false,
+				"properties": {
+					"id": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}$",
+						"description": "Optional client generated id that makes connecting idempotent"
+					},
+					"receive": {
+						"type": "boolean"
+					},
+					"send": {
+						"type": "boolean"
+					},
+					"credentials": {
+						"$ref": "#/components/schemas/ProviderCredentials"
+					}
+				}
+			},
+			"ChangeAccount": {
+				"type": "object",
+				"minProperties": 1,
+				"additionalProperties": false,
+				"properties": {
+					"receive": {
+						"type": "boolean"
+					},
+					"send": {
+						"type": "boolean"
+					}
+				}
+			},
+			"Encryption": {
+				"type": "object",
+				"required": [
+					"enabled",
+					"keyId",
+					"check"
+				],
+				"properties": {
+					"enabled": {
+						"type": "boolean"
+					},
+					"keyId": {
+						"type": "string",
+						"nullable": true
+					},
+					"check": {
+						"type": "string",
+						"nullable": true,
+						"description": "Known text sealed with the key, so an app can tell whether it has the right one"
+					}
+				}
+			},
+			"EnableEncryption": {
+				"type": "object",
+				"required": [
+					"keyId",
+					"check"
+				],
+				"additionalProperties": false,
+				"properties": {
+					"keyId": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}$"
+					},
+					"check": {
+						"type": "string",
+						"maxLength": 512
 					}
 				}
 			}

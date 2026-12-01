@@ -1,6 +1,7 @@
 import { EntityId } from "../domain/entity-id";
 import { ValidationError } from "../domain/errors";
 import { FREQUENCIES, type Frequency, type Recurrence } from "../domain/recurrence";
+import { SealedText } from "../domain/sealed-text";
 import type { TaskStep } from "../domain/task-step";
 import type { Importance, Task } from "../domain/task";
 
@@ -18,6 +19,7 @@ export interface TaskInput {
 	readonly dueDate?: unknown;
 	readonly remindAt?: unknown;
 	readonly repeat?: unknown;
+	readonly providers?: unknown;
 }
 
 export class TaskChanges {
@@ -58,6 +60,9 @@ export class TaskChanges {
 		}
 		if (input.repeat !== undefined) {
 			result = result.setRepeat(TaskChanges.repeat(input.repeat));
+		}
+		if (input.providers !== undefined) {
+			result = result.link(input.providers);
 		}
 		return result;
 	}
@@ -144,7 +149,7 @@ export class TaskChanges {
 		}
 		return value.map((item: unknown) => {
 			const { id, title, completed } = (item ?? {}) as Record<string, unknown>;
-			if (typeof title !== "string" || title.trim().length === 0 || title.length > 256) {
+			if (typeof title !== "string" || title.trim().length === 0 || !SealedText.fits(title, 256)) {
 				throw new ValidationError("a step title must be 1 to 256 characters");
 			}
 			if (typeof completed !== "boolean") {
@@ -155,7 +160,7 @@ export class TaskChanges {
 	}
 
 	static note(value: unknown): string {
-		if (typeof value !== "string" || value.length > 10000) {
+		if (typeof value !== "string" || !SealedText.fits(value, 10000)) {
 			throw new ValidationError("note must be a string of at most 10000 characters");
 		}
 		return value;

@@ -1,3 +1,4 @@
+import { PROVIDER_KINDS } from "@atd/core";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({
@@ -23,6 +24,7 @@ vi.mock("expo-auth-session", () => ({
 	exchangeCodeAsync: vi.fn(async () => ({ accessToken: "a", refreshToken: "r", expiresIn: 3600 })),
 }));
 
+import type { AppConfig } from "../src/config/app-config";
 import { createContainer } from "../src/container";
 import { TEST_CONFIG, createTestContainer } from "./support/test-container";
 
@@ -82,13 +84,42 @@ describe("createContainer", () => {
 		expect(urls).toEqual(["https://api.test/auth/login"]);
 	});
 
-	it("offers Microsoft To Do sync only where Microsoft can return to the app", () => {
-		const status = (authentication: "password" | "external" | "none", platform: string) =>
-			createContainer({ ...TEST_CONFIG, authentication }, { platform }).microsoft.get();
-		expect(status("external", "web")).toBe("idle");
-		expect(status("password", "web")).toBe("unavailable");
-		expect(status("none", "web")).toBe("unavailable");
-		expect(status("password", "android")).toBe("idle");
+	it("offers each account only where its sign-in can return to the app", () => {
+		const available = (overrides: Partial<AppConfig>, platform: string) => {
+			const { accounts } = createContainer({ ...TEST_CONFIG, ...overrides }, { platform });
+			return PROVIDER_KINDS.filter((kind) => accounts.available(kind));
+		};
+		expect(available({}, "web")).toEqual(["microsoft", "todoist", "google"]);
+		expect(available({ authentication: "password", googleClientId: "" }, "web")).toEqual([
+			"todoist",
+		]);
+		expect(available({ authentication: "none", microsoftConfigured: true }, "web")).toEqual([
+			"microsoft",
+			"todoist",
+			"google",
+		]);
+		expect(
+			available({ authentication: "password", googleClientSecret: "secret" }, "android"),
+		).toEqual(["microsoft", "todoist", "google"]);
+	});
+
+	it("carries earlier Microsoft links into the account that replaced them", async () => {
+		const { container, dataStore, tokenStore, services } = createTestContainer();
+		await dataStore.set("atd.msPrefs", "enabled");
+		await dataStore.set(
+			"atd.msLinks",
+			JSON.stringify({ tasks: {}, lists: { gone: { local: "missing", name: "Old" } } }),
+		);
+		await tokenStore.set(
+			"atd.msTokens",
+			JSON.stringify({ accessToken: "a", refreshToken: null, expiresAt: 4e12 }),
+		);
+		await container.registry.load();
+		await container.accounts.syncNow();
+		await container.accounts.connect("todoist", "token");
+		await container.accounts.syncNow();
+		expect(await dataStore.get("atd.links.microsoft")).toContain("providerId");
+		expect(services.requests.some((call) => call.includes("graph.microsoft.com"))).toBe(true);
 	});
 
 	it("opens a real WebSocket by default once signed in", async () => {

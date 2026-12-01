@@ -3,10 +3,10 @@ import { useConfirm } from "./confirm";
 import { useContainer } from "./container-context";
 
 export function useLogOut(): (() => void) | null {
-	const { store, auth, server, reminders } = useContainer();
+	const { store, auth, server, reminders, config } = useContainer();
 	const { t } = useI18n();
 	const confirm = useConfirm();
-	if (server.enforced && auth.automatic) {
+	if (!config.hosted || (server.enforced && auth.automatic)) {
 		return null;
 	}
 	const logOut = async () => {

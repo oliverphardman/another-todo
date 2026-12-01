@@ -1,3 +1,4 @@
+import type { ProviderLinks } from "@atd/core";
 export interface TodoListData {
 	readonly id: string;
 	readonly name: string;
@@ -6,6 +7,7 @@ export interface TodoListData {
 	readonly groupId?: string | null;
 	readonly owned?: boolean;
 	readonly shared?: boolean;
+	readonly providers?: ProviderLinks;
 }
 
 export class TodoList {
@@ -50,6 +52,14 @@ export class TodoList {
 
 	moveTo(position: number): TodoList {
 		return new TodoList({ ...this.data, position });
+	}
+
+	get providers(): ProviderLinks {
+		return this.data.providers ?? {};
+	}
+
+	link(providers: ProviderLinks): TodoList {
+		return new TodoList({ ...this.data, providers: { ...this.data.providers, ...providers } });
 	}
 
 	rename(name: string): TodoList {

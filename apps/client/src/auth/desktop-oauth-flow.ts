@@ -6,6 +6,7 @@ export interface DesktopOAuthClient {
 	readonly authorizeUrl: string;
 	readonly tokenUrl: string;
 	readonly clientId: string;
+	readonly clientSecret?: string;
 	readonly redirectUri: string;
 }
 
@@ -80,7 +81,13 @@ export class DesktopOAuthFlow {
 		const response = await this.dependencies.fetcher(url, {
 			method: "POST",
 			headers: { "content-type": "application/x-www-form-urlencoded" },
-			body: new URLSearchParams({ client_id: this.client.clientId, ...form }).toString(),
+			body: new URLSearchParams({
+				client_id: this.client.clientId,
+				...(this.client.clientSecret !== undefined && {
+					client_secret: this.client.clientSecret,
+				}),
+				...form,
+			}).toString(),
 		});
 		if (!response.ok) {
 			throw new Error(`Authorization server returned ${response.status}`);

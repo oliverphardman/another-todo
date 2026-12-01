@@ -1,3 +1,4 @@
+import { ownedData } from "./support/owned-data";
 import { describe, expect, it } from "vitest";
 import { AppConfigReader } from "../src/config/app-config";
 import { ServerInfoLoader, ServerUnreachableError } from "../src/config/server-info";
@@ -27,6 +28,9 @@ describe("ServerInfoLoader", () => {
 			maxUploadBytes: 25 * 1024 * 1024,
 			defaultSettings: null,
 			presetThemes: false,
+			providerLinks: false,
+			cloudSync: false,
+			encryption: false,
 		});
 		expect(urls).toEqual(["https://todo.example.com/config"]);
 	});
@@ -40,6 +44,17 @@ describe("ServerInfoLoader", () => {
 			reply({ authentication: "none", maxUploadBytes: advertised }),
 		);
 		expect((await loader.load("https://x")).maxUploadBytes).toBe(used);
+	});
+
+	it.each([
+		[true, true],
+		[undefined, false],
+		["yes", false],
+	])("stores provider links only when the server says it does (%s)", async (advertised, used) => {
+		const loader = new ServerInfoLoader(async () =>
+			reply({ authentication: "none", providerLinks: advertised }),
+		);
+		expect((await loader.load("https://x")).providerLinks).toBe(used);
 	});
 
 	it.each([
@@ -79,6 +94,9 @@ describe("ServerInfoLoader", () => {
 			maxUploadBytes: 25 * 1024 * 1024,
 			defaultSettings: null,
 			presetThemes: false,
+			providerLinks: false,
+			cloudSync: false,
+			encryption: false,
 		});
 	});
 
@@ -121,7 +139,7 @@ function setup(
 	options: { enforced?: string | null; answer?: () => Response | Promise<Response> } = {},
 ) {
 	const store = new MemoryKeyValueStore();
-	const settings = new ServerSettings(store, options.enforced ?? null, async () => undefined);
+	const settings = new ServerSettings(store, options.enforced ?? null, ownedData());
 	const answer = options.answer ?? (() => reply({ authentication: "none" }));
 	const session = new ServerSession(BUILD, settings, new ServerInfoLoader(async () => answer()));
 	const states: ServerState[] = [];
@@ -148,7 +166,7 @@ describe("ServerSession", () => {
 		await first.session.connect("todo.example.com");
 		const second = new ServerSession(
 			BUILD,
-			new ServerSettings(first.store, null, async () => undefined),
+			new ServerSettings(first.store, null, ownedData()),
 			new ServerInfoLoader(async () => reply({ authentication: "none" })),
 		);
 		await second.start();

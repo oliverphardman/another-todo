@@ -22,7 +22,6 @@ export interface CheckboxProps {
 	readonly label: string;
 	readonly checked: boolean;
 	readonly onChange: (checked: boolean) => void;
-	readonly disabled?: boolean;
 	readonly mixed?: boolean;
 	readonly hint?: string;
 	readonly heading?: string;
@@ -32,7 +31,6 @@ export function Checkbox({
 	label,
 	checked,
 	onChange,
-	disabled = false,
 	mixed = false,
 	hint,
 	heading,
@@ -44,15 +42,13 @@ export function Checkbox({
 		<PressableSurface
 			accessibilityRole="checkbox"
 			accessibilityLabel={label}
-			accessibilityState={{ checked: state, disabled }}
+			accessibilityState={{ checked: state }}
 			aria-checked={state}
-			disabled={disabled}
 			onPress={() => onChange(!checked)}
 			style={{
 				flexDirection: "row",
 				alignItems: "flex-start",
 				paddingVertical: 8,
-				opacity: disabled ? 0.45 : 1,
 			}}
 		>
 			<View
@@ -146,10 +142,9 @@ export interface NumberFieldProps {
 	readonly label: string;
 	readonly value: number;
 	readonly onCommit: (value: number) => void;
-	readonly disabled: boolean;
 }
 
-export function NumberField({ label, value, onCommit, disabled }: NumberFieldProps) {
+export function NumberField({ label, value, onCommit }: NumberFieldProps) {
 	const palette = useTheme();
 	const [text, setText] = useState(String(value));
 	useEffect(() => setText(String(value)), [value]);
@@ -165,7 +160,6 @@ export function NumberField({ label, value, onCommit, disabled }: NumberFieldPro
 	return (
 		<TextField
 			accessibilityLabel={label}
-			editable={!disabled}
 			keyboardType="number-pad"
 			value={text}
 			onChangeText={(next) => setText(next.replace(/\D/g, ""))}

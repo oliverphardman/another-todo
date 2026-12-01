@@ -1,3 +1,4 @@
+import { ownedData } from "./support/owned-data";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { AppConfigReader } from "../src/config/app-config";
@@ -14,7 +15,7 @@ afterEach(cleanup);
 function setup(enforced: string | null, answer: () => Response | Promise<Response>) {
 	const session = new ServerSession(
 		AppConfigReader.read({}, undefined, undefined),
-		new ServerSettings(new MemoryKeyValueStore(), enforced, async () => undefined),
+		new ServerSettings(new MemoryKeyValueStore(), enforced, ownedData()),
 		new ServerInfoLoader(async () => answer()),
 	);
 	render(
@@ -41,7 +42,7 @@ describe("ServerGate", () => {
 	it("asks for the address, explains a bad one and connects to a good one", async () => {
 		const session = setup(null, ok);
 		await act(async () => session.start());
-		expect(screen.getByText("Enter a server URL")).toBeTruthy();
+		expect(screen.getByText("Enter your ATD Server address")).toBeTruthy();
 		fireEvent.change(screen.getByLabelText("Server address"), { target: { value: "ftp://x" } });
 		fireEvent.click(screen.getByLabelText("Connect"));
 		await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());

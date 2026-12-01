@@ -12,6 +12,8 @@ interface Focusable {
 	contains?(target: unknown): boolean;
 }
 
+const open: Focusable[] = [];
+
 export function DialogKeys({ onAccept, onDismiss, children }: DialogKeysProps) {
 	const scope = useRef<View>(null);
 	useEffect(() => {
@@ -20,7 +22,11 @@ export function DialogKeys({ onAccept, onDismiss, children }: DialogKeysProps) {
 		}
 		const element = scope.current as unknown as Focusable;
 		element.focus?.();
+		open.push(element);
 		const press = (event: KeyboardEvent) => {
+			if (open.at(-1) !== element) {
+				return;
+			}
 			const onControl =
 				event.target instanceof Node &&
 				event.target !== element &&
@@ -32,7 +38,10 @@ export function DialogKeys({ onAccept, onDismiss, children }: DialogKeysProps) {
 			}
 		};
 		window.addEventListener("keydown", press, true);
-		return () => window.removeEventListener("keydown", press, true);
+		return () => {
+			open.splice(open.lastIndexOf(element), 1);
+			window.removeEventListener("keydown", press, true);
+		};
 	}, [onAccept, onDismiss]);
 	return (
 		<View ref={scope} tabIndex={-1} style={{ maxWidth: "90%" }}>

@@ -3,6 +3,7 @@ import {
 	GetCommand,
 	PutCommand,
 	QueryCommand,
+	ScanCommand,
 	type DynamoDBDocumentClient,
 } from "@aws-sdk/lib-dynamodb";
 
@@ -20,7 +21,9 @@ export class FakeDocumentClient {
 	async send(command: unknown): Promise<Record<string, unknown>> {
 		if (command instanceof PutCommand) {
 			const item = command.input.Item as Item;
-			this.items.set(FakeDocumentClient.key(command.input.TableName, item.ownerId, item.id), item);
+			const stored = FakeDocumentClient.key(command.input.TableName, item.ownerId, item.id);
+			this.check(command, this.items.get(stored));
+			this.items.set(stored, item);
 			return {};
 		}
 		if (command instanceof GetCommand) {
@@ -37,6 +40,14 @@ export class FakeDocumentClient {
 		if (command instanceof QueryCommand) {
 			return this.query(command);
 		}
+		if (command instanceof ScanCommand) {
+			return this.page(
+				[...this.items.entries()]
+					.filter(([key]) => key.startsWith(`${command.input.TableName}|`))
+					.map(([, item]) => item),
+				command.input.ExclusiveStartKey,
+			);
+		}
 		throw new Error("Unsupported command");
 	}
 
@@ -47,12 +58,29 @@ export class FakeDocumentClient {
 				([key, item]) => key.startsWith(`${command.input.TableName}|`) && item.ownerId === ownerId,
 			)
 			.map(([, item]) => item);
-		const start = Number(command.input.ExclusiveStartKey?.offset ?? 0);
+		return this.page(all, command.input.ExclusiveStartKey);
+	}
+
+	private page(all: Item[], startKey: Item | undefined): Record<string, unknown> {
+		const start = Number(startKey?.offset ?? 0);
 		const page = all.slice(start, start + this.pageSize);
 		const next = start + this.pageSize;
 		return next < all.length
 			? { Items: page, LastEvaluatedKey: { offset: next } }
 			: { Items: page };
+	}
+
+	private check(command: PutCommand, existing: Item | undefined): void {
+		const now = command.input.ExpressionAttributeValues?.[":now"];
+		if (
+			command.input.ConditionExpression !== undefined &&
+			existing !== undefined &&
+			Number(existing.expiresAt) > Number(now)
+		) {
+			throw Object.assign(new Error("The conditional request failed"), {
+				name: "ConditionalCheckFailedException",
+			});
+		}
 	}
 
 	asClient(): DynamoDBDocumentClient {

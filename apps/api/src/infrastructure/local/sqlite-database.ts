@@ -10,6 +10,9 @@ export const AGGREGATE_TABLES = [
 	"photos",
 	"attachments",
 	"settings",
+	"accounts",
+	"sync_links",
+	"encryption",
 ] as const;
 
 export class SqliteDatabase {
@@ -22,6 +25,9 @@ export class SqliteDatabase {
 				`CREATE TABLE IF NOT EXISTS ${table} (owner_id TEXT NOT NULL, id TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY (owner_id, id))`,
 			);
 		}
+		connection.exec(
+			"CREATE TABLE IF NOT EXISTS sync_leases (owner_id TEXT PRIMARY KEY, expires_at INTEGER NOT NULL)",
+		);
 		connection.exec(
 			"CREATE TABLE IF NOT EXISTS users (username TEXT PRIMARY KEY, email TEXT, password_hash TEXT NOT NULL, admin INTEGER NOT NULL)",
 		);

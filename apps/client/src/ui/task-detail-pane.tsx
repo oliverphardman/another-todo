@@ -30,7 +30,8 @@ export interface TaskDetailPaneProps {
 }
 
 export function TaskDetailPane({ task, onClose }: TaskDetailPaneProps) {
-	const { store, attachments, reminders } = useContainer();
+	const { store, attachments, reminders, encryption } = useContainer();
+	const encrypted = useObservable(encryption).phase === "on";
 	const reminderState = useObservable(reminders);
 	const confirm = useConfirmDeletion();
 	const files = useObservable(attachments);
@@ -191,39 +192,41 @@ export function TaskDetailPane({ task, onClose }: TaskDetailPaneProps) {
 						/>
 					) : null}
 				</DetailCard>
-				<DetailCard>
-					{files.items.map((file) => (
-						<AttachmentRow
-							key={file.id}
-							file={file}
-							onOpen={() => void Linking.openURL(file.url)}
-							onRemove={async () => {
-								const confirmed = await confirm({
-									title: t("attachment.removeTitle", { name: file.name }),
-									body: t("attachment.removeBody"),
-									confirmLabel: t("attachment.removeConfirm"),
-								});
-								if (confirmed) {
-									void attachments.remove(file.id);
-								}
-							}}
+				{attachments.available && !encrypted ? (
+					<DetailCard>
+						{files.items.map((file) => (
+							<AttachmentRow
+								key={file.id}
+								file={file}
+								onOpen={() => void Linking.openURL(file.url)}
+								onRemove={async () => {
+									const confirmed = await confirm({
+										title: t("attachment.removeTitle", { name: file.name }),
+										body: t("attachment.removeBody"),
+										confirmLabel: t("attachment.removeConfirm"),
+									});
+									if (confirmed) {
+										void attachments.remove(file.id);
+									}
+								}}
+							/>
+						))}
+						<ActionRow
+							glyph="paperclip"
+							label={t("detail.file")}
+							onPress={() => void attachments.add()}
 						/>
-					))}
-					<ActionRow
-						glyph="paperclip"
-						label={t("detail.file")}
-						onPress={() => void attachments.add()}
-					/>
-					{files.error === null ? null : (
-						<AppText
-							tone="secondary"
-							size={12}
-							style={{ paddingHorizontal: 14, paddingBottom: 10 }}
-						>
-							{i18n.text(files.error)}
-						</AppText>
-					)}
-				</DetailCard>
+						{files.error === null ? null : (
+							<AppText
+								tone="secondary"
+								size={12}
+								style={{ paddingHorizontal: 14, paddingBottom: 10 }}
+							>
+								{i18n.text(files.error)}
+							</AppText>
+						)}
+					</DetailCard>
+				) : null}
 				<DetailCard>
 					<TaskNoteField key={task.id} task={task} />
 				</DetailCard>

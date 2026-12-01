@@ -1,6 +1,7 @@
 import type { SoundPlayer } from "../audio/sound-player";
 import { DueDay } from "../domain/due-day";
 import type { Clock, IdGenerator } from "../domain/ports";
+import type { ProviderLinks } from "@atd/core";
 import { Recurrence, type RepeatRule } from "../domain/recurrence";
 import { Task, type TaskChanges } from "../domain/task";
 import { TaskSorter } from "../domain/task-sorter";
@@ -265,19 +266,19 @@ export class TodoStore extends Observable<TodoState> {
 		const copy = TodoList.create(this.ids.next(), copyName, now);
 		const tasks = this.get()
 			.tasks.filter((task) => task.listId === listId)
-			.map(
-				(task) =>
-					new Task({
-						...task.data,
-						id: this.ids.next(),
-						listId: copy.id,
-						createdAt: now,
-						myDay: null,
-						myDayDismissed: null,
-						hasAttachments: false,
-						steps: task.steps.map((step) => ({ ...step, id: this.ids.next() })),
-					}).data,
-			);
+			.map((task) => {
+				const { providers: _providers, ...copied } = task.data;
+				return new Task({
+					...copied,
+					id: this.ids.next(),
+					listId: copy.id,
+					createdAt: now,
+					myDay: null,
+					myDayDismissed: null,
+					hasAttachments: false,
+					steps: task.steps.map((step) => ({ ...step, id: this.ids.next() })),
+				}).data;
+			});
 		this.commit((snapshot) => {
 			let outbox = new Outbox(snapshot.outbox).enqueue({
 				kind: "createList",
@@ -443,8 +444,8 @@ export class TodoStore extends Observable<TodoState> {
 		return task.id;
 	}
 
-	importList(name: string): string {
-		const list = TodoList.create(this.ids.next(), name.trim(), this.clock.now().toISOString());
+	importList(id: string, name: string, providers: ProviderLinks): string {
+		const list = TodoList.create(id, name.trim(), this.clock.now().toISOString()).link(providers);
 		this.commit((snapshot) => ({
 			...snapshot,
 			lists: [...snapshot.lists, list.data],
@@ -455,6 +456,28 @@ export class TodoStore extends Observable<TodoState> {
 			}),
 		}));
 		return list.id;
+	}
+
+	linkTask(taskId: string, providers: ProviderLinks): void {
+		this.updateTask(taskId, { providers });
+	}
+
+	linkList(listId: string, providers: ProviderLinks): void {
+		if (!this.get().lists.some((list) => list.id === listId && list.owned)) {
+			return;
+		}
+		this.commit((snapshot) => ({
+			...snapshot,
+			lists: snapshot.lists.map((data) =>
+				data.id === listId ? new TodoList(data).link(providers).data : data,
+			),
+			outbox: this.enqueue(snapshot, {
+				kind: "linkList",
+				opId: this.ids.next(),
+				listId,
+				providers,
+			}),
+		}));
 	}
 
 	private insertTask(task: Task): void {
@@ -486,6 +509,18 @@ export class TodoStore extends Observable<TodoState> {
 			}),
 		}));
 		return task.id;
+	}
+
+	rewriteContent(): void {
+		for (const group of this.get().groups) {
+			this.renameGroup(group.id, group.name);
+		}
+		for (const list of this.get().lists) {
+			this.renameList(list.id, list.name);
+		}
+		for (const task of this.get().tasks) {
+			this.updateTask(task.id, { title: task.title, note: task.note, steps: task.steps });
+		}
 	}
 
 	rollRepeats(): void {

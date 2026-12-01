@@ -70,6 +70,9 @@ describe("AppConfigReader", () => {
 	it("starts with no enforced server and no external sign-in", () => {
 		expect(AppConfigReader.read({}, undefined, undefined)).toEqual({
 			microsoftClientId: "dbb91251-9be4-4765-8e99-f20806a78f1a",
+			microsoftConfigured: false,
+			googleClientId: "",
+			googleClientSecret: "",
 			scheme: "anothertodo",
 			enforcedServerUrl: null,
 		});
@@ -80,11 +83,36 @@ describe("AppConfigReader", () => {
 			AppConfigReader.read({
 				EXPO_PUBLIC_ENFORCED_SERVER_URL: " https://todo.example.com// ",
 				EXPO_PUBLIC_MICROSOFT_CLIENT_ID: "dev-ms",
+				EXPO_PUBLIC_GOOGLE_CLIENT_ID: "dev-google",
+				EXPO_PUBLIC_GOOGLE_CLIENT_SECRET: "dev-secret",
 			}),
 		).toEqual({
 			microsoftClientId: "dev-ms",
+			microsoftConfigured: true,
+			googleClientId: "dev-google",
+			googleClientSecret: "dev-secret",
 			scheme: "anothertodo",
 			enforcedServerUrl: "https://todo.example.com",
+		});
+	});
+
+	it("prefers the sign-in clients a hosted web app is configured with", () => {
+		expect(
+			AppConfigReader.read(
+				{ EXPO_PUBLIC_GOOGLE_CLIENT_ID: "built" },
+				{
+					serverUrl: "",
+					enforced: false,
+					microsoftClientId: "run-ms",
+					googleClientId: "run-google",
+					googleClientSecret: "run-secret",
+				},
+			),
+		).toMatchObject({
+			microsoftClientId: "run-ms",
+			microsoftConfigured: true,
+			googleClientId: "run-google",
+			googleClientSecret: "run-secret",
 		});
 	});
 
@@ -119,6 +147,9 @@ describe("AppConfigReader", () => {
 			maxUploadBytes: 10485760,
 			defaultSettings: null,
 			presetThemes: true,
+			providerLinks: true,
+			cloudSync: false,
+			encryption: false,
 		} as const;
 		expect(
 			AppConfigReader.compose(build, "https://x", {
@@ -149,6 +180,9 @@ describe("AppConfigReader", () => {
 				maxUploadBytes: 10485760,
 				defaultSettings: null,
 				presetThemes: true,
+				providerLinks: true,
+				cloudSync: false,
+				encryption: false,
 			},
 		);
 		expect(config).toMatchObject({ authUrl: "https://auth.example.com", clientId: "app" });
@@ -164,6 +198,9 @@ describe("AppConfigReader", () => {
 			maxUploadBytes: 10485760,
 			defaultSettings: null,
 			presetThemes: true,
+			providerLinks: true,
+			cloudSync: false,
+			encryption: false,
 		} as const;
 		expect(
 			AppConfigReader.compose(build, "https://todo.example.com/", { ...base, realtimeUrl: null }),

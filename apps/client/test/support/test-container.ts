@@ -1,5 +1,6 @@
-import { createContainer, type Container } from "../../src/container";
-import { FakeMicrosoftAuthorizer } from "./fake-microsoft";
+import { createContainer, type Container, type ContainerOverrides } from "../../src/container";
+import type { CloudAccountGateway } from "../../src/cloud/cloud-account-gateway";
+import { FakeOAuthSignIn, FakeProviderServices } from "./fake-accounts";
 import { NO_MOTION, type Motion } from "../../src/ui/motion";
 import { MemoryKeyValueStore } from "../../src/storage/key-value-store";
 import type { AppConfig } from "../../src/config/app-config";
@@ -23,11 +24,15 @@ import {
 } from "./fakes";
 
 export const TEST_CONFIG: AppConfig = {
+	hosted: true,
 	apiUrl: "https://api.test",
 	authUrl: "https://auth.test",
 	clientId: "client",
 	realtimeUrl: "wss://realtime.test/dev",
 	microsoftClientId: "ms-client",
+	microsoftConfigured: false,
+	googleClientId: "google-client",
+	googleClientSecret: "",
 	scheme: "anothertodo",
 	serverUrl: "https://api.test",
 	authentication: "external",
@@ -36,6 +41,9 @@ export const TEST_CONFIG: AppConfig = {
 	maxUploadBytes: 25 * 1024 * 1024,
 	defaultSettings: null,
 	presetThemes: true,
+	providerLinks: true,
+	cloudSync: false,
+	encryption: false,
 };
 
 export interface TestContainer {
@@ -53,8 +61,8 @@ export interface TestContainer {
 	readonly filePicker: FakeFilePicker;
 	readonly reminderNotifier: FakeReminderNotifier;
 	readonly shareGateway: FakeShareGateway;
-	readonly microsoftAuthorizer: FakeMicrosoftAuthorizer;
-	readonly graphRequests: string[];
+	readonly oauth: FakeOAuthSignIn;
+	readonly services: FakeProviderServices;
 	readonly sockets: FakeSocket[];
 	readonly requests: { method: string; url: string; body: unknown }[];
 	readonly tokenStore: MemoryKeyValueStore;
@@ -67,10 +75,11 @@ export function createTestContainer(
 			status: 200,
 		}),
 	motion: Motion = NO_MOTION,
-	microsoftAvailable = true,
 	overrides: Partial<AppConfig> = {},
 	server?: ServerControls,
 	platform = "web",
+	cloudGateway?: CloudAccountGateway,
+	encrypting: Pick<ContainerOverrides, "encryptionGateway" | "secureRandom"> = {},
 ): TestContainer {
 	const clock = new FixedClock();
 	const connectivity = new ManualConnectivity();
@@ -89,9 +98,8 @@ export function createTestContainer(
 	const requests: TestContainer["requests"] = [];
 	const sockets: FakeSocket[] = [];
 	const shareGateway = new FakeShareGateway();
-	const microsoftAuthorizer = new FakeMicrosoftAuthorizer();
-	microsoftAuthorizer.available = microsoftAvailable;
-	const graphRequests: string[] = [];
+	const oauth = new FakeOAuthSignIn();
+	const services = new FakeProviderServices();
 	const container = createContainer(
 		{ ...TEST_CONFIG, ...overrides },
 		{
@@ -113,11 +121,11 @@ export function createTestContainer(
 			clock,
 			motion,
 			shareGateway,
-			microsoftAuthorizer,
-			graphFetcher: async (url, init) => {
-				graphRequests.push(`${init?.method ?? "GET"} ${url}`);
-				return new Response(JSON.stringify({ value: [] }), { status: 200 });
-			},
+			oauthSignIn: oauth,
+			cloudGateway,
+			encryptionGateway: encrypting.encryptionGateway,
+			secureRandom: encrypting.secureRandom,
+			providerFetcher: services.fetcher,
 			sockets: (url) => {
 				const socket = new FakeSocket(url);
 				sockets.push(socket);
@@ -135,8 +143,8 @@ export function createTestContainer(
 	return {
 		container,
 		shareGateway,
-		microsoftAuthorizer,
-		graphRequests,
+		oauth,
+		services,
 		sockets,
 		clock,
 		connectivity,

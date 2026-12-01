@@ -10,6 +10,7 @@ export interface PublicConfig {
 	readonly signIn: SignIn | null;
 	readonly maxUploadBytes: number;
 	readonly defaultSettings: DefaultSettingsData;
+	readonly cloudSync: boolean;
 }
 
 export class ConfigController {
@@ -18,7 +19,7 @@ export class ConfigController {
 	router(): Router {
 		const router = Router();
 		router.get("/config", (_request, response) => {
-			response.json({ ...this.config, presetThemes: true });
+			response.json({ ...this.config, presetThemes: true, providerLinks: true, encryption: true });
 		});
 		return router;
 	}

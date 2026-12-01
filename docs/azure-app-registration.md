@@ -36,7 +36,7 @@ AZURE_TENANT_ID=common
 PUBLIC_API_URL=https://todo.example.com
 ```
 
-Restart the container. A **Continue with Microsoft** button appears on the sign-in screen.
+Restart the server container. A **Continue with Microsoft** button appears on the sign-in screen.
 
 ## How it works
 
@@ -46,4 +46,6 @@ The first time someone signs in an account is created for them automatically. An
 
 ## Returning to the app
 
-After signing in the server redirects to the app. It only redirects to addresses it knows: `anothertodo://auth/callback` for the iOS, Android, macOS and Windows apps, and `<your address>/auth/callback` for the web app (including every origin in `CORS_ORIGINS`).
+After signing in the server redirects to the app. It only redirects to addresses it knows: `anothertodo://auth/callback` for the iOS, Android, macOS and Windows apps, and `<origin>/auth/callback` for the web app, for the server's own origin and every origin in `CORS_ORIGINS`. Include your web app's address there.
+
+This registration is only for signing in to your ATD Server. Adding Microsoft To Do accounts is described in [accounts.md](accounts.md).

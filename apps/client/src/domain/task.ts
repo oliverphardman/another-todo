@@ -1,4 +1,5 @@
 import { DueDay } from "./due-day";
+import type { ProviderLinks } from "@atd/core";
 import { Recurrence, type RepeatRule } from "./recurrence";
 import type { TaskStepData } from "./task-step";
 
@@ -19,6 +20,7 @@ export interface TaskData {
 	readonly remindAt?: string | null;
 	readonly repeat?: RepeatRule | null;
 	readonly hasAttachments?: boolean;
+	readonly providers?: ProviderLinks;
 	readonly createdAt: string;
 }
 
@@ -35,6 +37,7 @@ export interface TaskChanges {
 	readonly dueDate?: string | null;
 	readonly remindAt?: string | null;
 	readonly repeat?: RepeatRule | null;
+	readonly providers?: ProviderLinks;
 }
 
 export class Task {
@@ -88,6 +91,10 @@ export class Task {
 		return this.data.hasAttachments ?? false;
 	}
 
+	get providers(): ProviderLinks {
+		return this.data.providers ?? {};
+	}
+
 	get stepsCompleted(): number {
 		return this.steps.filter((step) => step.completed).length;
 	}
@@ -114,8 +121,9 @@ export class Task {
 		const due = this.dueDay ?? today;
 		const next = new Recurrence(this.repeat).upcoming(due, today);
 		const series = this.id.replace(/-r\d{8}$/, "").slice(0, 54);
+		const { providers: _providers, ...copied } = this.data;
 		return new Task({
-			...this.data,
+			...copied,
 			id: `${series}-r${next.replaceAll("-", "")}`,
 			completed: false,
 			myDay: null,
@@ -175,6 +183,9 @@ export class Task {
 			...(changes.dueDate !== undefined && { dueDate: changes.dueDate }),
 			...(changes.remindAt !== undefined && { remindAt: changes.remindAt }),
 			...(changes.repeat !== undefined && { repeat: changes.repeat }),
+			...(changes.providers !== undefined && {
+				providers: { ...this.data.providers, ...changes.providers },
+			}),
 		});
 	}
 }

@@ -19,12 +19,13 @@ export class TaskAttachments extends Observable<TaskAttachmentsState> {
 		private readonly gateway: AttachmentGateway,
 		private readonly picker: FilePicker,
 		private readonly maxBytes: number = UNADVERTISED_UPLOAD_BYTES,
+		readonly available = true,
 	) {
 		super(EMPTY);
 	}
 
 	async show(taskId: string | null): Promise<void> {
-		if (taskId === null) {
+		if (taskId === null || !this.available) {
 			this.set(EMPTY);
 			return;
 		}
