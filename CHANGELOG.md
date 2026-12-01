@@ -1,5 +1,34 @@
 # Changelog
 
+## [2.0.0](https://github.com/oliverphardman/another-todo/compare/v1.7.0...v2.0.0) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* decentralized accounts with an optional ATD Server ([#28](https://github.com/oliverphardman/another-todo/issues/28))
+* the server image no longer serves the web app. Docker Compose now runs a server container and a separate web container.
+* **client:** link multiple Microsoft, Todoist and Google accounts
+
+### Features
+
+* **api:** keep connected accounts in step with Cloud Sync ([1446826](https://github.com/oliverphardman/another-todo/commit/1446826726b79c7f0ab9e41ac88576868352d286))
+* **api:** let a user end-to-end encrypt what the server stores ([aa43e91](https://github.com/oliverphardman/another-todo/commit/aa43e9174133af3b0e14001fb714b9d1a5e2823b))
+* call the optional server the ATD Server ([b81b9eb](https://github.com/oliverphardman/another-todo/commit/b81b9eb5c39aa9d367dd591289a5afa6fd6c3883))
+* **client:** add accounts to the server or move them there for Cloud Sync ([4d08ad2](https://github.com/oliverphardman/another-todo/commit/4d08ad2230061e920c9b7eb824e48374dbc40b3c))
+* **client:** link multiple Microsoft, Todoist and Google accounts ([00ae5b4](https://github.com/oliverphardman/another-todo/commit/00ae5b4f1f1280c2fded2ea93a8620766ff14cf6))
+* **client:** work without a server and connect one later ([47a8042](https://github.com/oliverphardman/another-todo/commit/47a8042ea9ca671685f9836f8dd6f52f82689db4))
+* **core:** add a shared package for todo providers and mirroring ([eab3df6](https://github.com/oliverphardman/another-todo/commit/eab3df68024bbadbd3951570456b151f1c20ec96))
+* decentralized accounts with an optional ATD Server ([#28](https://github.com/oliverphardman/another-todo/issues/28)) ([3335c3c](https://github.com/oliverphardman/another-todo/commit/3335c3cca8ee2fbbbca6b527559da38717bdc19a))
+* end-to-end encrypt tasks kept on an ATD Server ([a220fcb](https://github.com/oliverphardman/another-todo/commit/a220fcb22e676e0d0c02d867339023ddae25dc26))
+* ship the ATD Server headless and the web app as its own image ([bec618a](https://github.com/oliverphardman/another-todo/commit/bec618a851a0eb81f80edbde56202e51b49e9fc3))
+
+
+### Fixes
+
+* **client:** ask to sign in when a server is connected after device use ([b86728a](https://github.com/oliverphardman/another-todo/commit/b86728a834be498ff424bbcb9e725d3ab2ab2cc8))
+* **client:** show the whole recovery key, selectable ([8cb4d95](https://github.com/oliverphardman/another-todo/commit/8cb4d958dd064e3ba411a424be313917a93fb0aa))
+* **core:** never write content the hub had to change back to a provider ([d1ee12b](https://github.com/oliverphardman/another-todo/commit/d1ee12b941067252a9f035b02e1b0ed231d681c4))
+
 ## [1.7.0](https://github.com/oliverphardman/another-todo/compare/v1.6.1...v1.7.0) (2026-11-28)
 
 
