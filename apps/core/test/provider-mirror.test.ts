@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { NO_LINKS } from "../src/mirror/link-store";
 import { ProviderMirror } from "../src/mirror/provider-mirror";
 import { ProviderIds } from "../src/provider-ids";
@@ -196,6 +196,35 @@ describe("ProviderMirror", () => {
 		remote.failure = null;
 		await mirror.run();
 		expect(remoteTitles(remote)).toEqual(["Local only"]);
+	});
+
+	it("remembers everything it sent before failing, so nothing is sent twice", async () => {
+		const { hub, remote, mirror, ledger } = device();
+		hub.addTask({ title: "One" });
+		hub.addTask({ title: "Two" });
+		const create = remote.tasks.create.bind(remote.tasks);
+		let calls = 0;
+		remote.tasks.create = async (task) => {
+			if (++calls === 2) {
+				throw new Error("dropped");
+			}
+			return create(task);
+		};
+		await expect(mirror.run()).rejects.toThrow("dropped");
+		expect(Object.keys((await ledger.load(ACCOUNT)).tasks)).toHaveLength(1);
+		await mirror.run();
+		expect(remoteTitles(remote)).toEqual(["One", "Two"]);
+	});
+
+	it("reads the hub's tasks a fixed number of times however many arrive", async () => {
+		const { hub, remote, mirror } = device();
+		for (let count = 0; count < 50; count += 1) {
+			remote.addTask({ title: `Task ${count}` });
+		}
+		const read = vi.spyOn(hub, "tasks");
+		await mirror.run(receiveOnly);
+		expect(read).toHaveBeenCalledTimes(1);
+		expect(hub.storedTasks).toHaveLength(50);
 	});
 
 	it("does not send lists shared by someone else", async () => {

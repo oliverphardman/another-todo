@@ -73,3 +73,50 @@ describe("LocalDatabase", () => {
 		expect(await store.get("atd.snapshot")).toBeNull();
 	});
 });
+
+describe("LocalDatabase under a burst of changes", () => {
+	it("keeps only one copy waiting while storage is busy, and writes the newest", async () => {
+		const written: string[] = [];
+		let release!: () => void;
+		const gate = new Promise<void>((resolve) => (release = resolve));
+		const database = new LocalDatabase({
+			get: async () => null,
+			set: async (_key, value) => {
+				written.push(value);
+				await gate;
+			},
+			remove: async () => undefined,
+		});
+		let last = Promise.resolve();
+		for (let count = 0; count < 500; count += 1) {
+			last = database.apply((snapshot) => ({
+				...snapshot,
+				groups: [{ id: `g${count}` } as never],
+			}));
+			await Promise.resolve();
+		}
+		release();
+		await last;
+		expect(written.length).toBeLessThanOrEqual(2);
+		expect(written.at(-1)).toContain("g499");
+	});
+
+	it("carries on after a failed write", async () => {
+		let failing = true;
+		const written: string[] = [];
+		const database = new LocalDatabase({
+			get: async () => null,
+			set: async (_key, value) => {
+				if (failing) {
+					throw new Error("disk full");
+				}
+				written.push(value);
+			},
+			remove: async () => undefined,
+		});
+		await expect(database.apply((snapshot) => snapshot)).rejects.toThrow("disk full");
+		failing = false;
+		await database.apply((snapshot) => snapshot);
+		expect(written).toHaveLength(1);
+	});
+});

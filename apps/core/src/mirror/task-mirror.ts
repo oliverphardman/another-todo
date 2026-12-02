@@ -28,9 +28,10 @@ export class TaskMirror {
 	async run(synced: SyncedLists, run: MirrorRun): Promise<void> {
 		const remoteTasks = await this.provider.tasks.all();
 		const seen = new Set(remoteTasks.map((task) => task.id));
+		const held = await this.hub.tasks();
 		for (const remote of remoteTasks) {
 			if (synced.has(remote.listId)) {
-				await this.reconcile(remote, synced.get(remote.listId)!, run);
+				await this.reconcile(remote, synced.get(remote.listId)!, held, run);
 			}
 		}
 		await this.settleUnseen(synced, seen, run);
@@ -42,12 +43,14 @@ export class TaskMirror {
 	private async reconcile(
 		remote: RemoteTask,
 		localListId: string | null,
+		tasks: readonly HubTask[],
 		run: MirrorRun,
 	): Promise<void> {
-		const link = run.previous.tasks[remote.id] ?? (await this.adopt(remote, localListId, run));
+		const link =
+			run.previous.tasks[remote.id] ?? (await this.adopt(remote, localListId, tasks, run));
 		if (link === undefined) {
 			if (run.direction.receive) {
-				run.tasks[remote.id] = await this.import(remote, localListId, run);
+				run.holdTask(remote.id, await this.import(remote, localListId, run));
 			}
 			return;
 		}
@@ -56,26 +59,26 @@ export class TaskMirror {
 			if (run.direction.send) {
 				await this.provider.tasks.delete(remote.id);
 			} else {
-				run.tasks[remote.id] = link;
+				run.holdTask(remote.id, link);
 			}
 			return;
 		}
 		await this.link(local, remote.id, run);
-		run.tasks[remote.id] = {
+		run.holdTask(remote.id, {
 			local: local.id,
 			list: remote.listId,
 			...(await this.merge(local, remote, link, run)),
-		};
+		});
 	}
 
 	private async adopt(
 		remote: RemoteTask,
 		localListId: string | null,
+		tasks: readonly HubTask[],
 		run: MirrorRun,
 	): Promise<TaskLink | undefined> {
 		const { providerId } = run;
 		const derived = ProviderIds.derive(providerId, "task", remote.id);
-		const tasks = await this.hub.tasks();
 		const known = tasks.find((task) => task.links[providerId] === remote.id || task.id === derived);
 		if (known !== undefined) {
 			return { local: known.id, list: remote.listId, base: "", mine: "" };
@@ -163,13 +166,13 @@ export class TaskMirror {
 			}
 			const local = await this.hub.task(link.local);
 			if (listSynced && this.agedOut(link, local)) {
-				run.tasks[remoteId] = link;
+				run.holdTask(remoteId, link);
 			} else if (listSynced && run.direction.receive) {
 				if (local !== undefined) {
 					await this.hub.deleteTask(link.local);
 				}
 			} else if (listSynced ? local !== undefined : link.list !== null && link.list in run.lists) {
-				run.tasks[remoteId] = link;
+				run.holdTask(remoteId, link);
 			}
 		}
 	}
@@ -190,13 +193,14 @@ export class TaskMirror {
 			const list = remoteLists.get(local.listId)!;
 			const remoteId = await this.provider.tasks.create({ ...local, listId: list });
 			const sent = this.content.snapshot(local);
-			run.tasks[remoteId] = {
+			run.holdTask(remoteId, {
 				local: local.id,
 				list,
 				base: sent,
 				mine: sent,
 				done: local.completed,
-			};
+			});
+			await run.checkpoint();
 			await this.link(local, remoteId, run);
 		}
 	}

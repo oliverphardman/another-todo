@@ -28,6 +28,7 @@ export const EMPTY_SNAPSHOT: Snapshot = {
 
 export class LocalDatabase extends Observable<Snapshot> {
 	private writes: Promise<void> = Promise.resolve();
+	private waiting: Promise<void> | null = null;
 
 	constructor(private readonly store: KeyValueStore) {
 		super(EMPTY_SNAPSHOT);
@@ -50,14 +51,21 @@ export class LocalDatabase extends Observable<Snapshot> {
 
 	apply(mutation: (snapshot: Snapshot) => Snapshot): Promise<void> {
 		this.set(mutation(this.get()));
-		const serialized = JSON.stringify(this.get());
-		this.writes = this.writes.then(() => this.store.set(STORAGE_KEY, serialized));
-		return this.writes;
+		this.waiting ??= this.queue(() => {
+			this.waiting = null;
+			return this.store.set(STORAGE_KEY, JSON.stringify(this.get()));
+		});
+		return this.waiting;
 	}
 
 	async clear(): Promise<void> {
 		this.set(EMPTY_SNAPSHOT);
-		this.writes = this.writes.then(() => this.store.remove(STORAGE_KEY));
-		await this.writes;
+		this.waiting = null;
+		await this.queue(() => this.store.remove(STORAGE_KEY));
+	}
+
+	private queue(write: () => Promise<void>): Promise<void> {
+		this.writes = this.writes.catch(() => undefined).then(write);
+		return this.writes;
 	}
 }

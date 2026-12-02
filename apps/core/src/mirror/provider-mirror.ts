@@ -20,7 +20,9 @@ export class ProviderMirror {
 
 	async run(direction: SyncDirection = BOTH_WAYS): Promise<void> {
 		const providerId = await this.provider.identify();
-		const run = new MirrorRun(providerId, direction, await this.ledger.load(providerId));
+		const run = new MirrorRun(providerId, direction, await this.ledger.load(providerId), (links) =>
+			this.ledger.save(providerId, links),
+		);
 		await this.tasks.run(await this.lists.run(run), run);
 		await this.ledger.save(providerId, { lists: run.lists, tasks: run.tasks });
 	}

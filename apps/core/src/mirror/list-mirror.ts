@@ -32,7 +32,7 @@ export class ListMirror {
 		const link = run.previous.lists[remote.id] ?? (await this.adopt(remote, run));
 		if (link === undefined) {
 			if (run.direction.receive) {
-				run.lists[remote.id] = await this.import(remote, run);
+				run.holdList(remote.id, await this.import(remote, run));
 			}
 			return;
 		}
@@ -41,12 +41,12 @@ export class ListMirror {
 			if (run.direction.send) {
 				await this.provider.lists.delete(remote.id);
 			} else {
-				run.lists[remote.id] = link;
+				run.holdList(remote.id, link);
 			}
 			return;
 		}
 		await this.link(local, remote.id, run);
-		run.lists[remote.id] = await this.mergeName(local, remote, link, run);
+		run.holdList(remote.id, await this.mergeName(local, remote, link, run));
 	}
 
 	private async adopt(remote: RemoteList, run: MirrorRun): Promise<ListLink | undefined> {
@@ -110,7 +110,7 @@ export class ListMirror {
 			if (run.direction.receive) {
 				await this.hub.deleteList(link.local);
 			} else if ((await this.hub.list(link.local)) !== undefined) {
-				run.lists[remoteId] = link;
+				run.holdList(remoteId, link);
 			}
 		}
 	}
@@ -122,7 +122,8 @@ export class ListMirror {
 		const created: string[] = [];
 		for (const local of unsent) {
 			const remoteId = await this.provider.lists.create(local.name);
-			run.lists[remoteId] = { local: local.id, base: local.name, mine: local.name };
+			run.holdList(remoteId, { local: local.id, base: local.name, mine: local.name });
+			await run.checkpoint();
 			await this.link(local, remoteId, run);
 			created.push(remoteId);
 		}
