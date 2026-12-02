@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.0](https://github.com/oliverphardman/another-todo/compare/v2.0.0...v2.1.0) (2026-12-02)
+
+
+### Features
+
+* **client:** list accounts in settings with per-account sync interval and sync now ([225bb39](https://github.com/oliverphardman/another-todo/commit/225bb3903efa8c9aa08a5928bc554ce063b08ec5))
+
 ## [2.0.0](https://github.com/oliverphardman/another-todo/compare/v1.7.0...v2.0.0) (2026-12-01)
 
 
