@@ -73,6 +73,10 @@ Every task, list and group carries a `providers` map: a provider id (a UUID that
 4. A list with the same name, or a task with the same content in the same list, that has no id for this provider is adopted. This merges what two services, or two devices without a server, both have.
 5. A local item that has an id for the provider is never created there again.
 
+### Backup: the id stored on Microsoft tasks
+
+A task sent to Microsoft To Do carries its Another To Do id in a `linkedResources` entry (application name `Another To Do`), set in the request that creates it. It is read only when neither the ledger, the `providers` map nor a derived id knows the remote task, and it is tried before matching by content. The provider wins any difference, except that a task whose steps were only partly created gets the rest sent. Microsoft To Do may show the entry on the task.
+
 Copies can still happen if two devices send the same new item before either has the other's link, or if identical items differ in a field one service does not store.
 
 ## Errors
@@ -83,7 +87,7 @@ Copies can still happen if two devices send the same new item before either has 
 | `ProviderRejectedError`    | Will never succeed | Drop it, count it and tell the person |
 | `AuthRequiredError`        | Sign-in is needed  | Keep it and ask for sign-in           |
 
-A mirror run stops at the first error, saves no ledger changes and tries again.
+A mirror run stops at the first error and tries again. Of that run, the ledger keeps only what had been recorded when it last created an item on the provider.
 
 ## Adding a provider
 

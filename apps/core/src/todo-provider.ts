@@ -20,6 +20,7 @@ export type RemoteTaskChanges = Partial<TaskContentData>;
 
 export interface NewRemoteTask extends TaskContentData {
 	readonly listId: string | null;
+	readonly origin?: string;
 }
 
 export interface RemoteTask extends NewRemoteTask {

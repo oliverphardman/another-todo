@@ -16,8 +16,12 @@ Mirror -> Provider : lists.all(), then tasks.all()
 loop each remote list, then each remote task
   alt in the ledger
     Mirror -> Mirror : merge against the last agreed content
-  else a local item has providers[UUID] = remote id,\nthe id derived from it, or the same content
+  else a local item has providers[UUID] = remote id,\nthe id derived from it
     Mirror -> Mirror : adopt it (no base, so the provider wins)
+  else a Microsoft task carries a local task's id (backup)
+    Mirror -> Mirror : adopt it
+  else a local item has the same content
+    Mirror -> Mirror : adopt it
   else unknown
     Mirror -> Store : import under an id derived from\nprovider UUID + remote id
   end

@@ -227,6 +227,52 @@ describe("ProviderMirror", () => {
 		expect(hub.storedTasks).toHaveLength(50);
 	});
 
+	it("recognizes a task it sent by the id stored on it when every other record is gone", async () => {
+		const { hub, remote, mirror } = device();
+		const sent = hub.addTask({ title: "Mine" });
+		await mirror.run();
+		expect(remote.storedTasks[0]!.origin).toBe(sent.id);
+		remote.editTask(remote.storedTasks[0]!.id, { title: "Renamed there" });
+		const fresh = new InMemoryHub();
+		fresh.addTask({ id: sent.id, title: "Mine" });
+		await device(remote, fresh).mirror.run();
+		expect(remoteTitles(remote)).toEqual(["Renamed there"]);
+		expect(fresh.storedTasks.map((task) => task.title)).toEqual(["Renamed there"]);
+	});
+
+	it("finishes the steps of a task whose creation was interrupted", async () => {
+		const { hub, remote, mirror } = device();
+		const steps = [
+			{ title: "First", completed: false },
+			{ title: "Second", completed: false },
+		];
+		const local = hub.addTask({ title: "Stepped", steps });
+		remote.addTask({ title: "Stepped", steps: steps.slice(0, 1), origin: local.id });
+		await mirror.run();
+		expect(hub.storedTasks.map((task) => task.steps)).toEqual([steps]);
+		expect(remote.storedTasks.map((task) => task.steps)).toEqual([steps]);
+	});
+
+	it("keeps unfinished steps untouched on both sides when it may only receive", async () => {
+		const { hub, remote, mirror } = device();
+		const steps = [{ title: "First", completed: false }];
+		const local = hub.addTask({ title: "Stepped", steps });
+		remote.addTask({ title: "Stepped", origin: local.id });
+		await mirror.run(receiveOnly);
+		expect(hub.storedTasks.map((task) => task.steps)).toEqual([steps]);
+		expect(remote.storedTasks.map((task) => task.steps)).toEqual([[]]);
+	});
+
+	it("trusts its own records over the id stored on a task", async () => {
+		const { hub, remote, mirror } = device();
+		const first = hub.addTask({ title: "First" });
+		await mirror.run();
+		remote.addTask({ title: "Copy made there", origin: first.id });
+		await mirror.run();
+		expect(hub.storedTasks.map((task) => task.title).sort()).toEqual(["Copy made there", "First"]);
+		expect(remoteTitles(remote)).toEqual(["Copy made there", "First"]);
+	});
+
 	it("does not send lists shared by someone else", async () => {
 		const { hub, remote, mirror } = device();
 		hub.addList("Theirs", { owned: false });

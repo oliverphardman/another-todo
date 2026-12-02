@@ -83,6 +83,15 @@ export class TaskMirror {
 		if (known !== undefined) {
 			return { local: known.id, list: remote.listId, base: "", mine: "" };
 		}
+		const sender = tasks.find(
+			(task) =>
+				task.id === remote.origin &&
+				!run.claimsTask(task.id) &&
+				task.links[providerId] === undefined,
+		);
+		if (sender !== undefined) {
+			return this.resumed(sender, remote);
+		}
 		const wanted = this.content.snapshot(remote);
 		const twin = tasks.find(
 			(task) =>
@@ -92,6 +101,15 @@ export class TaskMirror {
 				this.content.snapshot(task) === wanted,
 		);
 		return twin && { local: twin.id, list: remote.listId, base: wanted, mine: wanted };
+	}
+
+	private resumed(local: HubTask, remote: RemoteTask): TaskLink {
+		const sent = remote.steps.length;
+		const theirs = this.content.snapshot(remote);
+		const unfinished =
+			sent < local.steps.length &&
+			this.content.snapshot({ ...local, steps: local.steps.slice(0, sent) }) === theirs;
+		return { local: local.id, list: remote.listId, base: unfinished ? theirs : "", mine: "" };
 	}
 
 	private async import(
@@ -191,7 +209,11 @@ export class TaskMirror {
 		);
 		for (const local of unsent) {
 			const list = remoteLists.get(local.listId)!;
-			const remoteId = await this.provider.tasks.create({ ...local, listId: list });
+			const remoteId = await this.provider.tasks.create({
+				...local,
+				listId: list,
+				origin: local.id,
+			});
 			const sent = this.content.snapshot(local);
 			run.holdTask(remoteId, {
 				local: local.id,

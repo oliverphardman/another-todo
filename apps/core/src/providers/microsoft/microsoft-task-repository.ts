@@ -16,6 +16,13 @@ interface GraphChecklistItem {
 	readonly isChecked: boolean;
 }
 
+const APPLICATION = "Another To Do";
+
+interface GraphLinkedResource {
+	readonly applicationName?: string | null;
+	readonly externalId?: string | null;
+}
+
 interface GraphTask {
 	readonly id: string;
 	readonly title: string;
@@ -25,6 +32,7 @@ interface GraphTask {
 	readonly dueDateTime?: { readonly dateTime: string } | null;
 	readonly body?: { readonly content?: string } | null;
 	readonly checklistItems?: readonly GraphChecklistItem[];
+	readonly linkedResources?: readonly GraphLinkedResource[];
 }
 
 export class MicrosoftTaskRepository implements TaskRepository {
@@ -38,7 +46,7 @@ export class MicrosoftTaskRepository implements TaskRepository {
 		const tasks: RemoteTask[] = [];
 		for (const listId of await this.lists.ids()) {
 			const found = await this.client.pages<GraphTask>(
-				`${MicrosoftListRepository.path(listId)}/tasks?$expand=checklistItems`,
+				`${MicrosoftListRepository.path(listId)}/tasks?$expand=checklistItems,linkedResources`,
 			);
 			tasks.push(
 				...found.map((task) =>
@@ -54,7 +62,7 @@ export class MicrosoftTaskRepository implements TaskRepository {
 		const created = await this.client.send<GraphTask>(
 			"POST",
 			`${MicrosoftListRepository.path(listId)}/tasks`,
-			MicrosoftTaskRepository.toBody(task),
+			{ ...MicrosoftTaskRepository.toBody(task), ...MicrosoftTaskRepository.stamp(task.origin) },
 		);
 		const id = new ListTaskId(listId, created.id);
 		await this.createSteps(id, task.steps);
@@ -104,6 +112,24 @@ export class MicrosoftTaskRepository implements TaskRepository {
 		return { title: item.displayName, completed: item.isChecked };
 	}
 
+	private static stamp(origin: string | undefined): Record<string, unknown> {
+		if (origin === undefined) {
+			return {};
+		}
+		return {
+			linkedResources: [
+				{ applicationName: APPLICATION, displayName: APPLICATION, externalId: origin },
+			],
+		};
+	}
+
+	private static origin(task: GraphTask): { origin?: string } {
+		const stamped = task.linkedResources?.find(
+			(resource) => resource.applicationName === APPLICATION,
+		)?.externalId;
+		return stamped ? { origin: stamped } : {};
+	}
+
 	private static toTask(task: GraphTask, listId: string, localListId: string | null): RemoteTask {
 		return {
 			id: new ListTaskId(listId, task.id).toString(),
@@ -115,6 +141,7 @@ export class MicrosoftTaskRepository implements TaskRepository {
 			note: task.body?.content ?? "",
 			steps: (task.checklistItems ?? []).map(MicrosoftTaskRepository.toStep),
 			createdAt: task.createdDateTime ?? "",
+			...MicrosoftTaskRepository.origin(task),
 		};
 	}
 

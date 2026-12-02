@@ -109,6 +109,26 @@ describe("MicrosoftTodoProvider", () => {
 		]);
 	});
 
+	it("stores the sender's id on a new task and reads it back", async () => {
+		const { instance, calls, server } = served();
+		await instance.tasks.create(newTask({ title: "Stamped", origin: "local-1" }));
+		const post = calls.find((call) => call.method === "POST")!;
+		expect(post.body).toMatchObject({
+			linkedResources: [
+				{ applicationName: "Another To Do", displayName: "Another To Do", externalId: "local-1" },
+			],
+		});
+		server.lists[0]!.tasks.push({
+			id: "other",
+			title: "Someone else's link",
+			linkedResources: [{ applicationName: "Mail", externalId: "message-1" }],
+		});
+		expect((await instance.tasks.all()).map((task) => task.origin)).toEqual(["local-1", undefined]);
+		expect(calls.some((call) => call.url.includes("$expand=checklistItems,linkedResources"))).toBe(
+			true,
+		);
+	});
+
 	it("creates tasks straight away once lists are known, including in new lists", async () => {
 		const { instance, server } = served();
 		await instance.identify();

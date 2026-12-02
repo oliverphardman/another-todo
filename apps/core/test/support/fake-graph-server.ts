@@ -16,6 +16,7 @@ export interface GraphStoredTask {
 	dueDateTime?: { dateTime: string } | null;
 	body?: { content: string };
 	checklistItems?: Item[];
+	linkedResources?: { applicationName?: string; externalId?: string }[];
 }
 
 interface StoredList {

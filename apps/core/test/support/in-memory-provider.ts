@@ -124,6 +124,7 @@ export class InMemoryProvider implements TodoProvider {
 		return {
 			...newTask({ listId: task.listId, title: task.title }),
 			...Object.fromEntries(this.taskFields.map((field) => [field, task[field] ?? blank[field]])),
+			...(task.origin !== undefined && { origin: task.origin }),
 		};
 	}
 
