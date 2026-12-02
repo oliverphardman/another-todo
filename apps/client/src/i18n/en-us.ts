@@ -328,6 +328,12 @@ export const EN_US = {
 	"accounts.send": "Send tasks and updates to {name}",
 	"accounts.add": "Add {name}",
 	"accounts.remove": "Remove {name}",
+	"accounts.list": "Accounts",
+	"accounts.empty": "No accounts yet. Use the plus button to add one.",
+	"accounts.addAccount": "Add an account",
+	"accounts.removeAccount": "Remove selected account",
+	"accounts.syncNow": "Sync now",
+	"accounts.syncing": "Syncing",
 	"accounts.numbered": "{name} ({number})",
 	"accounts.removeTitle": "Remove {name}?",
 	"accounts.removeBody":

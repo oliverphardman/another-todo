@@ -63,7 +63,10 @@ describe("Android back", () => {
 			});
 		};
 		await press("Settings");
-		await press("Add Todoist");
+		await press("Add an account");
+		await act(async () => {
+			fireEvent.click(screen.getByLabelText("Add Todoist", { selector: "[role=menuitem]" }));
+		});
 		expect(back()).toBe(true);
 		expect(screen.queryByLabelText("API token")).toBeNull();
 		expect(screen.getByRole("dialog", { name: "Settings" })).toBeTruthy();

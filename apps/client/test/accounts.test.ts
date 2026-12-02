@@ -162,10 +162,12 @@ describe("AccountRegistry", () => {
 				{ id: "b", kind: "google", receive: 1, send: true },
 				{ id: "c", kind: "google", receive: true },
 				{ id: "d", kind: "google", receive: true, send: true },
+				{ id: "e", kind: "google", receive: true, send: true, intervalMinutes: "soon" },
+				{ id: "f", kind: "google", receive: true, send: true, intervalMinutes: 7 },
 			]),
 		);
 		await registry.load();
-		expect(registry.get().map((account) => account.id)).toEqual(["d"]);
+		expect(registry.get().map((account) => account.id)).toEqual(["d", "f"]);
 		await data.set("atd.accounts", "{}");
 		await registry.load();
 		expect(registry.get()).toEqual([]);
@@ -571,6 +573,54 @@ describe("AccountSync", () => {
 		await accounts.disconnect(id);
 		expect(await data.get(`atd.links.${id}`)).toBeNull();
 		expect(registry.get()).toEqual([]);
+	});
+
+	it("gives each account its own schedule, and drops it with the account", async () => {
+		vi.useFakeTimers();
+		const { accounts, refresh, registry } = setup();
+		await accounts.connect("todoist", "token");
+		await accounts.connect("google");
+		const [first, second] = registry.get();
+		await registry.change(first!.id, { intervalMinutes: 10 });
+		accounts.start();
+		await vi.advanceTimersByTimeAsync(0);
+		refresh.mockClear();
+		await vi.advanceTimersByTimeAsync(2 * 60_000);
+		expect(refresh).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(8 * 60_000);
+		const afterTen = refresh.mock.calls.length;
+		expect(afterTen).toBeGreaterThan(5);
+		await accounts.disconnect(second!.id);
+		await vi.advanceTimersByTimeAsync(0);
+		refresh.mockClear();
+		await vi.advanceTimersByTimeAsync(10 * 60_000);
+		expect(refresh).toHaveBeenCalledTimes(1);
+		accounts.stop();
+	});
+
+	it("syncs only the account asked for, and skips one removed while waiting", async () => {
+		const { accounts, services, registry } = setup();
+		await accounts.connect("todoist", "token");
+		await accounts.connect("google");
+		const [todoist, google] = registry.get();
+		services.requests.length = 0;
+		await accounts.syncNow(google!.id);
+		expect(services.requests.some((call) => call.includes("api.todoist"))).toBe(false);
+		expect(services.requests.some((call) => call.includes("tasks.googleapis"))).toBe(true);
+		const running = accounts.syncNow(todoist!.id);
+		await registry.remove(todoist!.id);
+		await running;
+		expect(accounts.get()[google!.id]).toBe("idle");
+	});
+
+	it("marks an account as syncing as soon as it is queued", async () => {
+		const { accounts, registry } = setup();
+		await accounts.connect("todoist", "token");
+		const { id } = registry.get()[0]!;
+		const running = accounts.syncNow(id);
+		expect(accounts.get()[id]).toBe("syncing");
+		await running;
+		expect(accounts.get()[id]).toBe("idle");
 	});
 
 	it("syncs on a schedule, on changes and on reconnecting until stopped", async () => {

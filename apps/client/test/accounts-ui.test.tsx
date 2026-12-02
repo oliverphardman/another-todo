@@ -30,6 +30,11 @@ async function openSettings() {
 
 const checked = (element: HTMLElement) => element.getAttribute("aria-checked");
 
+async function addAccount(settings: ReturnType<typeof within>, name: string) {
+	await press(settings.getByLabelText("Add an account"));
+	await press(settings.getByLabelText(`Add ${name}`, { selector: "[role=menuitem]" }));
+}
+
 const tokenField = () => screen.getByLabelText("API token") as HTMLInputElement;
 
 describe("accounts in settings", () => {
@@ -37,20 +42,20 @@ describe("accounts in settings", () => {
 		const app = await start();
 		const settings = await openSettings();
 		expect(settings.queryByLabelText("Minutes between syncs")).toBeNull();
-		await press(settings.getByLabelText("Add Todoist"));
+		await addAccount(settings, "Todoist");
 		await press(screen.getByLabelText("Connect"));
 		fireEvent.keyDown(window, { key: "Enter" });
 		expect(app.container.registry.get()).toEqual([]);
 		fireEvent.change(tokenField(), { target: { value: "secret" } });
 		await press(screen.getByLabelText("Connect"));
-		await vi.waitFor(() => expect(settings.getByLabelText("Remove Todoist")).toBeTruthy());
+		await vi.waitFor(() => expect(settings.getByLabelText("Todoist")).toBeTruthy());
 		expect(screen.queryByLabelText("API token")).toBeNull();
 	});
 
 	it("submits or dismisses the token prompt from the keyboard, button or backdrop", async () => {
 		const app = await start();
 		const settings = await openSettings();
-		const open = () => press(settings.getByLabelText("Add Todoist"));
+		const open = () => addAccount(settings, "Todoist");
 		await open();
 		await press(screen.getByLabelText("Close without adding"));
 		expect(screen.queryByLabelText("API token")).toBeNull();
@@ -72,7 +77,7 @@ describe("accounts in settings", () => {
 		const app = await start();
 		app.services.status = 401;
 		const settings = await openSettings();
-		await press(settings.getByLabelText("Add Todoist"));
+		await addAccount(settings, "Todoist");
 		fireEvent.change(tokenField(), { target: { value: "wrong" } });
 		await press(screen.getByLabelText("Connect"));
 		await vi.waitFor(() =>
@@ -85,12 +90,14 @@ describe("accounts in settings", () => {
 	it("numbers accounts of one kind and steers each on its own", async () => {
 		const app = await start();
 		const settings = await openSettings();
-		await press(settings.getByLabelText("Add Google Tasks"));
-		await press(settings.getByLabelText("Add Google Tasks"));
-		await vi.waitFor(() => expect(settings.getByLabelText("Remove Google Tasks (2)")).toBeTruthy());
+		await addAccount(settings, "Google Tasks");
+		await addAccount(settings, "Google Tasks");
+		await vi.waitFor(() => expect(settings.getByLabelText("Google Tasks (2)")).toBeTruthy());
 		const send = () => settings.getByLabelText("Send tasks and updates to Google Tasks (1)");
 		await press(send());
+		await press(settings.getByLabelText("Google Tasks (2)"));
 		await press(settings.getByLabelText("Receive tasks and updates from Google Tasks (2)"));
+		await press(settings.getByLabelText("Google Tasks (1)"));
 		await vi.waitFor(() => expect(checked(send())).toBe("false"));
 		expect(
 			app.container.registry.get().map(({ receive, send: sends }) => [receive, sends]),
@@ -100,36 +107,77 @@ describe("accounts in settings", () => {
 		]);
 	});
 
-	it("takes a whole number of minutes between syncs", async () => {
+	it("takes a whole number of minutes between syncs, separately for each account", async () => {
 		const app = await start();
 		const settings = await openSettings();
-		await press(settings.getByLabelText("Add Google Tasks"));
-		await vi.waitFor(() => settings.getByLabelText("Minutes between syncs"));
-		const field = settings.getByLabelText("Minutes between syncs") as HTMLInputElement;
+		await addAccount(settings, "Google Tasks");
+		await addAccount(settings, "Google Tasks");
+		await vi.waitFor(() => expect(app.container.registry.get()).toHaveLength(2));
+		const field = () => settings.getByLabelText("Minutes between syncs") as HTMLInputElement;
 		const enter = (value: string) => {
-			fireEvent.change(field, { target: { value } });
-			fireEvent.keyDown(field, { key: "Enter" });
+			fireEvent.change(field(), { target: { value } });
+			fireEvent.keyDown(field(), { key: "Enter" });
 		};
+		expect(field().value).toBe("2");
 		enter("1x5");
-		expect(app.container.settings.get().sync.intervalMinutes).toBe(15);
+		await vi.waitFor(() =>
+			expect(app.container.registry.get().map((account) => account.intervalMinutes)).toEqual([
+				15,
+				undefined,
+			]),
+		);
 		enter("");
-		expect(field.value).toBe("15");
-		fireEvent.change(field, { target: { value: "0" } });
-		fireEvent.blur(field);
-		expect(field.value).toBe("1");
+		expect(field().value).toBe("15");
+		fireEvent.change(field(), { target: { value: "0" } });
+		fireEvent.blur(field());
+		await vi.waitFor(() => expect(field().value).toBe("1"));
 		enter("99999");
-		expect(field.value).toBe("1440");
+		await vi.waitFor(() => expect(field().value).toBe("1440"));
+		await press(settings.getByLabelText("Google Tasks (2)"));
+		expect(field().value).toBe("2");
+	});
+
+	it("syncs one account on request and shows Syncing with a spinner while it runs", async () => {
+		const app = await start();
+		const settings = await openSettings();
+		await addAccount(settings, "Google Tasks");
+		await vi.waitFor(() => settings.getByLabelText("Sync now"));
+		expect(settings.queryByRole("progressbar")).toBeNull();
+		let release!: () => void;
+		app.services.hold(new Promise<void>((resolve) => (release = resolve)));
+		await press(settings.getByLabelText("Sync now"));
+		await vi.waitFor(() => settings.getByLabelText("Syncing"));
+		expect(settings.getByLabelText("Syncing").getAttribute("aria-disabled")).toBe("true");
+		expect(settings.getByRole("progressbar")).toBeTruthy();
+		release();
+		await vi.waitFor(() => settings.getByLabelText("Sync now"));
+		expect(settings.queryByRole("progressbar")).toBeNull();
+	});
+
+	it("starts with an empty list and a minus button that does nothing", async () => {
+		const app = await start();
+		const settings = await openSettings();
+		settings.getByText("No accounts yet. Use the plus button to add one.");
+		expect(settings.getByLabelText("Remove selected account").getAttribute("aria-disabled")).toBe(
+			"true",
+		);
+		await press(settings.getByLabelText("Remove selected account"));
+		expect(app.container.registry.get()).toEqual([]);
+		await press(settings.getByLabelText("Add an account"));
+		expect(settings.getAllByRole("menuitem").length).toBeGreaterThan(1);
+		await press(settings.getByLabelText("Add an account"));
+		expect(settings.queryByRole("menu")).toBeNull();
 	});
 
 	it("removes an account only after asking", async () => {
 		const app = await start();
 		const settings = await openSettings();
-		await press(settings.getByLabelText("Add Google Tasks"));
-		await vi.waitFor(() => settings.getByLabelText("Remove Google Tasks"));
-		await press(settings.getByLabelText("Remove Google Tasks"));
+		await addAccount(settings, "Google Tasks");
+		await vi.waitFor(() => settings.getByLabelText("Google Tasks"));
+		await press(settings.getByLabelText("Remove selected account"));
 		await press(screen.getByLabelText("Cancel"));
 		expect(app.container.registry.get()).toHaveLength(1);
-		await press(settings.getByLabelText("Remove Google Tasks"));
+		await press(settings.getByLabelText("Remove selected account"));
 		await press(screen.getByLabelText("Remove account"));
 		await vi.waitFor(() => expect(app.container.registry.get()).toEqual([]));
 	});
@@ -137,7 +185,7 @@ describe("accounts in settings", () => {
 	it("shows why an account is not syncing", async () => {
 		const app = await start();
 		const settings = await openSettings();
-		await press(settings.getByLabelText("Add Google Tasks"));
+		await addAccount(settings, "Google Tasks");
 		await vi.waitFor(() => expect(app.container.registry.get()).toHaveLength(1));
 		app.services.status = 401;
 		await act(() => app.container.accounts.syncNow());
@@ -149,6 +197,7 @@ describe("accounts in settings", () => {
 	it("explains which accounts cannot be added here", async () => {
 		await start({ config: { googleClientId: "" } });
 		const settings = await openSettings();
+		await press(settings.getByLabelText("Add an account"));
 		expect(settings.queryByLabelText("Add Google Tasks")).toBeNull();
 		expect(
 			settings.getByText(
@@ -168,7 +217,7 @@ describe("accounts in settings", () => {
 	it("accepts the token with Enter outside the field", async () => {
 		const app = await start();
 		const settings = await openSettings();
-		await press(settings.getByLabelText("Add Todoist"));
+		await addAccount(settings, "Todoist");
 		fireEvent.change(tokenField(), { target: { value: "secret" } });
 		await act(async () => {
 			fireEvent.keyDown(window, { key: "Enter" });

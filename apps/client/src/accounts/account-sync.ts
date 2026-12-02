@@ -39,11 +39,17 @@ export interface AccountSyncDependencies {
 
 const MINUTE_MS = 60_000;
 
+interface Timer {
+	readonly minutes: number;
+	readonly handle: ReturnType<typeof setInterval>;
+}
+
 export class AccountSync extends Observable<AccountStatuses> {
 	private readonly mirrors = new Map<string, ProviderMirror>();
-	private timer: ReturnType<typeof setInterval> | undefined;
+	private readonly timers = new Map<string, Timer>();
+	private readonly queued = new Set<string>();
+	private readonly known = new Map<string, string>();
 	private running: Promise<void> | null = null;
-	private rerun = false;
 	private unwatch: (() => void)[] = [];
 
 	constructor(private readonly dependencies: AccountSyncDependencies) {
@@ -57,24 +63,33 @@ export class AccountSync extends Observable<AccountStatuses> {
 	start(): void {
 		this.stop();
 		const { registry, settings, connectivity } = this.dependencies;
-		let interval = settings.get().sync.intervalMinutes;
-		this.schedule(interval);
+		this.known.clear();
+		this.reschedule();
 		this.unwatch = [
-			registry.subscribe(() => void this.syncNow()),
-			connectivity.subscribe(() => void this.syncNow()),
-			settings.subscribe(() => {
-				const next = settings.get().sync.intervalMinutes;
-				if (next !== interval) {
-					interval = next;
-					this.schedule(next);
+			registry.subscribe(() => {
+				this.reschedule();
+				for (const account of registry.get()) {
+					const state = `${account.receive}:${account.send}`;
+					if (this.known.get(account.id) !== state) {
+						this.known.set(account.id, state);
+						void this.syncNow(account.id);
+					}
 				}
 			}),
+			connectivity.subscribe(() => void this.syncNow()),
+			settings.subscribe(() => this.reschedule()),
 		];
+		for (const account of registry.get()) {
+			this.known.set(account.id, `${account.receive}:${account.send}`);
+		}
 		void this.syncNow();
 	}
 
 	stop(): void {
-		clearInterval(this.timer);
+		for (const { handle } of this.timers.values()) {
+			clearInterval(handle);
+		}
+		this.timers.clear();
 		for (const unwatch of this.unwatch.splice(0)) {
 			unwatch();
 		}
@@ -119,38 +134,44 @@ export class AccountSync extends Observable<AccountStatuses> {
 		await this.dependencies.registry.remove(accountId);
 	}
 
-	syncNow(): Promise<void> {
-		if (this.running !== null) {
-			this.rerun = true;
-			return this.running;
+	syncNow(accountId?: string): Promise<void> {
+		const { registry, connectivity } = this.dependencies;
+		if (connectivity.isOnline()) {
+			for (const account of registry.get()) {
+				if (
+					(accountId === undefined || account.id === accountId) &&
+					(account.receive || account.send)
+				) {
+					this.queued.add(account.id);
+					this.mark(account.id, "syncing");
+				}
+			}
 		}
-		this.running = this.run().finally(() => {
-			this.running = null;
-		});
-		return this.running;
+		if (this.running === null && this.queued.size > 0) {
+			this.running = this.drain().finally(() => {
+				this.running = null;
+			});
+		}
+		return this.running ?? Promise.resolve();
 	}
 
-	private async run(): Promise<void> {
-		do {
-			this.rerun = false;
-			await this.runOnce();
-		} while (this.rerun);
-	}
-
-	private async runOnce(): Promise<void> {
-		const { registry, connectivity, refresh } = this.dependencies;
-		const active = registry.get().filter((account) => account.receive || account.send);
-		if (active.length === 0 || !connectivity.isOnline()) {
-			return;
-		}
-		await refresh();
-		for (const account of active) {
-			this.mark(account.id, "syncing");
-			try {
-				await (await this.mirror(account)).run(account);
-				this.mark(account.id, "idle");
-			} catch (error) {
-				this.mark(account.id, error instanceof AuthRequiredError ? "signInRequired" : "failed");
+	private async drain(): Promise<void> {
+		const { registry, refresh } = this.dependencies;
+		while (this.queued.size > 0) {
+			const batch = [...this.queued];
+			this.queued.clear();
+			await refresh();
+			for (const id of batch) {
+				const account = registry.get().find((candidate) => candidate.id === id);
+				if (account === undefined) {
+					continue;
+				}
+				try {
+					await (await this.mirror(account)).run(account);
+					this.mark(id, "idle");
+				} catch (error) {
+					this.mark(id, error instanceof AuthRequiredError ? "signInRequired" : "failed");
+				}
 			}
 		}
 	}
@@ -177,8 +198,25 @@ export class AccountSync extends Observable<AccountStatuses> {
 		this.set({ ...this.get(), [accountId]: status });
 	}
 
-	private schedule(minutes: number): void {
-		clearInterval(this.timer);
-		this.timer = setInterval(() => void this.syncNow(), minutes * MINUTE_MS);
+	private reschedule(): void {
+		const { registry, settings } = this.dependencies;
+		const accounts = registry.get();
+		for (const [id, timer] of this.timers) {
+			if (!accounts.some((account) => account.id === id)) {
+				clearInterval(timer.handle);
+				this.timers.delete(id);
+			}
+		}
+		for (const account of accounts) {
+			const minutes = account.intervalMinutes ?? settings.get().sync.intervalMinutes;
+			const existing = this.timers.get(account.id);
+			if (existing?.minutes !== minutes) {
+				clearInterval(existing?.handle);
+				this.timers.set(account.id, {
+					minutes,
+					handle: setInterval(() => void this.syncNow(account.id), minutes * MINUTE_MS),
+				});
+			}
+		}
 	}
 }

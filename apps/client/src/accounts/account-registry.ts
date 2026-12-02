@@ -1,5 +1,6 @@
 import { CredentialsReader, PROVIDER_KINDS, type ProviderCredentials } from "@atd/core";
 import type { IdGenerator } from "../domain/ports";
+import { AppSettings } from "../state/app-settings";
 import { Observable } from "../state/observable";
 import type { KeyValueStore } from "../storage/key-value-store";
 import type { Account } from "./account";
@@ -8,6 +9,10 @@ import { ACCOUNTS_KEY, AccountKeys } from "./account-keys";
 export interface AccountDirection {
 	readonly receive: boolean;
 	readonly send: boolean;
+}
+
+export interface AccountPreferences extends AccountDirection {
+	readonly intervalMinutes?: number;
 }
 
 export interface EarlierAccounts {
@@ -66,9 +71,20 @@ export class AccountRegistry extends Observable<readonly Account[]> {
 		}
 	}
 
-	async change(id: string, direction: Partial<AccountDirection>): Promise<void> {
+	async change(id: string, changes: Partial<AccountPreferences>): Promise<void> {
+		const { intervalMinutes, ...direction } = changes;
 		await this.replace(
-			this.get().map((account) => (account.id === id ? { ...account, ...direction } : account)),
+			this.get().map((account) =>
+				account.id === id
+					? {
+							...account,
+							...direction,
+							...(intervalMinutes === undefined
+								? {}
+								: { intervalMinutes: AppSettings.minutes(intervalMinutes) }),
+						}
+					: account,
+			),
 		);
 	}
 
@@ -103,7 +119,8 @@ export class AccountRegistry extends Observable<readonly Account[]> {
 			typeof account?.id === "string" &&
 			PROVIDER_KINDS.includes(account.kind!) &&
 			typeof account.receive === "boolean" &&
-			typeof account.send === "boolean"
+			typeof account.send === "boolean" &&
+			(account.intervalMinutes === undefined || typeof account.intervalMinutes === "number")
 		);
 	}
 }

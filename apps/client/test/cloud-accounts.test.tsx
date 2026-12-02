@@ -67,6 +67,11 @@ describe("HttpCloudAccountGateway", () => {
 	});
 });
 
+async function addAccount(settings: ReturnType<typeof within>, name: string) {
+	await press(settings.getByLabelText("Add an account"));
+	await press(settings.getByLabelText(`Add ${name}`, { selector: "[role=menuitem]" }));
+}
+
 describe("accounts kept by the server", () => {
 	it("are listed with their state, steered and removed", async () => {
 		const { gateway } = await start();
@@ -81,10 +86,14 @@ describe("accounts kept by the server", () => {
 		await press(
 			settings.getByLabelText("Send tasks and updates to Google Tasks (1) on the server"),
 		);
+		await press(
+			settings.getByLabelText("Receive tasks and updates from Google Tasks (1) on the server"),
+		);
 		await press(settings.getByLabelText("Sync server accounts now"));
 		await press(settings.getByLabelText("Remove Google Tasks (2) on the server"));
 		await press(screen.getByLabelText("Remove account"));
 		expect(gateway.calls).toContain('change:one:{"send":false}');
+		expect(gateway.calls.some((call) => call.startsWith('change:one:{"receive"'))).toBe(true);
 		expect(gateway.calls).toContain("sync");
 		expect(gateway.calls).toContain("disconnect:two");
 	});
@@ -107,7 +116,7 @@ describe("accounts kept by the server", () => {
 	it("takes over an account from the device", async () => {
 		const { app, gateway } = await start();
 		const settings = await openSettings();
-		await press(settings.getByLabelText("Add Google Tasks"));
+		await addAccount(settings, "Google Tasks");
 		await vi.waitFor(() => settings.getByLabelText("Move Google Tasks to the server"));
 		const { id } = app.container.registry.get()[0]!;
 		gateway.failure = new ApiError(400, "The provider refused these credentials.");
@@ -133,6 +142,7 @@ describe("accounts kept by the server", () => {
 		await start();
 		const settings = await openSettings();
 		expect(settings.queryByLabelText("Add Microsoft To Do to the server")).toBeNull();
+		await press(settings.getByLabelText("Add an account"));
 		expect(settings.getByLabelText("Add Microsoft To Do")).toBeTruthy();
 	});
 
@@ -146,8 +156,8 @@ describe("accounts kept by the server", () => {
 		const { app, gateway } = await start({ config: { cloudSync: false } });
 		app.container.cloud.start();
 		const settings = await openSettings();
-		await press(settings.getByLabelText("Add Google Tasks"));
-		await vi.waitFor(() => settings.getByLabelText("Remove Google Tasks"));
+		await addAccount(settings, "Google Tasks");
+		await vi.waitFor(() => settings.getByLabelText("Google Tasks"));
 		expect(settings.queryByLabelText("Move Google Tasks to the server")).toBeNull();
 		expect(settings.queryByLabelText("Add Google Tasks to the server")).toBeNull();
 		expect(gateway.calls).toEqual([]);
@@ -189,13 +199,27 @@ describe("accounts kept by the server", () => {
 			await act(async () => change({ key, value: "" }));
 		};
 		const { app, gateway } = await start();
+		const device = () =>
+			models
+				.at(-1)!
+				.sections.find((section) => section.key === "accounts")!
+				.rows.find((row) => row.key === "accounts")!.accounts!;
 		await send("accounts.add.google");
-		await vi.waitFor(() => expect(keys()).toContain("account.id-1.move"));
-		await send("account.id-1.move");
+		await vi.waitFor(() => expect(device()[0]?.moveLabel).toBe("Move Google Tasks to the server"));
+		await send(`accounts.move.${device()[0]!.id}`);
 		await vi.waitFor(() => expect(keys()).toContain("cloud.sync"));
 		await send("cloud.add.google");
 		await vi.waitFor(() => expect(gateway.accounts).toHaveLength(2));
 		await send("cloud.sync");
+		const hosted = gateway.accounts[0]!.id;
+		gateway.accounts[0] = { ...gateway.accounts[0]!, status: "failed" };
+		await send("cloud.sync");
+		await vi.waitFor(() => expect(keys()).toContain(`account.${hosted}.note`));
+		await send(`account.${hosted}.receive`);
+		await send(`account.${hosted}.send`);
+		await vi.waitFor(() =>
+			expect(gateway.calls.filter((call) => call.startsWith("change:")).length).toBe(2),
+		);
 		gateway.failure = new NetworkError();
 		await send("cloud.sync");
 		await vi.waitFor(() => expect(keys()).toContain("cloud.error"));

@@ -8,6 +8,26 @@ struct SettingsModel: Decodable {
     var id: String { value }
   }
 
+  struct Account: Decodable, Identifiable {
+    let id: String
+    let title: String
+    let detail: String?
+    let receiveLabel: String
+    let sendLabel: String
+    let moveLabel: String?
+    let receive: Bool
+    let send: Bool
+    let intervalMinutes: Int
+    let syncing: Bool
+  }
+
+  struct Offer: Decodable, Identifiable {
+    let kind: String
+    let label: String
+    let note: String?
+    var id: String { kind }
+  }
+
   struct Row: Decodable, Identifiable {
     let kind: String
     let key: String
@@ -17,6 +37,9 @@ struct SettingsModel: Decodable {
     let enabled: Bool?
     let height: Double?
     let options: [Option]?
+    let accounts: [Account]?
+    let offers: [Offer]?
+    let strings: [String: String]?
     var id: String { key }
   }
 
@@ -104,6 +127,8 @@ private struct SettingsRowView: View {
       .toggleStyle(.checkbox)
     case "number":
       SettingsNumberField(row: row, change: change)
+    case "accounts":
+      SettingsAccounts(row: row) { SettingsStore.shared.change($0, to: $1) }
     case "text":
       TextField(row.label, text: .constant(row.value ?? ""))
     case "action":
@@ -214,5 +239,128 @@ private struct SettingsNumberField: View {
     guard entered != row.value else { return }
     text = row.value ?? ""
     change(entered)
+  }
+}
+
+private struct SettingsAccounts: View {
+  let row: SettingsModel.Row
+  let send: (String, String) -> Void
+
+  @State private var chosen: String?
+
+  private var accounts: [SettingsModel.Account] { row.accounts ?? [] }
+  private var offers: [SettingsModel.Offer] { row.offers ?? [] }
+  private var strings: [String: String] { row.strings ?? [:] }
+  private var current: SettingsModel.Account? {
+    accounts.first { $0.id == chosen } ?? accounts.first
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      List(
+        accounts,
+        selection: Binding(get: { current?.id }, set: { chosen = $0 })
+      ) { account in
+        VStack(alignment: .leading, spacing: 0) {
+          Text(account.title)
+          if let detail = account.detail {
+            Text(detail)
+              .font(.caption)
+              .foregroundStyle(.secondary)
+          }
+        }
+        .tag(account.id)
+      }
+      .listStyle(.bordered)
+      .frame(height: 112)
+      .accessibilityLabel(row.label)
+      .overlay {
+        if accounts.isEmpty {
+          Text(row.detail ?? "")
+            .foregroundStyle(.secondary)
+        }
+      }
+      HStack(spacing: 0) {
+        Menu {
+          ForEach(offers) { offer in
+            if let note = offer.note {
+              Text(note)
+            } else {
+              Button(offer.label) { send("accounts.add.\(offer.kind)", "") }
+            }
+          }
+        } label: {
+          Image(systemName: "plus").frame(width: 24, height: 20)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel(strings["add"] ?? "")
+        .help(strings["add"] ?? "")
+        Button {
+          if let current { send("accounts.remove.\(current.id)", "") }
+        } label: {
+          Image(systemName: "minus").frame(width: 24, height: 20)
+        }
+        .buttonStyle(.borderless)
+        .disabled(current == nil)
+        .accessibilityLabel(strings["remove"] ?? "")
+        .help(strings["remove"] ?? "")
+        Spacer()
+      }
+      .padding(.top, 4)
+      if let current {
+        SettingsAccountDetail(account: current, strings: strings, send: send)
+          .id(current.id)
+          .padding(.top, 8)
+      }
+    }
+  }
+}
+
+private struct SettingsAccountDetail: View {
+  let account: SettingsModel.Account
+  let strings: [String: String]
+  let send: (String, String) -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Toggle(
+        account.receiveLabel,
+        isOn: Binding(
+          get: { account.receive },
+          set: { send("accounts.receive.\(account.id)", String($0)) })
+      )
+      .toggleStyle(.checkbox)
+      Toggle(
+        account.sendLabel,
+        isOn: Binding(
+          get: { account.send },
+          set: { send("accounts.send.\(account.id)", String($0)) })
+      )
+      .toggleStyle(.checkbox)
+      SettingsNumberField(
+        row: SettingsModel.Row(
+          kind: "number", key: "accounts.interval.\(account.id)",
+          label: strings["every"] ?? "", value: String(account.intervalMinutes),
+          detail: strings["minutes"], enabled: nil, height: nil, options: nil,
+          accounts: nil, offers: nil, strings: nil),
+        change: { send("accounts.interval.\(account.id)", $0) }
+      )
+      Button {
+        send("accounts.sync.\(account.id)", "")
+      } label: {
+        HStack(spacing: 6) {
+          if account.syncing {
+            ProgressView().controlSize(.small)
+          }
+          Text(account.syncing ? strings["syncing"] ?? "" : strings["syncNow"] ?? "")
+        }
+      }
+      .disabled(account.syncing)
+      if let move = account.moveLabel {
+        Button(move) { send("accounts.move.\(account.id)", "") }
+      }
+    }
   }
 }

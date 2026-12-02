@@ -99,9 +99,17 @@ describe("the macOS settings window", () => {
 			value: "https://api.test",
 			enabled: false,
 		});
-		expect(native.row("accounts.add.todoist")).toMatchObject({
-			kind: "action",
+		expect(native.row("accounts")).toMatchObject({
+			kind: "accounts",
+			label: "Accounts",
+			detail: "No accounts yet. Use the plus button to add one.",
+			accounts: [],
+			strings: { add: "Add an account", remove: "Remove selected account", syncing: "Syncing" },
+		});
+		expect(native.row("accounts").offers).toContainEqual({
+			kind: "todoist",
 			label: "Add Todoist",
+			note: null,
 		});
 		expect(native.row("server.send")).toMatchObject({ kind: "toggle", value: "true" });
 		expect(native.shown.sections.at(-1)!.rows).toEqual([
@@ -170,19 +178,41 @@ describe("the macOS settings window", () => {
 
 	it("adds an account, steers it and removes it", async () => {
 		const app = await start({ config: { googleClientId: "" } });
-		expect(native.row("accounts.add.google").kind).toBe("note");
-		expect(native.row("sync.interval")).toBeUndefined();
+		expect(native.row("accounts").offers).toContainEqual({
+			kind: "google",
+			label: "Add Google Tasks",
+			note: "Google Tasks cannot be added here. Try a desktop or mobile app, or set up a client ID.",
+		});
 		await native.change("accounts.add.microsoft", "");
 		await vi.waitFor(() => expect(app.container.registry.get()).toHaveLength(1));
 		const { id } = app.container.registry.get()[0]!;
-		await vi.waitFor(() => expect(native.row(`account.${id}.name`).label).toBe("Microsoft To Do"));
-		await native.change(`account.${id}.send`, "false");
-		await native.change(`account.${id}.receive`, "false");
-		await vi.waitFor(() => expect(native.row(`account.${id}.receive`).value).toBe("false"));
-		await native.change("sync.interval", "30");
-		await native.change("sync.interval", "soon");
-		expect(native.row("sync.interval").value).toBe("30");
-		await native.change(`account.${id}.remove`, "");
+		const listed = () => native.row("accounts").accounts![0]!;
+		await vi.waitFor(() => expect(listed().title).toBe("Microsoft To Do"));
+		expect(listed()).toMatchObject({
+			receiveLabel: "Receive tasks and updates from Microsoft To Do",
+			sendLabel: "Send tasks and updates to Microsoft To Do",
+			moveLabel: null,
+			receive: true,
+			send: true,
+			intervalMinutes: 2,
+			syncing: false,
+		});
+		await native.change(`accounts.send.${id}`, "false");
+		await native.change(`accounts.receive.${id}`, "false");
+		await vi.waitFor(() => expect(listed().receive).toBe(false));
+		await native.change(`accounts.receive.${id}`, "true");
+		await native.change(`accounts.interval.${id}`, "30");
+		await native.change(`accounts.interval.${id}`, "soon");
+		await vi.waitFor(() => expect(listed().intervalMinutes).toBe(30));
+		await act(async () => app.connectivity.setOnline(true));
+		const requests = app.services.requests.length;
+		await native.change(`accounts.sync.${id}`, "");
+		await vi.waitFor(() => expect(app.services.requests.length).toBeGreaterThan(requests));
+		await native.change(`accounts.move.${id}`, "");
+		await native.change("accounts.add.unknown", "");
+		await native.change("accounts.unknown.nobody", "");
+		await native.change(`accounts.unknown.${id}`, "");
+		await native.change(`accounts.remove.${id}`, "");
 		await act(async () => {
 			screen.getByLabelText("Remove account").click();
 		});
@@ -202,11 +232,10 @@ describe("the macOS settings window", () => {
 		app.services.status = 503;
 		await native.change("accounts.add.microsoft", "");
 		await vi.waitFor(() => expect(app.container.registry.get()).toHaveLength(1));
-		const { id } = app.container.registry.get()[0]!;
 		await act(async () => app.connectivity.setOnline(true));
 		await act(() => app.container.accounts.syncNow());
 		await vi.waitFor(() =>
-			expect(native.row(`account.${id}.note`).label).toBe(
+			expect(native.row("accounts").accounts![0]!.detail).toBe(
 				"The last sync did not finish. It will be tried again.",
 			),
 		);

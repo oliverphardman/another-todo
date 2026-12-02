@@ -20,9 +20,15 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 export class FakeProviderServices {
 	requests: string[] = [];
 	status = 200;
+	private gate: Promise<void> | null = null;
+
+	hold(gate: Promise<void>): void {
+		this.gate = gate;
+	}
 
 	readonly fetcher: Fetcher = async (url, init) => {
 		this.requests.push(`${init?.method ?? "GET"} ${url}`);
+		await this.gate;
 		if (this.status !== 200) {
 			return json({}, this.status);
 		}

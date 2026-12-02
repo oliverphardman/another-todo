@@ -2,7 +2,6 @@ import { PROVIDER_KINDS, type ProviderKind } from "@atd/core";
 import { useEffect } from "react";
 import type { AccountStatus } from "../accounts/account-sync";
 import type { MessageKey } from "../i18n/en-us";
-import { AppSettings } from "../state/app-settings";
 import { useAccountController, type AccountPlace } from "./account-host";
 import { useConfirm } from "./confirm";
 import { useContainer } from "./container-context";
@@ -28,6 +27,13 @@ export interface LinkedAccount {
 	readonly move: { readonly label: string; readonly run: () => void } | null;
 }
 
+export interface DeviceAccount extends LinkedAccount {
+	readonly intervalMinutes: number;
+	readonly syncing: boolean;
+	readonly setInterval: (minutes: number) => void;
+	readonly syncNow: () => void;
+}
+
 export interface AccountOffer {
 	readonly kind: ProviderKind;
 	readonly label: string;
@@ -44,12 +50,10 @@ export interface ServerAccountsState {
 }
 
 export interface AccountSettingsState {
-	readonly accounts: readonly LinkedAccount[];
+	readonly accounts: readonly DeviceAccount[];
 	readonly offers: readonly AccountOffer[];
 	readonly server: ServerAccountsState | null;
 	readonly failure: string | null;
-	readonly intervalMinutes: number;
-	readonly setInterval: (minutes: number) => void;
 }
 
 const STATUS_NOTES: Readonly<Record<AccountStatus, MessageKey | null>> = {
@@ -70,7 +74,7 @@ export function useAccountSettings(): AccountSettingsState {
 	const statuses = useObservable(accounts);
 	const hosted = useObservable(cloud);
 	const { failed } = useObservable(controller);
-	const { intervalMinutes } = useObservable(settings).sync;
+	const defaultMinutes = useObservable(settings).sync.intervalMinutes;
 	useEffect(() => {
 		void cloud.refresh();
 	}, [cloud]);
@@ -122,6 +126,10 @@ export function useAccountSettings(): AccountSettingsState {
 				receive: account.receive,
 				send: account.send,
 				setDirection: (key, on) => void registry.change(account.id, { [key]: on }),
+				intervalMinutes: account.intervalMinutes ?? defaultMinutes,
+				syncing: statuses[account.id] === "syncing",
+				setInterval: (minutes) => void registry.change(account.id, { intervalMinutes: minutes }),
+				syncNow: () => void accounts.syncNow(account.id),
 				remove: () => void confirmRemoval(name, () => accounts.disconnect(account.id)),
 				move:
 					serverSyncs && onServer(account.kind)
@@ -155,9 +163,6 @@ export function useAccountSettings(): AccountSettingsState {
 				}
 			: null,
 		failure: failed === null ? null : t("accounts.failed", { name: t(`provider.${failed}`) }),
-		intervalMinutes,
-		setInterval: (minutes) =>
-			settings.changeSync({ intervalMinutes: AppSettings.minutes(minutes) }),
 	};
 }
 

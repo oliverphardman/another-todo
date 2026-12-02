@@ -5,4 +5,5 @@ export interface Account {
 	readonly kind: ProviderKind;
 	readonly receive: boolean;
 	readonly send: boolean;
+	readonly intervalMinutes?: number;
 }

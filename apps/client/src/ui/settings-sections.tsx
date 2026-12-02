@@ -9,7 +9,8 @@ import { STYLE_LABELS } from "./layout-labels";
 import { MenuPreview } from "./menu-preview";
 import { PressableSurface } from "./pressable-surface";
 import { RowPreview } from "./row-preview";
-import { Checkbox, Choice, NumberField, SettingsSection } from "./settings-controls";
+import { AccountList } from "./account-list";
+import { Checkbox, Choice, SettingsSection } from "./settings-controls";
 import { useEncryptionSettings } from "./encryption-state";
 import {
 	useAccountAction,
@@ -130,9 +131,6 @@ function AccountEntry({ account }: { account: LinkedAccount }) {
 				checked={account.send}
 				onChange={(on) => account.setDirection("send", on)}
 			/>
-			{account.move === null ? null : (
-				<SettingsButton label={account.move.label} onPress={account.move.run} />
-			)}
 			<SettingsButton
 				label={t("accounts.remove", { name: account.name })}
 				onPress={account.remove}
@@ -144,13 +142,9 @@ function AccountEntry({ account }: { account: LinkedAccount }) {
 function Offers({ offers }: { offers: readonly AccountOffer[] }) {
 	return (
 		<>
-			{offers.map((offer) =>
-				offer.add === null ? (
-					<Note key={offer.kind} text={offer.note!} />
-				) : (
-					<SettingsButton key={offer.kind} label={offer.label} onPress={offer.add} />
-				),
-			)}
+			{offers.map((offer) => (
+				<SettingsButton key={offer.kind} label={offer.label} onPress={offer.add!} />
+			))}
 		</>
 	);
 }
@@ -165,25 +159,11 @@ function Failure({ text }: { text: string }) {
 
 export function AccountsSection() {
 	const { t } = useI18n();
-	const { accounts, offers, server, failure, intervalMinutes, setInterval } = useAccountSettings();
+	const { accounts, offers, server, failure } = useAccountSettings();
 	return (
 		<SettingsSection title={t("settings.accounts")}>
 			<Note text={t("accounts.intro")} />
-			{accounts.map((account) => (
-				<AccountEntry key={account.id} account={account} />
-			))}
-			{accounts.length === 0 ? null : (
-				<View style={{ flexDirection: "row", alignItems: "center", paddingVertical: 8 }}>
-					<AppText size={14}>{t("settings.syncEvery")}</AppText>
-					<NumberField
-						label={t("settings.syncInterval")}
-						value={intervalMinutes}
-						onCommit={setInterval}
-					/>
-					<AppText size={14}>{t("settings.syncMinutes")}</AppText>
-				</View>
-			)}
-			<Offers offers={offers} />
+			<AccountList accounts={accounts} offers={offers} />
 			{server === null ? null : (
 				<View style={{ marginTop: 16 }}>
 					<Note text={t("cloud.intro")} />

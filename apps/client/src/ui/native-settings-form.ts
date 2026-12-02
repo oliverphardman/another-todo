@@ -32,7 +32,8 @@ export interface NativeSettingsContext {
 
 interface Field {
 	readonly row: NativeSettingsRow;
-	readonly apply?: (value: string) => void;
+	readonly apply?: (value: string, key: string) => void;
+	readonly owns?: (key: string) => boolean;
 }
 
 interface FieldSection {
@@ -71,8 +72,12 @@ export class NativeSettingsForm {
 	apply(key: string, value: string): void {
 		this.sections
 			.flatMap((section) => section.fields)
-			.find((field) => field.row.key === key && field.row.enabled !== false)
-			?.apply?.(value);
+			.find(
+				(field) =>
+					(field.owns === undefined ? field.row.key === key : field.owns(key)) &&
+					field.row.enabled !== false,
+			)
+			?.apply?.(value, key);
 	}
 
 	private static toggle(
@@ -190,7 +195,6 @@ export class NativeSettingsForm {
 		const entries = (listed: readonly LinkedAccount[]) =>
 			listed.flatMap((account) => {
 				const key = `account.${account.id}`;
-				const { move } = account;
 				return [
 					note(`${key}.name`, account.name),
 					...(account.note === null ? [] : [note(`${key}.note`, account.note)]),
@@ -206,16 +210,14 @@ export class NativeSettingsForm {
 						account.send,
 						(on) => account.setDirection("send", on),
 					),
-					...(move === null ? [] : [action(`${key}.move`, move.label, move.run)]),
 					action(`${key}.remove`, t("accounts.remove", { name: account.name }), account.remove),
 				];
 			});
 		const offered = (prefix: string, offers: readonly AccountOffer[]) =>
 			offers.map((offer) => {
 				const key = `${prefix}.add.${offer.kind}`;
-				return offer.add === null ? note(key, offer.note!) : action(key, offer.label, offer.add);
+				return action(key, offer.label, offer.add!);
 			});
-		const linked = entries(accounts.accounts);
 		const { server } = accounts;
 		const hosted =
 			server === null
@@ -229,33 +231,74 @@ export class NativeSettingsForm {
 						...offered("cloud", server.offers),
 						...(server.error === null ? [] : [note("cloud.error", server.error)]),
 					];
-		const interval: Field = {
+		const list: Field = {
 			row: {
-				kind: "number",
-				key: "sync.interval",
-				label: t("settings.syncEvery"),
-				detail: t("settings.syncMinutes"),
-				value: String(accounts.intervalMinutes),
+				kind: "accounts",
+				key: "accounts",
+				label: t("accounts.list"),
+				detail: t("accounts.empty"),
+				accounts: accounts.accounts.map((account) => ({
+					id: account.id,
+					title: account.name,
+					detail: account.note,
+					receiveLabel: t("accounts.receive", { name: account.name }),
+					sendLabel: t("accounts.send", { name: account.name }),
+					moveLabel: account.move === null ? null : account.move.label,
+					receive: account.receive,
+					send: account.send,
+					intervalMinutes: account.intervalMinutes,
+					syncing: account.syncing,
+				})),
+				offers: accounts.offers.map((offer) => ({
+					kind: offer.kind,
+					label: offer.label,
+					note: offer.add === null ? offer.note : null,
+				})),
+				strings: {
+					add: t("accounts.addAccount"),
+					remove: t("accounts.removeAccount"),
+					every: t("settings.syncEvery"),
+					minutes: t("settings.syncMinutes"),
+					syncNow: t("accounts.syncNow"),
+					syncing: t("accounts.syncing"),
+				},
 			},
-			apply: (value) => {
-				const minutes = Number.parseInt(value, 10);
-				if (!Number.isNaN(minutes)) {
-					accounts.setInterval(minutes);
-				}
-			},
+			owns: (key) => key.startsWith("accounts."),
+			apply: (value, key) => NativeSettingsForm.accountChange(accounts, key, value),
 		};
 		return {
 			key: "accounts",
 			title: t("settings.accounts"),
 			fields: [
 				note("accounts.intro", t("accounts.intro")),
-				...linked,
-				...(linked.length === 0 ? [] : [interval]),
-				...offered("accounts", accounts.offers),
+				list,
 				...hosted,
 				...(accounts.failure === null ? [] : [note("accounts.failure", accounts.failure)]),
 			],
 		};
+	}
+
+	private static accountChange(accounts: AccountSettingsState, key: string, value: string): void {
+		const [, action, id = ""] = key.split(".");
+		const account = accounts.accounts.find((candidate) => candidate.id === id);
+		if (action === "add") {
+			accounts.offers.find((offer) => offer.kind === id)?.add?.();
+		} else if (account === undefined) {
+			return;
+		} else if (action === "remove") {
+			account.remove();
+		} else if (action === "sync") {
+			account.syncNow();
+		} else if (action === "move") {
+			account.move?.run();
+		} else if (action === "receive" || action === "send") {
+			account.setDirection(action, value === "true");
+		} else if (action === "interval") {
+			const minutes = Number.parseInt(value, 10);
+			if (!Number.isNaN(minutes)) {
+				account.setInterval(minutes);
+			}
+		}
 	}
 
 	private static server({

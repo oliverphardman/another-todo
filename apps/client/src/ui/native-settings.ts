@@ -5,6 +5,25 @@ export interface NativeSettingsOption {
 	readonly label: string;
 }
 
+export interface NativeAccount {
+	readonly id: string;
+	readonly title: string;
+	readonly detail: string | null;
+	readonly receiveLabel: string;
+	readonly sendLabel: string;
+	readonly moveLabel: string | null;
+	readonly receive: boolean;
+	readonly send: boolean;
+	readonly intervalMinutes: number;
+	readonly syncing: boolean;
+}
+
+export interface NativeAccountOffer {
+	readonly kind: string;
+	readonly label: string;
+	readonly note: string | null;
+}
+
 export interface NativeSettingsRow {
 	readonly kind:
 		| "choice"
@@ -15,7 +34,8 @@ export interface NativeSettingsRow {
 		| "text"
 		| "note"
 		| "action"
-		| "button";
+		| "button"
+		| "accounts";
 	readonly key: string;
 	readonly label: string;
 	readonly value?: string;
@@ -23,6 +43,9 @@ export interface NativeSettingsRow {
 	readonly enabled?: boolean;
 	readonly height?: number;
 	readonly options?: readonly NativeSettingsOption[];
+	readonly accounts?: readonly NativeAccount[];
+	readonly offers?: readonly NativeAccountOffer[];
+	readonly strings?: Readonly<Record<string, string>>;
 }
 
 export interface NativeSettingsSection {
