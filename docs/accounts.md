@@ -2,6 +2,12 @@
 
 What each service needs before it can be added.
 
+## On a device or on the ATD Server
+
+Accounts need no server. With one, add an account to the server (or move it there) and it is synced while every app is closed, and your other devices need no sign-in of their own. An account is held once: adding it to the server removes the copy on that device. If a sign-in expires, use **Sign in to … again** on the account; its settings are kept. The service must be reachable while you sign in.
+
+Repeating tasks completed on a service or through MCP get their next occurrence from the server.
+
 ## Todoist
 
 Paste your personal API token from Todoist (Settings, Integrations, Developer). Works in every app, and on the ATD Server.

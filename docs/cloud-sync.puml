@@ -12,12 +12,14 @@ participant "Provider" as Provider
 
 App -> Accounts : POST /accounts (credentials)
 Accounts -> Provider : renew the sign-in, identify()
+note right of Accounts : an account already connected\nis renewed and keeps its id
 Accounts -> Vault : seal for owner + account
 Accounts --> App : account, without credentials
 
 Scheduler -> Sync : syncAll()
 loop each owner
   Sync -> Sync : lease the owner (skip if taken)
+  Sync -> Hub : create the next occurrence of completed repeating tasks
   loop each account that receives or sends
     Sync -> Vault : open
     Sync -> Mirror : run(direction)
@@ -25,6 +27,7 @@ loop each owner
     Mirror -> Hub : read and change the owner's tasks
     Mirror -> Sync : links and last agreed content
     Sync -> Sync : record status; keep renewed credentials
+    Sync -> Hub : create the next occurrence of completed repeating tasks
   end
   Sync -> Sync : release the lease
   Sync --> App : "changed", if anything did

@@ -13,6 +13,9 @@ package "apps/core" {
   interface LinkStore
   class ProviderMirror
   class ProviderFactory
+  interface ProviderSource
+  class ProviderSignIn
+  class RepeatSeries
   class MicrosoftTodoProvider
   class TodoistProvider
   class GoogleTasksProvider
@@ -36,6 +39,8 @@ package "apps/api" {
 TodoProvider <|.. MicrosoftTodoProvider
 TodoProvider <|.. TodoistProvider
 TodoProvider <|.. GoogleTasksProvider
+ProviderSource <|.. ProviderFactory
+ProviderSignIn --> ProviderSource
 ProviderFactory ..> TodoProvider
 MicrosoftTodoProvider --> ProviderHttp
 TodoistProvider --> ProviderHttp

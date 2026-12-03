@@ -12,6 +12,7 @@ package "Local hub" {
 
 package "Sync" {
   component "SyncEngine\n(ATD Server, if any)" as Engine
+  component "AccountLinking\none connection per account" as Linking
   component "AccountSync\nschedule and status" as Accounts
   component "AccountRegistry\nreceive and send per account" as Registry
   component "ProviderMirror\none per account" as Mirror
@@ -24,6 +25,9 @@ cloud "Todoist" as Todoist
 cloud "Google Tasks" as Google
 
 Ui --> Store
+Ui --> Linking
+Linking --> Accounts
+Linking --> Server : accounts it already syncs
 Store --> Db
 Engine --> Db
 Engine --> Server

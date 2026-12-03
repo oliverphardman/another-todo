@@ -86,6 +86,8 @@ The list was clipped after "Rearrange lists by dragging them around"; the remain
 - [x] Items record their id in each provider, and identical items from two services are merged
 - [x] The ATD Server is headless; the web app has its own Docker image
 - [x] Cloud Sync: the server keeps accounts in step for every device
+- [x] The server creates the next occurrence of repeating tasks while no app is open
+- [x] Sign expired accounts in again, and hold each account only once
 - [x] End-to-end encryption for Cloud Store
 - [ ] Try Todoist and Google Tasks against the real services
 - [ ] Google sign-in on the phone and desktop apps
