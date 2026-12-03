@@ -79,13 +79,12 @@ describe("RuntimeConfig", () => {
 		);
 		expect(
 			RuntimeConfig.from({
-				MICROSOFT_CLIENT_ID: "m",
 				GOOGLE_CLIENT_ID: "g",
 				GOOGLE_CLIENT_SECRET: "s",
 				SECRET_KEY: "never",
 			}).script(),
 		).toBe(
-			'window.__ATD_CONFIG__ = {"serverUrl":"","enforced":false,"microsoftClientId":"m","googleClientId":"g","googleClientSecret":"s"};',
+			'window.__ATD_CONFIG__ = {"serverUrl":"","enforced":false,"googleClientId":"g","googleClientSecret":"s"};',
 		);
 	});
 });

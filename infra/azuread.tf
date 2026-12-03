@@ -23,13 +23,6 @@ resource "azuread_application" "cognito" {
     redirect_uris = local.azure_idp_response_urls
   }
 
-  single_page_application {
-    redirect_uris = [
-      "${local.web_origin}/auth/microsoft",
-      "http://localhost:8081/auth/microsoft",
-    ]
-  }
-
   public_client {
     redirect_uris = ["anothertodo://auth/microsoft"]
   }

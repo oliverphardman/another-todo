@@ -19,7 +19,7 @@ import { ThemeProvider } from "./src/ui/theme-context";
 
 function createSession(): ServerSession {
 	return ServerSessions.create(
-		AppConfigReader.read(process.env),
+		AppConfigReader.read(process.env, Platform.OS),
 		new AsyncStorageKeyValueStore(),
 		createTokenStore(Platform.OS),
 	);

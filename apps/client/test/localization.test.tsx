@@ -131,7 +131,7 @@ describe("every user-visible string comes from the message catalog", () => {
 
 	it("the server address prompt and its errors", async () => {
 		const session = new ServerSession(
-			AppConfigReader.read({}, undefined, undefined),
+			AppConfigReader.read({}, "android", undefined, undefined),
 			new ServerSettings(new MemoryKeyValueStore(), null, ownedData()),
 			new ServerInfoLoader(async () => new Response("{}", { status: 500 })),
 		);

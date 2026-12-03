@@ -1,7 +1,7 @@
 import { ownedData } from "./support/owned-data";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { AppConfigReader } from "../src/config/app-config";
+import { AppConfigReader, DEVICE } from "../src/config/app-config";
 import { ServerInfoLoader } from "../src/config/server-info";
 import { ServerSession } from "../src/config/server-session";
 import { ServerSettings } from "../src/config/server-settings";
@@ -12,10 +12,15 @@ import { ThemeProvider } from "../src/ui/theme-context";
 
 afterEach(cleanup);
 
-function setup(enforced: string | null, answer: () => Response | Promise<Response>) {
+function setup(
+	enforced: string | null,
+	answer: () => Response | Promise<Response>,
+	platform = "android",
+	store = new MemoryKeyValueStore(),
+) {
 	const session = new ServerSession(
-		AppConfigReader.read({}, undefined, undefined),
-		new ServerSettings(new MemoryKeyValueStore(), enforced, ownedData()),
+		AppConfigReader.read({}, platform, undefined, undefined),
+		new ServerSettings(store, enforced, ownedData()),
 		new ServerInfoLoader(async () => answer()),
 	);
 	render(
@@ -34,6 +39,17 @@ const ok = () => new Response(JSON.stringify({ authentication: "none" }), { stat
 const down = () => new Response("{}", { status: 500 });
 
 describe("ServerGate", () => {
+	it("requires a server on the web, even where the app was once used without one", async () => {
+		const store = new MemoryKeyValueStore();
+		await store.set("atd.serverUrl", DEVICE);
+		const session = setup(null, ok, "web", store);
+		await act(async () => session.start());
+		expect(screen.getByText("Enter your ATD Server address")).toBeTruthy();
+		expect(screen.queryByLabelText("Use without a server")).toBeNull();
+		await act(() => session.useDevice());
+		expect(session.get().status).toBe("needsUrl");
+	});
+
 	it("shows a loading screen until the server is known", async () => {
 		setup(null, ok);
 		expect(screen.getByText("Loading…")).toBeTruthy();

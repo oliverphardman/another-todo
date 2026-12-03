@@ -35,7 +35,7 @@ describe("the About details", () => {
 		About.bridge = { describe: (details) => void shown.push(details) };
 		let up = true;
 		const session = new ServerSession(
-			AppConfigReader.read({}, undefined, undefined),
+			AppConfigReader.read({}, "android", undefined, undefined),
 			new ServerSettings(new MemoryKeyValueStore(), null, ownedData()),
 			new ServerInfoLoader(
 				async () =>

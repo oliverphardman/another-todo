@@ -272,7 +272,6 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 	const accountHome = config.hosted ? serverAccounts : accounts;
 	const authorizers = createAuthorizers(
 		config,
-		overrides.platform,
 		factory,
 		overrides.oauthSignIn ?? new ExpoOAuthSignIn(config.scheme, clock),
 	);
@@ -317,19 +316,17 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 
 function createAuthorizers(
 	config: AppConfig,
-	platform: string,
 	factory: ProviderFactory,
 	signIn: OAuthSignIn,
 ): AccountAuthorizers {
-	const unavailable = new UnavailableAccountAuthorizer();
-	const registeredOrigin = config.authentication === "external" || config.microsoftConfigured;
-	const microsoft: AccountAuthorizer =
-		platform !== "web" || registeredOrigin
-			? new BrowserAccountAuthorizer("microsoft", { clientId: config.microsoftClientId }, signIn)
-			: unavailable;
+	const microsoft = new BrowserAccountAuthorizer(
+		"microsoft",
+		{ clientId: config.microsoftClientId },
+		signIn,
+	);
 	const google: AccountAuthorizer =
 		config.googleClientId === ""
-			? unavailable
+			? new UnavailableAccountAuthorizer()
 			: new BrowserAccountAuthorizer(
 					"google",
 					{

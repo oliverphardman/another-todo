@@ -6,7 +6,7 @@ import { ServerSession, ServerSessions, type ServerState } from "../src/config/s
 import { ServerSettings } from "../src/config/server-settings";
 import { MemoryKeyValueStore } from "../src/storage/key-value-store";
 
-const BUILD = AppConfigReader.read({}, undefined, undefined);
+const BUILD = AppConfigReader.read({}, "android", undefined, undefined);
 
 function reply(body: unknown, status = 200): Response {
 	return new Response(JSON.stringify(body), { status });

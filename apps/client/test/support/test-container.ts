@@ -30,7 +30,6 @@ export const TEST_CONFIG: AppConfig = {
 	clientId: "client",
 	realtimeUrl: "wss://realtime.test/dev",
 	microsoftClientId: "ms-client",
-	microsoftConfigured: false,
 	googleClientId: "google-client",
 	googleClientSecret: "",
 	scheme: "anothertodo",

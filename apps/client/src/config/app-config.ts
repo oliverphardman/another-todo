@@ -12,7 +12,6 @@ export interface AppConfig {
 	readonly clientId: string;
 	readonly realtimeUrl: string;
 	readonly microsoftClientId: string;
-	readonly microsoftConfigured: boolean;
 	readonly googleClientId: string;
 	readonly googleClientSecret: string;
 	readonly scheme: string;
@@ -27,8 +26,8 @@ export interface AppConfig {
 }
 
 export interface BuildConfig {
+	readonly standalone: boolean;
 	readonly microsoftClientId: string;
-	readonly microsoftConfigured: boolean;
 	readonly googleClientId: string;
 	readonly googleClientSecret: string;
 	readonly scheme: string;
@@ -56,7 +55,6 @@ export interface ServerInfo {
 export interface RuntimeConfig {
 	readonly serverUrl: string;
 	readonly enforced: boolean;
-	readonly microsoftClientId?: string;
 	readonly googleClientId?: string;
 	readonly googleClientSecret?: string;
 }
@@ -66,15 +64,14 @@ const MICROSOFT_CLIENT_ID = "dbb91251-9be4-4765-8e99-f20806a78f1a";
 export class AppConfigReader {
 	static read(
 		env: Record<string, string | undefined>,
+		platform: string,
 		runtime: RuntimeConfig | undefined = (globalThis as { __ATD_CONFIG__?: RuntimeConfig })
 			.__ATD_CONFIG__,
 		origin: string | undefined = globalThis.location?.origin,
 	): BuildConfig {
-		const microsoft =
-			runtime?.microsoftClientId || env.EXPO_PUBLIC_MICROSOFT_CLIENT_ID || undefined;
 		return {
-			microsoftClientId: microsoft ?? MICROSOFT_CLIENT_ID,
-			microsoftConfigured: microsoft !== undefined,
+			standalone: platform !== "web",
+			microsoftClientId: env.EXPO_PUBLIC_MICROSOFT_CLIENT_ID || MICROSOFT_CLIENT_ID,
 			googleClientId: runtime?.googleClientId || env.EXPO_PUBLIC_GOOGLE_CLIENT_ID || "",
 			googleClientSecret: runtime?.googleClientSecret || env.EXPO_PUBLIC_GOOGLE_CLIENT_SECRET || "",
 			scheme: "anothertodo",
@@ -92,7 +89,6 @@ export class AppConfigReader {
 			clientId: info.signIn?.clientId ?? "",
 			realtimeUrl: info.realtimeUrl ?? `${url.replace(/^http/, "ws")}/realtime`,
 			microsoftClientId: build.microsoftClientId,
-			microsoftConfigured: build.microsoftConfigured,
 			googleClientId: build.googleClientId,
 			googleClientSecret: build.googleClientSecret,
 			scheme: build.scheme,

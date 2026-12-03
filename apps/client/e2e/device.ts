@@ -12,7 +12,7 @@ export class Device {
 
 	constructor() {
 		this.session = ServerSessions.create(
-			AppConfigReader.read({}, undefined, undefined),
+			AppConfigReader.read({}, "android", undefined, undefined),
 			this.data,
 			this.tokens,
 		);
