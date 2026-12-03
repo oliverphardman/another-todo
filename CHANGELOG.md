@@ -1,5 +1,35 @@
 # Changelog
 
+## [3.0.0](https://github.com/oliverphardman/another-todo/compare/v2.2.0...v3.0.0) (2026-12-03)
+
+
+### ⚠ BREAKING CHANGES
+
+* make the ATD Server a headless sync server with its own sign-in and users ([#36](https://github.com/oliverphardman/another-todo/issues/36))
+* **api:** signing in with Microsoft or Google no longer creates an account unless SELF_SERVICE_REGISTRATION is true or USERS lists the identity.
+* the web container no longer takes GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET. Set them on the server instead, and register <PUBLIC_API_URL>/auth/accounts/google/callback as a redirect URI.
+* the web app can no longer be used without a server or link accounts to itself; accounts are only added to its server. The web container's MICROSOFT_CLIENT_ID variable and the browser redirect for adding Microsoft To Do are gone.
+* **client:** the apps can no longer turn on, unlock or read end-to-end encrypted tasks. Turn encryption off before upgrading.
+* **api:** the /encryption routes are gone and the server no longer accepts or refuses sealed text. Anyone using encryption must turn it off before upgrading, or their tasks stay unreadable.
+* **client:** leave all account syncing to a connected server
+
+### Features
+
+* add accounts from any app through the server's sign-in ([1aa0870](https://github.com/oliverphardman/another-todo/commit/1aa08706e8e7b1e5387efefbee5f83027ea33b9a))
+* **api:** connect each account once and recognize it when it signs in again ([e7b0e7f](https://github.com/oliverphardman/another-todo/commit/e7b0e7f763881e5da06acbb6d08e2aa899fd6326))
+* **api:** create the next occurrence of repeating tasks without an app open ([24dac0e](https://github.com/oliverphardman/another-todo/commit/24dac0eb1ab3d1aa61930e5656c641019c73a10c))
+* **api:** gate self-service registration and configure users ([3db61fd](https://github.com/oliverphardman/another-todo/commit/3db61fd72e57037cf5ddb05fe82b124d62a1f943))
+* **api:** remove end-to-end encryption ([1344308](https://github.com/oliverphardman/another-todo/commit/134430805ecade51a8c93ee8cf003f59ff8ca309))
+* **api:** sign in to accounts with the server's own app registration ([e87812e](https://github.com/oliverphardman/another-todo/commit/e87812e2cc9268e8790a8234c271123a4be85a15))
+* **client:** create accounts where allowed and add a user's listed accounts ([a6b11fb](https://github.com/oliverphardman/another-todo/commit/a6b11fbff9715fd0feb24c0a6f3a00b6878234ed))
+* **client:** leave all account syncing to a connected server ([e144ed2](https://github.com/oliverphardman/another-todo/commit/e144ed249d5851647c150be96ede0af2728be729))
+* **client:** remove end-to-end encryption ([4d761a6](https://github.com/oliverphardman/another-todo/commit/4d761a6a15364cf4e4adb4d21194e5c71256f4bd))
+* **client:** sign accounts in again and keep one connection for each ([8d440c1](https://github.com/oliverphardman/another-todo/commit/8d440c17b130eb232f4570492aaadf38c402640a))
+* **infra:** configure the server's account sign-in and Google sign-in ([b91f224](https://github.com/oliverphardman/another-todo/commit/b91f224fe1c2f3049f89ae222ecbd9a50b3443ae))
+* **infra:** gate Cognito sign-up and configure registration and users ([81e4b7f](https://github.com/oliverphardman/another-todo/commit/81e4b7fb11fad3bcfe030d2a8901a7d25a164daa))
+* make the ATD Server a headless sync server with its own sign-in and users ([#36](https://github.com/oliverphardman/another-todo/issues/36)) ([f80bfb3](https://github.com/oliverphardman/another-todo/commit/f80bfb347bdd5b255090e03d86d8e93b660d28e3))
+* require an ATD Server for the web app ([d4d9299](https://github.com/oliverphardman/another-todo/commit/d4d9299886e6008602e329cefcc8f0361dde152e))
+
 ## [2.2.0](https://github.com/oliverphardman/another-todo/compare/v2.1.0...v2.2.0) (2026-12-03)
 
 
