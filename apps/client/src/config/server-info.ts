@@ -43,6 +43,7 @@ export class ServerInfoLoader {
 				presetThemes: body.presetThemes === true,
 				providerLinks: body.providerLinks === true,
 				cloudSync: body.cloudSync === true,
+				registration: body.registration === true,
 				accountSignIn: (Array.isArray(body.accountSignIn) ? body.accountSignIn : []).filter(
 					(kind): kind is OAuthKind => OAUTH_KINDS.includes(kind as OAuthKind),
 				),

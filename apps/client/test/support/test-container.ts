@@ -44,6 +44,7 @@ export const TEST_CONFIG: AppConfig = {
 	providerLinks: true,
 	cloudSync: false,
 	accountSignIn: [],
+	registration: false,
 };
 
 export interface TestContainer {

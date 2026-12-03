@@ -25,6 +25,7 @@ export interface AppConfig {
 	readonly providerLinks: boolean;
 	readonly cloudSync: boolean;
 	readonly accountSignIn: readonly OAuthKind[];
+	readonly registration: boolean;
 }
 
 export interface BuildConfig {
@@ -53,6 +54,7 @@ export interface ServerInfo {
 	readonly providerLinks: boolean;
 	readonly cloudSync: boolean;
 	readonly accountSignIn: readonly OAuthKind[];
+	readonly registration: boolean;
 }
 
 export interface RuntimeConfig {
@@ -102,6 +104,7 @@ export class AppConfigReader {
 			providerLinks: info.providerLinks,
 			cloudSync: info.cloudSync,
 			accountSignIn: info.accountSignIn,
+			registration: info.registration,
 		};
 	}
 
@@ -119,6 +122,7 @@ export class AppConfigReader {
 				providerLinks: false,
 				cloudSync: false,
 				accountSignIn: [],
+				registration: false,
 			}),
 			hosted: false,
 		};

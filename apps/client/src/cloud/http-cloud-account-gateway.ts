@@ -2,15 +2,15 @@ import type { SyncDirection, ProviderCredentials } from "@atd/core";
 import type { ServerAuthorization } from "../accounts/server-sign-in";
 import type { AuthorizedHttp } from "../api/authorized-http";
 import type { components } from "../generated/api";
-import type { CloudAccount, CloudAccountGateway } from "./cloud-account-gateway";
+import type { CloudAccount, CloudAccountGateway, CloudListing } from "./cloud-account-gateway";
 
 type Accounts = components["schemas"]["AccountCollection"];
 
 export class HttpCloudAccountGateway implements CloudAccountGateway {
 	constructor(private readonly http: AuthorizedHttp) {}
 
-	async list(): Promise<CloudAccount[]> {
-		return (await this.http.request<Accounts>("GET", "/accounts")).accounts;
+	list(): Promise<CloudListing> {
+		return this.listing("GET", "/accounts");
 	}
 
 	async connect(
@@ -42,8 +42,13 @@ export class HttpCloudAccountGateway implements CloudAccountGateway {
 		await this.http.request("DELETE", HttpCloudAccountGateway.path(id));
 	}
 
-	async sync(): Promise<CloudAccount[]> {
-		return (await this.http.request<Accounts>("POST", "/accounts/sync")).accounts;
+	sync(): Promise<CloudListing> {
+		return this.listing("POST", "/accounts/sync");
+	}
+
+	private async listing(method: "GET" | "POST", path: string): Promise<CloudListing> {
+		const { accounts, expected } = await this.http.request<Partial<Accounts>>(method, path);
+		return { accounts: accounts!, expected: expected ?? [] };
 	}
 
 	private static path(id: string): string {

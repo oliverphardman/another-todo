@@ -35,6 +35,7 @@ export interface DeviceAccount extends LinkedAccount {
 }
 
 export interface AccountOffer {
+	readonly id: string;
 	readonly kind: ProviderKind;
 	readonly label: string;
 	readonly note: string | null;
@@ -143,6 +144,7 @@ export function useAccountSettings(): AccountSettingsState {
 			const name = t(`provider.${kind}`);
 			const available = linking.available(kind);
 			return {
+				id: kind,
 				kind,
 				label: t(label, { name }),
 				note: available ? null : t("accounts.unavailable", { name }),
@@ -177,6 +179,16 @@ export function useAccountSettings(): AccountSettingsState {
 			failure: failed,
 		};
 	}
+	const expectedOffers = (): AccountOffer[] =>
+		hosted.expected
+			.filter(({ kind }) => linking.available(kind))
+			.map(({ kind, upn }, index) => ({
+				id: `expected${index}`,
+				kind,
+				label: t("cloud.addExpected", { name: t(`provider.${kind}`), upn }),
+				note: null,
+				add: () => controller.begin({ kind, upn }),
+			}));
 	const waitingNote = (kind: ProviderKind): MessageKey => {
 		if (!serverAccounts.syncs) {
 			return "accounts.unsynced";
@@ -205,7 +217,10 @@ export function useAccountSettings(): AccountSettingsState {
 							remove: () => void confirmRemoval(name, () => cloud.disconnect(account.id)),
 						};
 					}),
-					offers: offers("cloud.add").filter((offer) => offer.add !== null),
+					offers: [
+						...expectedOffers(),
+						...offers("cloud.add").filter((offer) => offer.add !== null),
+					],
 					note:
 						platform === "web" && !linking.available("microsoft")
 							? t("cloud.microsoftElsewhere")

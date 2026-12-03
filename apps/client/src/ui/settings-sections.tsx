@@ -147,7 +147,7 @@ function Offers({ offers }: { offers: readonly AccountOffer[] }) {
 	return (
 		<>
 			{offers.map((offer) => (
-				<SettingsButton key={offer.kind} label={offer.label} onPress={offer.add!} />
+				<SettingsButton key={offer.id} label={offer.label} onPress={offer.add!} />
 			))}
 		</>
 	);

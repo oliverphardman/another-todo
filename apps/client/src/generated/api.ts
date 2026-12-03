@@ -454,6 +454,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create your own account (only where self-service registration is on) */
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -761,9 +778,13 @@ export interface components {
             createdAt: string;
             /** @description Identifies the account on its service, so apps can tell that they already hold it. Missing until the server has learned it */
             providerId?: string;
+            /** @description The address the account signs in with, where the provider tells it */
+            upn?: string;
         };
         AccountCollection: {
             accounts: components["schemas"]["Account"][];
+            /** @description Accounts the server's configuration lists for the caller that are not connected yet */
+            expected: components["schemas"]["ExpectedAccount"][];
         };
         /** @description Sign-in details of an account. They are stored encrypted and never returned */
         ProviderCredentials: {
@@ -798,6 +819,11 @@ export interface components {
             code: string;
             /** @description The PKCE verifier of the challenge the sign-in was started with */
             codeVerifier: string;
+        };
+        ExpectedAccount: {
+            /** @enum {string} */
+            kind: "microsoft" | "todoist" | "google";
+            upn: string;
         };
     };
     responses: {
@@ -1450,6 +1476,8 @@ export interface operations {
                         cloudSync: boolean;
                         /** @description The accounts the server signs in to itself, as a confidential client */
                         accountSignIn: ("microsoft" | "google")[];
+                        /** @description Whether people may create their own accounts */
+                        registration: boolean;
                     };
                 };
             };
@@ -1726,6 +1754,8 @@ export interface operations {
                 redirect_uri: string;
                 /** @description S256 PKCE challenge. Only the app holding its verifier can finish the sign-in */
                 code_challenge: string;
+                /** @description The address to preselect */
+                login_hint?: string;
             };
             header?: never;
             path: {
@@ -1782,6 +1812,52 @@ export interface operations {
             };
             /** @description The redirect is not allowed */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    username: string;
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created and signed in */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        tokenType: "Bearer";
+                        accessToken: string;
+                        expiresIn: number;
+                    };
+                };
+            };
+            /** @description The username is taken or not acceptable, or the password is too short */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The server does not accept new accounts */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -7,6 +7,7 @@ import type { ServerSignIn } from "./server-sign-in";
 export interface LinkRequest {
 	readonly kind: ProviderKind;
 	readonly accountId?: string;
+	readonly upn?: string;
 }
 
 export interface AccountLinker {
@@ -40,12 +41,12 @@ export class ServerLinker implements AccountLinker {
 		return this.signIn.offers(kind);
 	}
 
-	async link({ kind, accountId }: LinkRequest): Promise<LinkOutcome> {
+	async link({ kind, accountId, upn }: LinkRequest): Promise<LinkOutcome> {
 		if (!this.signIn.offers(kind)) {
 			return "failed";
 		}
 		try {
-			const authorization = await this.signIn.authorize(kind);
+			const authorization = await this.signIn.authorize(kind, upn);
 			return authorization === null ? "failed" : await this.home.adopt(authorization, accountId);
 		} catch {
 			return "failed";

@@ -285,7 +285,7 @@ export class NativeSettingsForm {
 							? []
 							: [action("cloud.sync", t("cloud.syncNow"), server.syncNow)]),
 						...server.offers.map((offer) =>
-							action(`cloud.add.${offer.kind}`, offer.label, offer.add!),
+							action(`cloud.add.${offer.id}`, offer.label, offer.add!),
 						),
 						...(server.note === null ? [] : [note("cloud.note", server.note)]),
 						...(server.error === null ? [] : [note("cloud.error", server.error)]),

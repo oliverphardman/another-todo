@@ -1,10 +1,16 @@
 import type { SyncDirection } from "@atd/core";
 import type { ProviderCredentials } from "@atd/core";
 import type { ServerAuthorization } from "../../src/accounts/server-sign-in";
-import type { CloudAccount, CloudAccountGateway } from "../../src/cloud/cloud-account-gateway";
+import type {
+	CloudAccount,
+	CloudAccountGateway,
+	CloudListing,
+	ExpectedAccount,
+} from "../../src/cloud/cloud-account-gateway";
 
 export class FakeCloudGateway implements CloudAccountGateway {
 	accounts: CloudAccount[] = [];
+	expected: ExpectedAccount[] = [];
 	calls: string[] = [];
 	failure: Error | null = null;
 	identity: string | undefined;
@@ -26,9 +32,9 @@ export class FakeCloudGateway implements CloudAccountGateway {
 		};
 	}
 
-	async list(): Promise<CloudAccount[]> {
+	async list(): Promise<CloudListing> {
 		this.guard("list");
-		return [...this.accounts];
+		return { accounts: [...this.accounts], expected: [...this.expected] };
 	}
 
 	async connect(
@@ -71,9 +77,9 @@ export class FakeCloudGateway implements CloudAccountGateway {
 		this.accounts = this.accounts.filter((account) => account.id !== id);
 	}
 
-	async sync(): Promise<CloudAccount[]> {
+	async sync(): Promise<CloudListing> {
 		this.guard("sync");
-		return [...this.accounts];
+		return { accounts: [...this.accounts], expected: [...this.expected] };
 	}
 
 	private guard(call: string): void {

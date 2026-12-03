@@ -216,7 +216,7 @@ describe("accounts kept by the server", () => {
 		stop = app.stop;
 		await act(() => app.container.cloud.connect(credentials, direction));
 		expect(connect).toHaveBeenCalledWith(expect.any(String), credentials, direction);
-		const listed: CloudAccount[] = await gateway.list();
+		const listed: CloudAccount[] = (await gateway.list()).accounts;
 		const typed: CloudAccountGateway = gateway;
 		expect([listed.length, typed]).toHaveLength(2);
 	});

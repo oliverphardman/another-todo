@@ -24,12 +24,13 @@ export class ServerSignIn {
 		return this.options.kinds.some((offered) => offered === kind);
 	}
 
-	async authorize(kind: OAuthKind): Promise<ServerAuthorization | null> {
+	async authorize(kind: OAuthKind, upn?: string): Promise<ServerAuthorization | null> {
 		const { apiUrl, browser, random } = this.options;
 		const { verifier, challenge } = Pkce.create(random);
 		const query = new URLSearchParams({
 			redirect_uri: browser.redirectUri,
 			code_challenge: challenge,
+			...(upn !== undefined && { login_hint: upn }),
 		});
 		const returned = await browser.authorize(
 			`${apiUrl}/auth/accounts/${kind}/start?${query.toString()}`,

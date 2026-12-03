@@ -31,6 +31,7 @@ describe("ServerInfoLoader", () => {
 			providerLinks: false,
 			cloudSync: false,
 			accountSignIn: [],
+			registration: false,
 		});
 		expect(urls).toEqual(["https://todo.example.com/config"]);
 	});
@@ -103,6 +104,7 @@ describe("ServerInfoLoader", () => {
 			providerLinks: false,
 			cloudSync: false,
 			accountSignIn: [],
+			registration: false,
 		});
 	});
 
