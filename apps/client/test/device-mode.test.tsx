@@ -21,7 +21,7 @@ import { ownedData } from "./support/owned-data";
 import { renderApp } from "./support/render-app";
 import { TEST_CONFIG } from "./support/test-container";
 
-const BUILD = AppConfigReader.read({}, undefined, undefined);
+const BUILD = AppConfigReader.read({}, "android", undefined, undefined);
 const DEVICE_CONFIG = AppConfigReader.onDevice(BUILD);
 
 let stop: (() => void) | undefined;

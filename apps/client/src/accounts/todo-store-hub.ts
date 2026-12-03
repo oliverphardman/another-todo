@@ -1,13 +1,15 @@
-import type {
-	HubList,
-	HubTask,
-	MirrorHub,
-	NewHubList,
-	ProviderLinks,
-	RemoteTaskChanges,
+import {
+	DueDay,
+	type Clock,
+	type HubList,
+	type HubTask,
+	type MirrorHub,
+	type NewHubList,
+	type ProviderLinks,
+	type RemoteTaskChanges,
+	type IdGenerator,
+	TaskSteps,
 } from "@atd/core";
-import { DueDay } from "../domain/due-day";
-import type { Clock, IdGenerator } from "../domain/ports";
 import { Task, type TaskChanges } from "../domain/task";
 import type { TodoList } from "../domain/todo-list";
 import type { TodoStore } from "../state/todo-store";
@@ -85,13 +87,7 @@ export class TodoStoreHub implements MirrorHub {
 			importance,
 			note,
 			...(dueDay !== undefined && { dueDate: dueDay === null ? null : DueDay.toIso(dueDay) }),
-			...(steps !== undefined && {
-				steps: steps.map((step, index) => ({
-					id: target.steps[index]?.id ?? this.ids.next(),
-					title: step.title,
-					completed: step.completed,
-				})),
-			}),
+			...(steps !== undefined && { steps: TaskSteps.identify(steps, target.steps, this.ids) }),
 		};
 	}
 

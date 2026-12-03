@@ -81,16 +81,24 @@ The list was clipped after "Rearrange lists by dragging them around"; the remain
 
 ## 9. Decentralized accounts and the ATD Server
 
-- [x] Use the app without a server, and connect one later without losing anything
+- [x] Use the iOS, Android, macOS and Windows apps without a server, and connect one later without losing anything
+- [x] The web app requires an ATD Server and adds accounts only to it
 - [x] Link several Microsoft To Do, Todoist and Google Tasks accounts, each with receive and send choices
 - [x] Items record their id in each provider, and identical items from two services are merged
 - [x] The ATD Server is headless; the web app has its own Docker image
 - [x] Cloud Sync: the server keeps accounts in step for every device
-- [x] End-to-end encryption for Cloud Store
+- [x] The server creates the next occurrence of repeating tasks while no app is open
+- [x] Sign expired accounts in again, and hold each account only once
+- [x] Leave all account syncing to the server when one is connected, moving a device's accounts to it
 - [ ] Try Todoist and Google Tasks against the real services
-- [ ] Google sign-in on the phone and desktop apps
-- [ ] Add Microsoft accounts to Cloud Sync from the web app
-- [ ] Encrypted attachments
+- [ ] Google sign-in on the phone and desktop apps without a server
+- [x] The server signs in to Microsoft To Do and Google Tasks itself, so every app can add them
+- [x] Sign in to the server with Google
+- [x] Self-service registration, off by default
+- [x] Configure users and their connected accounts
+- [ ] Let people change their password
+- [ ] Create configured users on AWS
+- [ ] Try the server's account sign-in against the real Microsoft and Google services
 - [ ] Mirror groups, and moves between lists
 
 ## Dependencies

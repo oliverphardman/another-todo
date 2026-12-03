@@ -13,6 +13,9 @@ package "apps/core" {
   interface LinkStore
   class ProviderMirror
   class ProviderFactory
+  interface ProviderSource
+  class ProviderSignIn
+  class RepeatSeries
   class MicrosoftTodoProvider
   class TodoistProvider
   class GoogleTasksProvider
@@ -22,7 +25,6 @@ package "apps/core" {
 package "apps/client" {
   interface CompleteTodoProvider
   class AnotherToDoProvider
-  class EncryptedProvider
   class SyncEngine
   class TodoStoreHub
   class LinkLedger
@@ -36,6 +38,8 @@ package "apps/api" {
 TodoProvider <|.. MicrosoftTodoProvider
 TodoProvider <|.. TodoistProvider
 TodoProvider <|.. GoogleTasksProvider
+ProviderSource <|.. ProviderFactory
+ProviderSignIn --> ProviderSource
 ProviderFactory ..> TodoProvider
 MicrosoftTodoProvider --> ProviderHttp
 TodoistProvider --> ProviderHttp
@@ -50,7 +54,5 @@ LinkStore <|.. LinkLedger
 LinkStore <|.. AccountLinkStore
 
 CompleteTodoProvider <|.. AnotherToDoProvider
-CompleteTodoProvider <|.. EncryptedProvider
-EncryptedProvider o-- CompleteTodoProvider
 SyncEngine --> CompleteTodoProvider
 @enduml

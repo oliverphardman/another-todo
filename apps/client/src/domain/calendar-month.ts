@@ -1,4 +1,4 @@
-import { DueDay } from "./due-day";
+import { DueDay } from "@atd/core";
 
 const DAYS_PER_WEEK = 7;
 

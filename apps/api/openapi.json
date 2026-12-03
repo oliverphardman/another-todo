@@ -657,7 +657,8 @@
 										"presetThemes",
 										"providerLinks",
 										"cloudSync",
-										"encryption"
+										"accountSignIn",
+										"registration"
 									],
 									"properties": {
 										"authentication": {
@@ -673,7 +674,8 @@
 											"items": {
 												"type": "string",
 												"enum": [
-													"Microsoft"
+													"Microsoft",
+													"Google"
 												]
 											}
 										},
@@ -721,9 +723,20 @@
 											"type": "boolean",
 											"description": "Whether the server can keep provider accounts in step on the clients' behalf"
 										},
-										"encryption": {
+										"accountSignIn": {
+											"type": "array",
+											"description": "The accounts the server signs in to itself, as a confidential client",
+											"items": {
+												"type": "string",
+												"enum": [
+													"microsoft",
+													"google"
+												]
+											}
+										},
+										"registration": {
 											"type": "boolean",
-											"description": "Whether the server supports end-to-end encryption"
+											"description": "Whether people may create their own accounts"
 										}
 									}
 								}
@@ -962,6 +975,7 @@
 			"post": {
 				"operationId": "connectAccount",
 				"summary": "Connect an account, or sign an existing one in again",
+				"description": "An account is connected once. Credentials for an account that is already connected renew that connection, which keeps its id",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -1058,64 +1072,176 @@
 				}
 			}
 		},
-		"/encryption": {
+		"/auth/accounts/{kind}/start": {
 			"get": {
-				"operationId": "getEncryption",
-				"summary": "Whether the caller's tasks are end-to-end encrypted",
-				"responses": {
-					"200": {
-						"description": "The caller's encryption",
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/Encryption"
-								}
-							}
+				"operationId": "startAccountSignIn",
+				"summary": "Start signing in to an account with the server's own app registration",
+				"security": [],
+				"parameters": [
+					{
+						"name": "kind",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"enum": [
+								"microsoft",
+								"google"
+							]
 						}
 					},
-					"default": {
-						"$ref": "#/components/responses/Error"
+					{
+						"name": "redirect_uri",
+						"in": "query",
+						"required": true,
+						"description": "Where the app receives the result: anothertodo://auth/callback, or /auth/callback on an allowed origin",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "code_challenge",
+						"in": "query",
+						"required": true,
+						"description": "S256 PKCE challenge. Only the app holding its verifier can finish the sign-in",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "login_hint",
+						"in": "query",
+						"required": false,
+						"description": "The address to preselect",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"302": {
+						"description": "To the provider's sign-in page"
+					},
+					"400": {
+						"description": "The redirect or challenge is not acceptable"
+					},
+					"404": {
+						"description": "The server cannot sign in to this provider"
 					}
 				}
-			},
-			"put": {
-				"operationId": "enableEncryption",
-				"summary": "Turn on end-to-end encryption; the key never reaches the server",
+			}
+		},
+		"/auth/accounts/{kind}/callback": {
+			"get": {
+				"operationId": "finishAccountSignIn",
+				"summary": "Return the provider's authorization code to the app",
+				"description": "The app then sends the code and its PKCE verifier to POST /accounts",
+				"security": [],
+				"parameters": [
+					{
+						"name": "kind",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"enum": [
+								"microsoft",
+								"google"
+							]
+						}
+					},
+					{
+						"name": "state",
+						"in": "query",
+						"required": true,
+						"description": "The redirect the sign-in was started with",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "code",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"302": {
+						"description": "To the app, with code or error in the fragment"
+					},
+					"400": {
+						"description": "The redirect is not allowed"
+					}
+				}
+			}
+		},
+		"/auth/register": {
+			"post": {
+				"operationId": "register",
+				"summary": "Create your own account (only where self-service registration is on)",
+				"security": [],
 				"requestBody": {
 					"required": true,
 					"content": {
 						"application/json": {
 							"schema": {
-								"$ref": "#/components/schemas/EnableEncryption"
+								"type": "object",
+								"required": [
+									"username",
+									"password"
+								],
+								"properties": {
+									"username": {
+										"type": "string",
+										"pattern": "^[A-Za-z0-9._-]{3,64}$"
+									},
+									"password": {
+										"type": "string",
+										"minLength": 8
+									}
+								}
 							}
 						}
 					}
 				},
 				"responses": {
-					"200": {
-						"description": "The caller's encryption",
+					"201": {
+						"description": "Created and signed in",
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/Encryption"
+									"type": "object",
+									"required": [
+										"tokenType",
+										"accessToken",
+										"expiresIn"
+									],
+									"properties": {
+										"tokenType": {
+											"type": "string",
+											"enum": [
+												"Bearer"
+											]
+										},
+										"accessToken": {
+											"type": "string"
+										},
+										"expiresIn": {
+											"type": "integer"
+										}
+									}
 								}
 							}
 						}
 					},
-					"default": {
-						"$ref": "#/components/responses/Error"
-					}
-				}
-			},
-			"delete": {
-				"operationId": "disableEncryption",
-				"summary": "Turn off end-to-end encryption",
-				"responses": {
-					"204": {
-						"description": "Off"
+					"400": {
+						"description": "The username is taken or not acceptable, or the password is too short"
 					},
-					"default": {
-						"$ref": "#/components/responses/Error"
+					"403": {
+						"description": "The server does not accept new accounts"
 					}
 				}
 			}
@@ -1235,8 +1361,7 @@
 						"type": "string"
 					},
 					"title": {
-						"type": "string",
-						"description": "Plain text, or an atd1 envelope for an end-to-end encrypted account"
+						"type": "string"
 					},
 					"completed": {
 						"type": "boolean"
@@ -1278,7 +1403,7 @@
 					},
 					"note": {
 						"type": "string",
-						"maxLength": 80000
+						"maxLength": 10000
 					},
 					"position": {
 						"type": "number",
@@ -1327,8 +1452,7 @@
 					},
 					"title": {
 						"type": "string",
-						"minLength": 1,
-						"description": "Plain text, or an atd1 envelope for an end-to-end encrypted account"
+						"minLength": 1
 					},
 					"completed": {
 						"type": "boolean"
@@ -1367,7 +1491,7 @@
 					},
 					"note": {
 						"type": "string",
-						"maxLength": 80000
+						"maxLength": 10000
 					},
 					"position": {
 						"type": "number",
@@ -1394,8 +1518,7 @@
 				"properties": {
 					"title": {
 						"type": "string",
-						"minLength": 1,
-						"description": "Plain text, or an atd1 envelope for an end-to-end encrypted account"
+						"minLength": 1
 					},
 					"completed": {
 						"type": "boolean"
@@ -1434,7 +1557,7 @@
 					},
 					"note": {
 						"type": "string",
-						"maxLength": 80000
+						"maxLength": 10000
 					},
 					"position": {
 						"type": "number",
@@ -1605,7 +1728,7 @@
 					"title": {
 						"type": "string",
 						"minLength": 1,
-						"maxLength": 2048
+						"maxLength": 256
 					},
 					"completed": {
 						"type": "boolean"
@@ -2244,19 +2367,35 @@
 					"createdAt": {
 						"type": "string",
 						"format": "date-time"
+					},
+					"providerId": {
+						"type": "string",
+						"description": "Identifies the account on its service, so apps can tell that they already hold it. Missing until the server has learned it"
+					},
+					"upn": {
+						"type": "string",
+						"description": "The address the account signs in with, where the provider tells it"
 					}
 				}
 			},
 			"AccountCollection": {
 				"type": "object",
 				"required": [
-					"accounts"
+					"accounts",
+					"expected"
 				],
 				"properties": {
 					"accounts": {
 						"type": "array",
 						"items": {
 							"$ref": "#/components/schemas/Account"
+						}
+					},
+					"expected": {
+						"type": "array",
+						"description": "Accounts the server's configuration lists for the caller that are not connected yet",
+						"items": {
+							"$ref": "#/components/schemas/ExpectedAccount"
 						}
 					}
 				}
@@ -2316,9 +2455,6 @@
 			},
 			"ConnectAccount": {
 				"type": "object",
-				"required": [
-					"credentials"
-				],
 				"additionalProperties": false,
 				"properties": {
 					"id": {
@@ -2334,8 +2470,12 @@
 					},
 					"credentials": {
 						"$ref": "#/components/schemas/ProviderCredentials"
+					},
+					"authorization": {
+						"$ref": "#/components/schemas/AccountAuthorization"
 					}
-				}
+				},
+				"description": "Either the credentials an app holds, or the authorization code of a sign-in the server started"
 			},
 			"ChangeAccount": {
 				"type": "object",
@@ -2350,43 +2490,51 @@
 					}
 				}
 			},
-			"Encryption": {
+			"AccountAuthorization": {
 				"type": "object",
 				"required": [
-					"enabled",
-					"keyId",
-					"check"
-				],
-				"properties": {
-					"enabled": {
-						"type": "boolean"
-					},
-					"keyId": {
-						"type": "string",
-						"nullable": true
-					},
-					"check": {
-						"type": "string",
-						"nullable": true,
-						"description": "Known text sealed with the key, so an app can tell whether it has the right one"
-					}
-				}
-			},
-			"EnableEncryption": {
-				"type": "object",
-				"required": [
-					"keyId",
-					"check"
+					"kind",
+					"code",
+					"codeVerifier"
 				],
 				"additionalProperties": false,
 				"properties": {
-					"keyId": {
+					"kind": {
 						"type": "string",
-						"pattern": "^[A-Za-z0-9_-]{1,64}$"
+						"enum": [
+							"microsoft",
+							"google"
+						]
 					},
-					"check": {
+					"code": {
 						"type": "string",
-						"maxLength": 512
+						"minLength": 1,
+						"maxLength": 4096
+					},
+					"codeVerifier": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9._~-]{43,128}$",
+						"description": "The PKCE verifier of the challenge the sign-in was started with"
+					}
+				}
+			},
+			"ExpectedAccount": {
+				"type": "object",
+				"required": [
+					"kind",
+					"upn"
+				],
+				"properties": {
+					"kind": {
+						"type": "string",
+						"enum": [
+							"microsoft",
+							"todoist",
+							"google"
+						]
+					},
+					"upn": {
+						"type": "string"
 					}
 				}
 			}

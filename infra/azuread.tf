@@ -20,14 +20,10 @@ resource "azuread_application" "cognito" {
   }
 
   web {
-    redirect_uris = local.azure_idp_response_urls
-  }
-
-  single_page_application {
-    redirect_uris = [
-      "${local.web_origin}/auth/microsoft",
-      "http://localhost:8081/auth/microsoft",
-    ]
+    redirect_uris = concat(
+      local.azure_idp_response_urls,
+      ["https://${local.api_domain}/auth/accounts/microsoft/callback"],
+    )
   }
 
   public_client {

@@ -6,16 +6,16 @@ import {
 	type AppSettings,
 	type LayoutStyle,
 } from "../state/app-settings";
-import type { EncryptionSettingsState } from "./encryption-state";
 import type { NativeSettingsModel, NativeSettingsRow } from "./native-settings";
 import { STYLE_LABELS } from "./layout-labels";
 import { menuMetrics } from "./menu-metrics";
 import { rowMetrics } from "./row-metrics";
 import type {
 	AccountAction,
-	AccountOffer,
 	AccountSettingsState,
+	DeviceSettingsState,
 	LinkedAccount,
+	ServerSettingsState,
 } from "./settings-state";
 
 export interface NativeSettingsContext {
@@ -25,7 +25,6 @@ export interface NativeSettingsContext {
 	readonly serverUrl: string;
 	readonly connectServer: (() => void) | null;
 	readonly accounts: AccountSettingsState;
-	readonly encryption: EncryptionSettingsState | null;
 	readonly account: AccountAction | null;
 	readonly exportLists: (() => void) | null;
 }
@@ -51,7 +50,6 @@ export class NativeSettingsForm {
 			NativeSettingsForm.appearance(context),
 			NativeSettingsForm.accounts(context),
 			NativeSettingsForm.server(context),
-			...NativeSettingsForm.encryption(context),
 			NativeSettingsForm.lists(context),
 			NativeSettingsForm.myDay(context),
 			...NativeSettingsForm.export(context),
@@ -186,12 +184,74 @@ export class NativeSettingsForm {
 	}
 
 	private static accounts({ i18n, accounts }: NativeSettingsContext): FieldSection {
-		const { t } = i18n;
-		const note = (key: string, label: string): Field => ({ row: { kind: "note", key, label } });
-		const action = (key: string, label: string, run: () => void): Field => ({
-			row: { kind: "action", key, label },
-			apply: () => run(),
-		});
+		return {
+			key: "accounts",
+			title: i18n.t("settings.accounts"),
+			fields: [
+				...(accounts.home === "device"
+					? NativeSettingsForm.deviceAccounts(i18n, accounts)
+					: NativeSettingsForm.serverAccounts(i18n, accounts)),
+				...(accounts.failure === null
+					? []
+					: [NativeSettingsForm.note("accounts.failure", accounts.failure)]),
+			],
+		};
+	}
+
+	private static note(key: string, label: string): Field {
+		return { row: { kind: "note", key, label } };
+	}
+
+	private static action(key: string, label: string, run: () => void): Field {
+		return { row: { kind: "action", key, label }, apply: () => run() };
+	}
+
+	private static deviceAccounts({ t }: I18n, state: DeviceSettingsState): Field[] {
+		const list: Field = {
+			row: {
+				kind: "accounts",
+				key: "accounts",
+				label: t("accounts.list"),
+				detail: t("accounts.empty"),
+				accounts: state.accounts.map((account) => ({
+					id: account.id,
+					title: account.name,
+					detail: account.note,
+					receiveLabel: t("accounts.receive", { name: account.name }),
+					sendLabel: t("accounts.send", { name: account.name }),
+					reconnectLabel: account.reconnect?.label ?? null,
+					receive: account.receive,
+					send: account.send,
+					intervalMinutes: account.intervalMinutes,
+					syncing: account.syncing,
+				})),
+				offers: state.offers.map((offer) => ({
+					kind: offer.kind,
+					label: offer.label,
+					note: offer.add === null ? offer.note : null,
+				})),
+				strings: {
+					add: t("accounts.addAccount"),
+					remove: t("accounts.removeAccount"),
+					every: t("settings.syncEvery"),
+					minutes: t("settings.syncMinutes"),
+					syncNow: t("accounts.syncNow"),
+					syncing: t("accounts.syncing"),
+				},
+			},
+			owns: (key) => key.startsWith("accounts."),
+			apply: (value, key) => NativeSettingsForm.accountChange(state, key, value),
+		};
+		return [NativeSettingsForm.note("accounts.intro", t("accounts.intro")), list];
+	}
+
+	private static serverAccounts({ t }: I18n, state: ServerSettingsState): Field[] {
+		const { intro, server, waiting } = state;
+		const note = (key: string, label: string) => NativeSettingsForm.note(key, label);
+		const action = (key: string, label: string, run: () => void) =>
+			NativeSettingsForm.action(key, label, run);
+		const removal = (key: string, name: string, remove: () => void) =>
+			action(`${key}.remove`, t("accounts.remove", { name }), remove);
 		const entries = (listed: readonly LinkedAccount[]) =>
 			listed.flatMap((account) => {
 				const key = `account.${account.id}`;
@@ -210,75 +270,44 @@ export class NativeSettingsForm {
 						account.send,
 						(on) => account.setDirection("send", on),
 					),
-					action(`${key}.remove`, t("accounts.remove", { name: account.name }), account.remove),
+					...(account.reconnect === null
+						? []
+						: [action(`${key}.reconnect`, account.reconnect.label, account.reconnect.run)]),
+					removal(key, account.name, account.remove),
 				];
 			});
-		const offered = (prefix: string, offers: readonly AccountOffer[]) =>
-			offers.map((offer) => {
-				const key = `${prefix}.add.${offer.kind}`;
-				return action(key, offer.label, offer.add!);
-			});
-		const { server } = accounts;
 		const hosted =
 			server === null
 				? []
 				: [
-						note("cloud.intro", t("cloud.intro")),
 						...entries(server.accounts),
 						...(server.accounts.length === 0
 							? []
 							: [action("cloud.sync", t("cloud.syncNow"), server.syncNow)]),
-						...offered("cloud", server.offers),
+						...server.offers.map((offer) =>
+							action(`cloud.add.${offer.id}`, offer.label, offer.add!),
+						),
+						...(server.note === null ? [] : [note("cloud.note", server.note)]),
 						...(server.error === null ? [] : [note("cloud.error", server.error)]),
 					];
-		const list: Field = {
-			row: {
-				kind: "accounts",
-				key: "accounts",
-				label: t("accounts.list"),
-				detail: t("accounts.empty"),
-				accounts: accounts.accounts.map((account) => ({
-					id: account.id,
-					title: account.name,
-					detail: account.note,
-					receiveLabel: t("accounts.receive", { name: account.name }),
-					sendLabel: t("accounts.send", { name: account.name }),
-					moveLabel: account.move === null ? null : account.move.label,
-					receive: account.receive,
-					send: account.send,
-					intervalMinutes: account.intervalMinutes,
-					syncing: account.syncing,
-				})),
-				offers: accounts.offers.map((offer) => ({
-					kind: offer.kind,
-					label: offer.label,
-					note: offer.add === null ? offer.note : null,
-				})),
-				strings: {
-					add: t("accounts.addAccount"),
-					remove: t("accounts.removeAccount"),
-					every: t("settings.syncEvery"),
-					minutes: t("settings.syncMinutes"),
-					syncNow: t("accounts.syncNow"),
-					syncing: t("accounts.syncing"),
-				},
-			},
-			owns: (key) => key.startsWith("accounts."),
-			apply: (value, key) => NativeSettingsForm.accountChange(accounts, key, value),
-		};
-		return {
-			key: "accounts",
-			title: t("settings.accounts"),
-			fields: [
-				note("accounts.intro", t("accounts.intro")),
-				list,
-				...hosted,
-				...(accounts.failure === null ? [] : [note("accounts.failure", accounts.failure)]),
-			],
-		};
+		return [
+			note("cloud.intro", intro),
+			...hosted,
+			...waiting.flatMap((account) => {
+				const key = `waiting.${account.id}`;
+				return [
+					note(`${key}.name`, account.name),
+					note(`${key}.note`, account.note),
+					...(account.move === null
+						? []
+						: [action(`${key}.move`, account.move.label, account.move.run)]),
+					removal(key, account.name, account.remove),
+				];
+			}),
+		];
 	}
 
-	private static accountChange(accounts: AccountSettingsState, key: string, value: string): void {
+	private static accountChange(accounts: DeviceSettingsState, key: string, value: string): void {
 		const [, action, id = ""] = key.split(".");
 		const account = accounts.accounts.find((candidate) => candidate.id === id);
 		if (action === "add") {
@@ -289,8 +318,8 @@ export class NativeSettingsForm {
 			account.remove();
 		} else if (action === "sync") {
 			account.syncNow();
-		} else if (action === "move") {
-			account.move?.run();
+		} else if (action === "reconnect") {
+			account.reconnect?.run();
 		} else if (action === "receive" || action === "send") {
 			account.setDirection(action, value === "true");
 		} else if (action === "interval") {
@@ -348,27 +377,6 @@ export class NativeSettingsForm {
 				),
 			],
 		};
-	}
-
-	private static encryption({ i18n, encryption }: NativeSettingsContext): FieldSection[] {
-		if (encryption === null) {
-			return [];
-		}
-		const note = (key: string, label: string): Field => ({ row: { kind: "note", key, label } });
-		return [
-			{
-				key: "encryption",
-				title: i18n.t("encryption.title"),
-				fields: [
-					note("encryption.note", encryption.note),
-					...encryption.actions.map((action): Field => ({
-						row: { kind: "action", key: `encryption.${action.key}`, label: action.label },
-						apply: () => action.run(),
-					})),
-					...(encryption.error === null ? [] : [note("encryption.error", encryption.error)]),
-				],
-			},
-		];
 	}
 
 	private static lists({ settings, i18n }: NativeSettingsContext): FieldSection {

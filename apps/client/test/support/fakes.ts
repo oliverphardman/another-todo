@@ -1,3 +1,4 @@
+import type { Clock, IdGenerator } from "@atd/core";
 import type { ImageBand, ImageSampler } from "../../src/photos/image-sampler";
 import type { ShareGateway, ShareMember } from "../../src/shares/share-gateway";
 import type { SocketLike } from "../../src/sync/realtime-client";
@@ -20,7 +21,6 @@ import type {
 	PasswordCredentials,
 } from "../../src/auth/authorization-server";
 import type { TokenSet } from "../../src/auth/token-set";
-import type { Clock, IdGenerator } from "../../src/domain/ports";
 import type { TaskData } from "../../src/domain/task";
 import type { Connectivity } from "../../src/state/connectivity";
 

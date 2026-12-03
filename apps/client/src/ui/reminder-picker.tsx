@@ -1,5 +1,5 @@
+import { DueDay } from "@atd/core";
 import { View } from "react-native";
-import { DueDay } from "../domain/due-day";
 import { useI18n } from "../i18n/i18n-context";
 import { AppText } from "./app-text";
 import { NativeDateInput } from "./native-date-input";

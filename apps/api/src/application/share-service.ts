@@ -1,9 +1,8 @@
+import type { Clock } from "@atd/core";
 import { ForbiddenError, NotFoundError, ValidationError } from "../domain/errors";
 import { Share } from "../domain/share";
 import type { ShareRepository } from "../domain/share-repository";
 import type { TodoListRepository } from "../domain/todo-list-repository";
-import type { EncryptionGate } from "./encryption-service";
-import type { Clock } from "./ports";
 import type { SharedAccess } from "./shared-access";
 import type { UserDirectory } from "./user-directory";
 
@@ -14,7 +13,6 @@ export class ShareService {
 		private readonly access: SharedAccess,
 		private readonly directory: UserDirectory,
 		private readonly clock: Clock,
-		private readonly encryption: EncryptionGate,
 	) {}
 
 	async add(ownerId: string, listId: string, email: unknown): Promise<Share> {
@@ -22,7 +20,6 @@ export class ShareService {
 			throw new ValidationError("email must be a non-empty string");
 		}
 		await this.requireOwnedList(ownerId, listId);
-		await this.encryption.refuse(ownerId, "Sharing");
 		const user = await this.directory.findByEmail(email.trim());
 		if (user === null) {
 			throw new NotFoundError("No account was found for that email address");
@@ -30,7 +27,6 @@ export class ShareService {
 		if (user.sub === ownerId) {
 			throw new ValidationError("You already own this list");
 		}
-		await this.encryption.refuse(user.sub, "Sharing with that person");
 		const now = this.clock.now();
 		await this.shares.save(Share.membership(ownerId, listId, user.sub, user.email, now));
 		const grant = Share.grant(ownerId, listId, user.sub, user.email, now);

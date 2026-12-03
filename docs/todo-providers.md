@@ -79,6 +79,10 @@ A task sent to Microsoft To Do carries its Another To Do id in a `linkedResource
 
 Copies can still happen if two devices send the same new item before either has the other's link, or if identical items differ in a field one service does not store.
 
+## One connection for each account
+
+`identify()` names the account behind a sign-in, so it is held once. The ATD Server renews a connected account instead of adding it again. An app connected to a server never mirrors a provider: it adds accounts to the server, and moves there any it still holds, or drops them if the server already has them.
+
 ## Errors
 
 | Error                      | Meaning            | Primary: sending a change             |
@@ -94,7 +98,7 @@ A mirror run stops at the first error and tries again. Of that run, the ledger k
 1. Create `apps/core/src/providers/<name>/` implementing `TodoProvider`, reaching the service through `ProviderHttp`.
 2. Add its credentials to `provider-credentials.ts` and construct it in `ProviderFactory`.
 3. Add it to `apps/core/test/todo-provider-contract.test.ts` with a fake of the service. Every provider must pass.
-4. In the app, add an `AccountAuthorizer` in `container.ts` and its name to the message catalog. On the server, add the kind to `ACCOUNT_KINDS` and `openapi.json`.
+4. In the app, add an `AccountAuthorizer` in `container.ts` and its name to the message catalog. Add the kind to `PROVIDER_KINDS` and to `openapi.json`.
 
 ## Limits
 

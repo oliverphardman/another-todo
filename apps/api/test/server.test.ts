@@ -39,8 +39,9 @@ describe("self-hosted server entry point", () => {
 			maxUploadBytes: 10485760,
 			presetThemes: true,
 			providerLinks: true,
-			encryption: true,
 			cloudSync: true,
+			accountSignIn: [],
+			registration: false,
 			defaultSettings: {},
 		});
 		expect((await fetch(`${base}/tasks`)).status).toBe(401);

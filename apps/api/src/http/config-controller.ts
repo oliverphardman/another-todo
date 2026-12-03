@@ -5,12 +5,14 @@ import type { AuthenticationMode, SignIn } from "../composition/platform";
 export interface PublicConfig {
 	readonly authentication: AuthenticationMode;
 	readonly providers: readonly string[];
+	readonly registration: boolean;
 	readonly notice: string | null;
 	readonly realtimeUrl: string | null;
 	readonly signIn: SignIn | null;
 	readonly maxUploadBytes: number;
 	readonly defaultSettings: DefaultSettingsData;
 	readonly cloudSync: boolean;
+	readonly accountSignIn: readonly string[];
 }
 
 export class ConfigController {
@@ -19,7 +21,7 @@ export class ConfigController {
 	router(): Router {
 		const router = Router();
 		router.get("/config", (_request, response) => {
-			response.json({ ...this.config, presetThemes: true, providerLinks: true, encryption: true });
+			response.json({ ...this.config, presetThemes: true, providerLinks: true });
 		});
 		return router;
 	}

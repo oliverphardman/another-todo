@@ -1,4 +1,4 @@
-import { ProviderFactory, type Fetcher } from "@atd/core";
+import { SystemClock, ProviderFactory, type Fetcher } from "@atd/core";
 import { describe, expect, it, vi } from "vitest";
 import { AccountSecrets, MAX_ACCOUNTS } from "../src/application/account-service";
 import {
@@ -7,7 +7,6 @@ import {
 	LEASE_MS,
 } from "../src/application/cloud-sync-service";
 import { CloudSyncInterval } from "../src/application/cloud-sync-interval";
-import { SystemClock } from "../src/application/ports";
 import { createServices } from "../src/bootstrap";
 import { ConnectedAccount } from "../src/domain/connected-account";
 import { DynamoConnectedAccountRepository } from "../src/infrastructure/aws/dynamo-connected-account-repository";
@@ -42,6 +41,7 @@ function cloudApi() {
 	const pusher = new RecordingPusher();
 	const api = createTestApi(client, pusher, new FakeUserDirectory(), {
 		vault,
+		publicUrl: "https://api.example.com",
 		providers: new ProviderFactory(new SystemClock(), service.fetcher),
 	});
 	const call = (method: string, path: string, body?: unknown, user?: string) =>
@@ -66,6 +66,7 @@ describe("connecting accounts", () => {
 			status: "idle",
 			lastSyncedAt: null,
 			createdAt: expect.any(String),
+			providerId: expect.any(String),
 		});
 		expect(JSON.stringify([...client.items.values()])).not.toContain("good");
 		expect((await call("GET", "/accounts")).body.accounts).toEqual([created.body]);
@@ -77,7 +78,7 @@ describe("connecting accounts", () => {
 		const first = await call("POST", "/accounts", { id: "a1", credentials: todoist });
 		const again = await call("POST", "/accounts", { id: "a1", credentials: todoist });
 		expect(again.body).toEqual(first.body);
-		await call("POST", "/accounts", { credentials: todoist });
+		await call("POST", "/accounts", { credentials: { kind: "todoist", token: "second" } });
 		expect((await call("GET", "/accounts")).body.accounts).toHaveLength(2);
 	});
 
@@ -111,6 +112,49 @@ describe("connecting accounts", () => {
 		expect((await call("GET", "/accounts")).body.accounts).toHaveLength(1);
 	});
 
+	it("connects an account once, however often it is signed in to", async () => {
+		const { call } = cloudApi();
+		const first = await call("POST", "/accounts", { id: "a1", credentials: todoist });
+		const again = await call("POST", "/accounts", { id: "a2", credentials: todoist });
+		const unnamed = await call("POST", "/accounts", { credentials: todoist });
+		expect([again.body.id, unnamed.body.id]).toEqual(["a1", "a1"]);
+		expect(again.body.providerId).toBe(first.body.providerId);
+		expect((await call("GET", "/accounts")).body.accounts).toHaveLength(1);
+	});
+
+	it("only signs the same account in again under its id", async () => {
+		const { call } = cloudApi();
+		const other = { kind: "todoist", token: "other" };
+		await call("POST", "/accounts", { id: "a1", credentials: todoist });
+		const swapped = await call("POST", "/accounts", { id: "a1", credentials: other });
+		expect(swapped.body.error).toBe("Sign in to the same account to reconnect it");
+		await call("POST", "/accounts", { id: "a2", credentials: other });
+		const taken = await call("POST", "/accounts", { id: "a1", credentials: other });
+		expect(taken.body.error).toBe("This account is already connected");
+	});
+
+	it("learns which account it holds when it was connected before that was recorded", async () => {
+		const data = new InMemoryDataStore();
+		const service = new FakeTodoistService();
+		const { cloud } = createServices(
+			data,
+			new FakeMediaStorage(),
+			{ deliver: async () => undefined },
+			new FakeUserDirectory(),
+			undefined,
+			{
+				publicUrl: "https://api.example.com",
+				vault,
+				providers: new ProviderFactory(new SystemClock(), service.fetcher),
+			},
+		);
+		const secret = new AccountSecrets(vault).seal("u", "old", { kind: "todoist", token: "good" });
+		await data.accounts.save(ConnectedAccount.create("u", "old", "todoist", secret, new Date()));
+		expect((await cloud!.accounts.list("u"))[0]!.providerId).toBeNull();
+		await cloud!.sync.syncOwner("u");
+		expect((await cloud!.accounts.list("u"))[0]!.providerId).not.toBeNull();
+	});
+
 	it.each([
 		[401, 400],
 		[403, 400],
@@ -126,11 +170,13 @@ describe("connecting accounts", () => {
 		expect((await call("POST", "/accounts", { credentials: { kind: "todoist" } })).status).toBe(
 			400,
 		);
+		const user = (index: number) => ({ kind: "todoist", token: `good${index}` });
 		for (let index = 0; index < MAX_ACCOUNTS; index += 1) {
-			await call("POST", "/accounts", { id: `a${index}`, credentials: todoist });
+			await call("POST", "/accounts", { id: `a${index}`, credentials: user(index) });
 		}
 		expect((await call("POST", "/accounts", { credentials: todoist })).status).toBe(400);
-		expect((await call("POST", "/accounts", { id: "a0", credentials: todoist })).status).toBe(201);
+		expect((await call("POST", "/accounts", { id: "a0", credentials: user(0) })).status).toBe(201);
+		expect((await call("POST", "/accounts", { credentials: user(1) })).status).toBe(201);
 	});
 
 	it("changes and disconnects only the caller's accounts", async () => {
@@ -164,7 +210,7 @@ describe("listing and changing accounts", () => {
 			{ deliver: async () => undefined },
 			new FakeUserDirectory(),
 			undefined,
-			{ vault },
+			{ publicUrl: "https://api.example.com", vault },
 		);
 		expect((await cloud!.accounts.list("u")).map((account) => account.id)).toEqual(["a", "b"]);
 	});
@@ -234,6 +280,39 @@ describe("syncing connected accounts", () => {
 		expect((await call("GET", "/tasks")).body.tasks).toEqual([]);
 	});
 
+	it("creates the next occurrence of a repeating task with no app open", async () => {
+		const { call, service } = await connected();
+		await call("POST", "/accounts/sync");
+		const [task] = (await call("GET", "/tasks")).body.tasks;
+		await call("PATCH", `/tasks/${task.id}`, {
+			repeat: { frequency: "daily" },
+			dueDate: "2099-05-01T00:00:00.000Z",
+		});
+		await call("POST", "/accounts/sync");
+		service.edit("t1", { checked: true });
+		await call("POST", "/accounts/sync");
+		const tasks = (await call("GET", "/tasks")).body.tasks;
+		expect(tasks).toHaveLength(2);
+		expect(tasks).toContainEqual(
+			expect.objectContaining({ id: task.id, completed: true, repeat: null }),
+		);
+		expect(tasks).toContainEqual(
+			expect.objectContaining({ completed: false, dueDate: "2099-05-02T00:00:00.000Z" }),
+		);
+		await call("POST", "/accounts/sync");
+		expect(service.titles()).toEqual(["Report", "Report"]);
+	});
+
+	it("advances a repeating task completed while no account was being synced", async () => {
+		const { call, service } = await connected();
+		await call("PATCH", "/accounts/a1", { receive: false, send: false });
+		await call("POST", "/tasks", { title: "A", completed: true, repeat: { frequency: "daily" } });
+		service.requests.length = 0;
+		await call("POST", "/accounts/sync");
+		expect((await call("GET", "/tasks")).body.tasks).toHaveLength(2);
+		expect(service.requests).toEqual([]);
+	});
+
 	it("keeps list names and deletions in step", async () => {
 		const { call, service } = await connected();
 		await call("POST", "/accounts/sync");
@@ -289,7 +368,11 @@ describe("CloudSyncService", () => {
 			channel,
 			new FakeUserDirectory(),
 			undefined,
-			{ vault, providers: new ProviderFactory(new SystemClock(), fetcher) },
+			{
+				publicUrl: "https://api.example.com",
+				vault,
+				providers: new ProviderFactory(new SystemClock(), fetcher),
+			},
 		);
 		return { data, channel, cloud: built.cloud! };
 	}
@@ -421,7 +504,6 @@ describe("Cloud Sync entry point", () => {
 		SHARES_TABLE_NAME: "sh",
 		ACCOUNTS_TABLE_NAME: "ac",
 		SYNC_TABLE_NAME: "sy",
-		ENCRYPTION_TABLE_NAME: "en",
 		PHOTOS_BUCKET: "bucket",
 		CONNECTIONS_TABLE_NAME: "c",
 		WEBSOCKET_MANAGEMENT_URL: "https://ws.example.com/prod",

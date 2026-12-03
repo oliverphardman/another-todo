@@ -1,5 +1,4 @@
-import { DueDay } from "../domain/due-day";
-import type { RepeatRule } from "../domain/recurrence";
+import { DueDay, type RepeatRule } from "@atd/core";
 import type { MessageKey } from "./en-us";
 import { CATALOGS, DEFAULT_LOCALE } from "./locales";
 import { PluralRule } from "./plural-rule";

@@ -14,7 +14,7 @@ struct SettingsModel: Decodable {
     let detail: String?
     let receiveLabel: String
     let sendLabel: String
-    let moveLabel: String?
+    let reconnectLabel: String?
     let receive: Bool
     let send: Bool
     let intervalMinutes: Int
@@ -358,8 +358,8 @@ private struct SettingsAccountDetail: View {
         }
       }
       .disabled(account.syncing)
-      if let move = account.moveLabel {
-        Button(move) { send("accounts.move.\(account.id)", "") }
+      if let reconnect = account.reconnectLabel {
+        Button(reconnect) { send("accounts.reconnect.\(account.id)", "") }
       }
     }
   }

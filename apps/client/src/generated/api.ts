@@ -369,7 +369,10 @@ export interface paths {
         /** List the accounts the server keeps in step (Cloud Sync) */
         get: operations["listAccounts"];
         put?: never;
-        /** Connect an account, or sign an existing one in again */
+        /**
+         * Connect an account, or sign an existing one in again
+         * @description An account is connected once. Credentials for an account that is already connected renew that connection, which keeps its id
+         */
         post: operations["connectAccount"];
         delete?: never;
         options?: never;
@@ -414,20 +417,55 @@ export interface paths {
         patch: operations["changeAccount"];
         trace?: never;
     };
-    "/encryption": {
+    "/auth/accounts/{kind}/start": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Whether the caller's tasks are end-to-end encrypted */
-        get: operations["getEncryption"];
-        /** Turn on end-to-end encryption; the key never reaches the server */
-        put: operations["enableEncryption"];
+        /** Start signing in to an account with the server's own app registration */
+        get: operations["startAccountSignIn"];
+        put?: never;
         post?: never;
-        /** Turn off end-to-end encryption */
-        delete: operations["disableEncryption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/accounts/{kind}/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Return the provider's authorization code to the app
+         * @description The app then sends the code and its PKCE verifier to POST /accounts
+         */
+        get: operations["finishAccountSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create your own account (only where self-service registration is on) */
+        post: operations["register"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -452,7 +490,6 @@ export interface components {
             /** @description Whether any file is attached to the task */
             hasAttachments: boolean;
             id: string;
-            /** @description Plain text, or an atd1 envelope for an end-to-end encrypted account */
             title: string;
             completed: boolean;
             importance: components["schemas"]["Importance"];
@@ -483,7 +520,6 @@ export interface components {
         CreateTask: {
             /** @description Optional client generated id that makes creation idempotent */
             id?: string;
-            /** @description Plain text, or an atd1 envelope for an end-to-end encrypted account */
             title: string;
             completed?: boolean;
             importance?: components["schemas"]["Importance"];
@@ -507,7 +543,6 @@ export interface components {
             providers?: components["schemas"]["ProviderLinks"];
         };
         UpdateTask: {
-            /** @description Plain text, or an atd1 envelope for an end-to-end encrypted account */
             title?: string;
             completed?: boolean;
             importance?: components["schemas"]["Importance"];
@@ -741,9 +776,15 @@ export interface components {
             lastSyncedAt: string | null;
             /** Format: date-time */
             createdAt: string;
+            /** @description Identifies the account on its service, so apps can tell that they already hold it. Missing until the server has learned it */
+            providerId?: string;
+            /** @description The address the account signs in with, where the provider tells it */
+            upn?: string;
         };
         AccountCollection: {
             accounts: components["schemas"]["Account"][];
+            /** @description Accounts the server's configuration lists for the caller that are not connected yet */
+            expected: components["schemas"]["ExpectedAccount"][];
         };
         /** @description Sign-in details of an account. They are stored encrypted and never returned */
         ProviderCredentials: {
@@ -759,26 +800,30 @@ export interface components {
                 expiresAt: number;
             };
         };
+        /** @description Either the credentials an app holds, or the authorization code of a sign-in the server started */
         ConnectAccount: {
             /** @description Optional client generated id that makes connecting idempotent */
             id?: string;
             receive?: boolean;
             send?: boolean;
-            credentials: components["schemas"]["ProviderCredentials"];
+            credentials?: components["schemas"]["ProviderCredentials"];
+            authorization?: components["schemas"]["AccountAuthorization"];
         };
         ChangeAccount: {
             receive?: boolean;
             send?: boolean;
         };
-        Encryption: {
-            enabled: boolean;
-            keyId: string | null;
-            /** @description Known text sealed with the key, so an app can tell whether it has the right one */
-            check: string | null;
+        AccountAuthorization: {
+            /** @enum {string} */
+            kind: "microsoft" | "google";
+            code: string;
+            /** @description The PKCE verifier of the challenge the sign-in was started with */
+            codeVerifier: string;
         };
-        EnableEncryption: {
-            keyId: string;
-            check: string;
+        ExpectedAccount: {
+            /** @enum {string} */
+            kind: "microsoft" | "todoist" | "google";
+            upn: string;
         };
     };
     responses: {
@@ -1412,7 +1457,7 @@ export interface operations {
                     "application/json": {
                         /** @enum {string} */
                         authentication: "none" | "password" | "external";
-                        providers: "Microsoft"[];
+                        providers: ("Microsoft" | "Google")[];
                         notice: string | null;
                         realtimeUrl: string | null;
                         defaultSettings: components["schemas"]["DefaultSettings"];
@@ -1429,8 +1474,10 @@ export interface operations {
                         providerLinks: boolean;
                         /** @description Whether the server can keep provider accounts in step on the clients' behalf */
                         cloudSync: boolean;
-                        /** @description Whether the server supports end-to-end encryption */
-                        encryption: boolean;
+                        /** @description The accounts the server signs in to itself, as a confidential client */
+                        accountSignIn: ("microsoft" | "google")[];
+                        /** @description Whether people may create their own accounts */
+                        registration: boolean;
                     };
                 };
             };
@@ -1700,28 +1747,79 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    getEncryption: {
+    startAccountSignIn: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description Where the app receives the result: anothertodo://auth/callback, or /auth/callback on an allowed origin */
+                redirect_uri: string;
+                /** @description S256 PKCE challenge. Only the app holding its verifier can finish the sign-in */
+                code_challenge: string;
+                /** @description The address to preselect */
+                login_hint?: string;
+            };
             header?: never;
-            path?: never;
+            path: {
+                kind: "microsoft" | "google";
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The caller's encryption */
-            200: {
+            /** @description To the provider's sign-in page */
+            302: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["Encryption"];
-                };
+                content?: never;
             };
-            default: components["responses"]["Error"];
+            /** @description The redirect or challenge is not acceptable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The server cannot sign in to this provider */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
-    enableEncryption: {
+    finishAccountSignIn: {
+        parameters: {
+            query: {
+                /** @description The redirect the sign-in was started with */
+                state: string;
+                code?: string;
+            };
+            header?: never;
+            path: {
+                kind: "microsoft" | "google";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To the app, with code or error in the fragment */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The redirect is not allowed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    register: {
         parameters: {
             query?: never;
             header?: never;
@@ -1730,39 +1828,41 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EnableEncryption"];
+                "application/json": {
+                    username: string;
+                    password: string;
+                };
             };
         };
         responses: {
-            /** @description The caller's encryption */
-            200: {
+            /** @description Created and signed in */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Encryption"];
+                    "application/json": {
+                        /** @enum {string} */
+                        tokenType: "Bearer";
+                        accessToken: string;
+                        expiresIn: number;
+                    };
                 };
             };
-            default: components["responses"]["Error"];
-        };
-    };
-    disableEncryption: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Off */
-            204: {
+            /** @description The username is taken or not acceptable, or the password is too short */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            default: components["responses"]["Error"];
+            /** @description The server does not accept new accounts */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
 }

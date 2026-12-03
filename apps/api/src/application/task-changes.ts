@@ -1,8 +1,6 @@
+import { DueDay, FREQUENCIES, type Frequency, type RepeatRule, type TaskStep } from "@atd/core";
 import { EntityId } from "../domain/entity-id";
 import { ValidationError } from "../domain/errors";
-import { FREQUENCIES, type Frequency, type Recurrence } from "../domain/recurrence";
-import { SealedText } from "../domain/sealed-text";
-import type { TaskStep } from "../domain/task-step";
 import type { Importance, Task } from "../domain/task";
 
 export interface TaskInput {
@@ -67,7 +65,7 @@ export class TaskChanges {
 		return result;
 	}
 
-	static repeat(value: unknown): Recurrence | null {
+	static repeat(value: unknown): RepeatRule | null {
 		if (value === null) {
 			return null;
 		}
@@ -133,11 +131,7 @@ export class TaskChanges {
 		if (value === null) {
 			return null;
 		}
-		if (
-			typeof value !== "string" ||
-			!/^\d{4}-\d{2}-\d{2}$/.test(value) ||
-			!new Date(`${value}T00:00:00.000Z`).toISOString().startsWith(value)
-		) {
+		if (typeof value !== "string" || !DueDay.isValid(value)) {
 			throw new ValidationError(`${field} must be a YYYY-MM-DD date or null`);
 		}
 		return value;
@@ -149,7 +143,7 @@ export class TaskChanges {
 		}
 		return value.map((item: unknown) => {
 			const { id, title, completed } = (item ?? {}) as Record<string, unknown>;
-			if (typeof title !== "string" || title.trim().length === 0 || !SealedText.fits(title, 256)) {
+			if (typeof title !== "string" || title.trim().length === 0 || title.length > 256) {
 				throw new ValidationError("a step title must be 1 to 256 characters");
 			}
 			if (typeof completed !== "boolean") {
@@ -160,7 +154,7 @@ export class TaskChanges {
 	}
 
 	static note(value: unknown): string {
-		if (typeof value !== "string" || !SealedText.fits(value, 10000)) {
+		if (typeof value !== "string" || value.length > 10000) {
 			throw new ValidationError("note must be a string of at most 10000 characters");
 		}
 		return value;

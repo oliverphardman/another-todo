@@ -1,4 +1,4 @@
-import { DueDay } from "./due-day";
+import { DueDay } from "@atd/core";
 import type { MessageKey } from "../i18n/en-us";
 import {
 	DEFAULT_SETTINGS,

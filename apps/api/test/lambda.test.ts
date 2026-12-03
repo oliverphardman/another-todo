@@ -14,7 +14,6 @@ describe("server entry point", () => {
 		vi.stubEnv("SHARES_TABLE_NAME", "shares");
 		vi.stubEnv("ACCOUNTS_TABLE_NAME", "accounts");
 		vi.stubEnv("SYNC_TABLE_NAME", "sync");
-		vi.stubEnv("ENCRYPTION_TABLE_NAME", "encryption");
 		vi.stubEnv("CONNECTIONS_TABLE_NAME", "connections");
 		vi.stubEnv("WEBSOCKET_MANAGEMENT_URL", "https://ws.example.com/prod");
 		vi.stubEnv("COGNITO_USER_POOL_ID", "eu-west-1_abc123");

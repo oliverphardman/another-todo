@@ -1,4 +1,5 @@
-import { ProviderFactory } from "@atd/core";
+import type { ProviderSource } from "@atd/core";
+import { GLOBAL_FETCHER, SystemClock, ProviderFactory } from "@atd/core";
 import express, { type Express, type RequestHandler } from "express";
 import * as OpenApiValidator from "express-openapi-validator";
 import type { OpenAPIV3 } from "express-openapi-validator/dist/framework/types";
@@ -6,21 +7,25 @@ import spec from "../openapi.json";
 import type { ChangeChannel } from "./application/change-channel";
 import type { DataStore } from "./application/data-store";
 import type { MediaStorage } from "./application/media-storage";
-import { AccountSecrets, AccountService, type ProviderSource } from "./application/account-service";
+import { AccountAuthorization } from "./application/account-authorization";
+import { AccountSecrets, AccountService } from "./application/account-service";
+import type { OAuthRegistrations } from "./application/oauth-registrations";
+import { RedirectPolicy } from "./application/redirect-policy";
+import { readRegistrations } from "./composition/oauth-settings";
+import { AccountAuthorizationController } from "./http/account-authorization-controller";
 import { ChangeNotifier } from "./application/change-notifier";
 import type { CloudHubDependencies } from "./application/cloud-hub";
 import { CloudSyncInterval } from "./application/cloud-sync-interval";
 import { CloudSyncService } from "./application/cloud-sync-service";
+import type { AccountRoster } from "./application/configured-users";
 import type { CredentialVault } from "./application/credential-vault";
 import { DefaultSettings, type DefaultSettingsData } from "./application/default-settings";
-import { EncryptionGate, EncryptionService } from "./application/encryption-service";
-import { SealedDataStore } from "./application/sealed-data-store";
 import { GroupService } from "./application/group-service";
 import { ListService } from "./application/list-service";
 import { AttachmentService } from "./application/attachment-service";
 import { PhotoService } from "./application/photo-service";
 import { DEFAULT_MAX_UPLOAD_BYTES, UploadLimit } from "./application/upload-limit";
-import { SystemClock, UuidGenerator } from "./application/ports";
+import { UuidGenerator } from "./application/ports";
 import { SharedAccess } from "./application/shared-access";
 import { ShareService } from "./application/share-service";
 import type { UserDirectory } from "./application/user-directory";
@@ -34,7 +39,6 @@ import { ChangeBroadcast } from "./http/change-broadcast";
 import { ConfigController } from "./http/config-controller";
 import { CorsPolicy } from "./http/cors-policy";
 import { DiscoveryController } from "./http/discovery-controller";
-import { EncryptionController } from "./http/encryption-controller";
 import { ErrorHandler } from "./http/error-handler";
 import { GroupController } from "./http/group-controller";
 import { ListController } from "./http/list-controller";
@@ -57,9 +61,11 @@ export interface ApiConfig {
 	readonly maxUploadBytes: number;
 	readonly defaultSettings: DefaultSettingsData;
 	readonly cloudSyncMinutes: number;
+	readonly registrations: OAuthRegistrations;
 }
 
 export interface CloudServices {
+	readonly authorization: AccountAuthorization;
 	readonly accounts: AccountService;
 	readonly sync: CloudSyncService;
 }
@@ -67,6 +73,10 @@ export interface CloudServices {
 export interface CloudOptions {
 	readonly vault: CredentialVault;
 	readonly providers?: ProviderSource;
+	readonly publicUrl: string;
+	readonly origins?: readonly string[];
+	readonly registrations?: OAuthRegistrations;
+	readonly roster?: AccountRoster;
 }
 
 export interface Services {
@@ -79,7 +89,6 @@ export interface Services {
 	readonly groups: GroupService;
 	readonly shares: ShareService;
 	readonly notifier: ChangeNotifier;
-	readonly encryption: EncryptionService;
 	readonly cloud: CloudServices | null;
 }
 
@@ -96,6 +105,7 @@ export function readConfig(env: Env, fallbackUrl?: string): ApiConfig {
 		maxUploadBytes: UploadLimit.parse(settings.optional("MAX_UPLOAD_MB")),
 		defaultSettings: DefaultSettings.parse(settings.optional("DEFAULT_SETTINGS")),
 		cloudSyncMinutes: CloudSyncInterval.parse(settings.optional("CLOUD_SYNC_INTERVAL_MINUTES")),
+		registrations: readRegistrations(settings),
 	};
 }
 
@@ -117,14 +127,19 @@ export function createApp(
 		new ConfigController({
 			authentication: identity.mode,
 			providers: identity.providers,
+			registration: identity.registration,
 			notice: config.notice,
 			realtimeUrl: realtime.endpoint,
 			signIn: identity.signIn,
 			maxUploadBytes: config.maxUploadBytes,
 			defaultSettings: config.defaultSettings,
 			cloudSync: services.cloud !== null,
+			accountSignIn: services.cloud?.authorization.kinds ?? [],
 		}).router(),
 	);
+	if (services.cloud !== null) {
+		app.use(new AccountAuthorizationController(services.cloud.authorization).router());
+	}
 	if (identity.router !== null) {
 		app.use(identity.router);
 	}
@@ -132,23 +147,13 @@ export function createApp(
 		app.use(media.router);
 	}
 	app.use(
-		[
-			"/tasks",
-			"/lists",
-			"/groups",
-			"/view-settings",
-			"/photos",
-			"/accounts",
-			"/encryption",
-			"/mcp",
-		],
+		["/tasks", "/lists", "/groups", "/view-settings", "/photos", "/accounts", "/mcp"],
 		RouteSupport.authenticate(identity.authenticator),
 	);
 	app.use(
-		["/tasks", "/lists", "/view-settings", "/photos", "/encryption", "/mcp"],
+		["/tasks", "/lists", "/view-settings", "/photos", "/mcp"],
 		new ChangeBroadcast(services.notifier).middleware(),
 	);
-	app.use("/mcp", RouteSupport.refuseWhen(new EncryptionGate(services.encryption), "MCP"));
 	app.use(
 		"/mcp",
 		new McpController(new McpServer(createTools(services.tasks, services.lists))).router(),
@@ -168,7 +173,6 @@ export function createApp(
 	app.use("/lists", new ListController(services.lists, services.shares).router());
 	app.use("/groups", new GroupController(services.groups).router());
 	app.use("/view-settings", new SettingsController(services.settings).router());
-	app.use("/encryption", new EncryptionController(services.encryption).router());
 	app.use("/photos", new PhotoController(services.photos).router());
 	app.use(
 		"/accounts",
@@ -181,7 +185,7 @@ export function createApp(
 }
 
 export function createServices(
-	store: DataStore,
+	data: DataStore,
 	storage: MediaStorage,
 	channel: ChangeChannel,
 	directory: UserDirectory,
@@ -190,9 +194,6 @@ export function createServices(
 ): Services {
 	const ids = new UuidGenerator();
 	const clock = new SystemClock();
-	const encryption = new EncryptionService(store.encryption, store, clock);
-	const gate = new EncryptionGate(encryption);
-	const data = SealedDataStore.wrap(store, encryption);
 	const access = new SharedAccess(data.shares);
 	const attachments = new AttachmentService(
 		data.attachments,
@@ -200,7 +201,6 @@ export function createServices(
 		storage,
 		ids,
 		clock,
-		gate,
 		maxUploadBytes,
 	);
 	const tasks = new TaskService(data.tasks, data.lists, access, ids, clock, attachments);
@@ -220,16 +220,15 @@ export function createServices(
 		lists,
 		attachments,
 		taskViews: new TaskPresenter(data.attachments),
-		shares: new ShareService(data.shares, data.lists, access, directory, clock, gate),
+		shares: new ShareService(data.shares, data.lists, access, directory, clock),
 		groups: new GroupService(data.groups, data.lists, ids, clock),
 		settings: new ViewSettingsService(data.settings, data.photos, clock),
 		photos: new PhotoService(data.photos, data.settings, storage, ids, clock, maxUploadBytes),
 		notifier,
-		encryption,
 		cloud:
 			cloud === null
 				? null
-				: createCloudServices(data, cloud, gate, notifier, {
+				: createCloudServices(data, cloud, notifier, {
 						taskService: tasks,
 						listService: lists,
 						tasks: data.tasks,
@@ -241,23 +240,34 @@ export function createServices(
 
 function createCloudServices(
 	data: DataStore,
-	{ vault, providers }: CloudOptions,
-	gate: EncryptionGate,
+	{ vault, providers, publicUrl, origins = [], registrations = {}, roster }: CloudOptions,
 	notifier: ChangeNotifier,
 	hub: CloudHubDependencies,
 ): CloudServices {
 	const clock = new SystemClock();
 	const secrets = new AccountSecrets(vault);
-	const source = providers ?? new ProviderFactory(clock);
+	const authorization = new AccountAuthorization({
+		registrations,
+		publicUrl,
+		redirects: new RedirectPolicy(publicUrl, origins),
+		clock,
+	});
+	const source =
+		providers ??
+		new ProviderFactory(clock, GLOBAL_FETCHER, (credentials) =>
+			authorization.secretFor(credentials),
+		);
 	return {
+		authorization,
 		accounts: new AccountService(
+			authorization,
 			data.accounts,
 			data.syncState,
 			secrets,
 			source,
 			hub.ids,
 			clock,
-			gate,
+			roster,
 		),
 		sync: new CloudSyncService({
 			accounts: data.accounts,
@@ -279,7 +289,15 @@ export function servicesFor(config: ApiConfig, platform: Platform): Services {
 		platform.realtime.channel,
 		platform.identity.directory,
 		config.maxUploadBytes,
-		config.cloudSyncMinutes === 0 || platform.vault === null ? null : { vault: platform.vault },
+		config.cloudSyncMinutes === 0 || platform.vault === null
+			? null
+			: {
+					vault: platform.vault,
+					publicUrl: config.publicUrl,
+					origins: config.corsOrigins,
+					registrations: config.registrations,
+					roster: platform.identity.roster,
+				},
 	);
 }
 

@@ -99,18 +99,10 @@ describe("the macOS settings window", () => {
 			value: "https://api.test",
 			enabled: false,
 		});
-		expect(native.row("accounts")).toMatchObject({
-			kind: "accounts",
-			label: "Accounts",
-			detail: "No accounts yet. Use the plus button to add one.",
-			accounts: [],
-			strings: { add: "Add an account", remove: "Remove selected account", syncing: "Syncing" },
-		});
-		expect(native.row("accounts").offers).toContainEqual({
-			kind: "todoist",
-			label: "Add Todoist",
-			note: null,
-		});
+		expect(native.row("accounts")).toBeUndefined();
+		expect(native.row("cloud.intro").label).toBe(
+			"This server cannot sync accounts, and apps connected to a server do not sync them either.",
+		);
 		expect(native.row("server.send")).toMatchObject({ kind: "toggle", value: "true" });
 		expect(native.shown.sections.at(-1)!.rows).toEqual([
 			{ kind: "button", key: "account", label: "Log Out" },
@@ -160,7 +152,7 @@ describe("the macOS settings window", () => {
 
 	it("ignores read only and unknown rows", async () => {
 		const app = await start();
-		const connect = vi.spyOn(app.container.accounts, "connect");
+		const connect = vi.spyOn(app.container.linking, "link");
 		await native.change("serverUrl", "https://elsewhere.test");
 		await native.change("nothing", "true");
 		await native.nothing();
@@ -177,7 +169,19 @@ describe("the macOS settings window", () => {
 	});
 
 	it("adds an account, steers it and removes it", async () => {
-		const app = await start({ config: { googleClientId: "" } });
+		const app = await start({ config: { hosted: false, googleClientId: "" } });
+		expect(native.row("accounts")).toMatchObject({
+			kind: "accounts",
+			label: "Accounts",
+			detail: "No accounts yet. Use the plus button to add one.",
+			accounts: [],
+			strings: { add: "Add an account", remove: "Remove selected account", syncing: "Syncing" },
+		});
+		expect(native.row("accounts").offers).toContainEqual({
+			kind: "todoist",
+			label: "Add Todoist",
+			note: null,
+		});
 		expect(native.row("accounts").offers).toContainEqual({
 			kind: "google",
 			label: "Add Google Tasks",
@@ -191,7 +195,7 @@ describe("the macOS settings window", () => {
 		expect(listed()).toMatchObject({
 			receiveLabel: "Receive tasks and updates from Microsoft To Do",
 			sendLabel: "Send tasks and updates to Microsoft To Do",
-			moveLabel: null,
+			reconnectLabel: null,
 			receive: true,
 			send: true,
 			intervalMinutes: 2,
@@ -208,7 +212,6 @@ describe("the macOS settings window", () => {
 		const requests = app.services.requests.length;
 		await native.change(`accounts.sync.${id}`, "");
 		await vi.waitFor(() => expect(app.services.requests.length).toBeGreaterThan(requests));
-		await native.change(`accounts.move.${id}`, "");
 		await native.change("accounts.add.unknown", "");
 		await native.change("accounts.unknown.nobody", "");
 		await native.change(`accounts.unknown.${id}`, "");
@@ -220,7 +223,7 @@ describe("the macOS settings window", () => {
 	});
 
 	it("reports an account that could not be connected or synced", async () => {
-		const app = await start();
+		const app = await start({ config: { hosted: false } });
 		app.oauth.result = null;
 		await native.change("accounts.add.microsoft", "");
 		await vi.waitFor(() =>
@@ -229,9 +232,9 @@ describe("the macOS settings window", () => {
 			),
 		);
 		app.oauth.result = { accessToken: "a", refreshToken: null, expiresAt: 4_000_000_000_000 };
-		app.services.status = 503;
 		await native.change("accounts.add.microsoft", "");
 		await vi.waitFor(() => expect(app.container.registry.get()).toHaveLength(1));
+		app.services.status = 503;
 		await act(async () => app.connectivity.setOnline(true));
 		await act(() => app.container.accounts.syncNow());
 		await vi.waitFor(() =>

@@ -1,17 +1,19 @@
-import type {
-	HubList,
-	HubTask,
-	MirrorHub,
-	NewHubList,
-	ProviderLinks,
-	RemoteTaskChanges,
+import {
+	DueDay,
+	TaskSteps,
+	type HubList,
+	type HubTask,
+	type IdGenerator,
+	type MirrorHub,
+	type NewHubList,
+	type ProviderLinks,
+	type RemoteTaskChanges,
 } from "@atd/core";
 import type { Task } from "../domain/task";
 import type { TaskRepository } from "../domain/task-repository";
 import type { TodoList } from "../domain/todo-list";
 import type { TodoListRepository } from "../domain/todo-list-repository";
 import type { ListService } from "./list-service";
-import type { IdGenerator } from "./ports";
 import type { TaskInput } from "./task-changes";
 import type { TaskService } from "./task-service";
 
@@ -35,6 +37,16 @@ export class CloudHub implements MirrorHub {
 
 	get changed(): boolean {
 		return this.written;
+	}
+
+	async advanceRepeats(): Promise<void> {
+		for (const task of [...(await this.loadedTasks()).values()]) {
+			const advance = await this.dependencies.taskService.advance(task);
+			if (advance !== null) {
+				this.keepTask(advance.completed);
+				this.keepTask(advance.next);
+			}
+		}
 	}
 
 	async lists(): Promise<readonly HubList[]> {
@@ -120,14 +132,10 @@ export class CloudHub implements MirrorHub {
 			...(importance !== undefined && { importance }),
 			...(note !== undefined && { note }),
 			...(dueDay !== undefined && {
-				dueDate: dueDay === null ? null : `${dueDay}T00:00:00.000Z`,
+				dueDate: dueDay === null ? null : DueDay.toIso(dueDay),
 			}),
 			...(steps !== undefined && {
-				steps: steps.map((step, index) => ({
-					id: current?.steps[index]?.id ?? this.dependencies.ids.next(),
-					title: step.title,
-					completed: step.completed,
-				})),
+				steps: TaskSteps.identify(steps, current?.steps ?? [], this.dependencies.ids),
 			}),
 		};
 	}
@@ -167,7 +175,7 @@ export class CloudHub implements MirrorHub {
 			title: task.title,
 			completed: task.completed,
 			importance: task.importance,
-			dueDay: task.dueDate?.toISOString().slice(0, 10) ?? null,
+			dueDay: task.dueDay,
 			note: task.note,
 			steps: task.steps.map(({ title, completed }) => ({ title, completed })),
 			links: task.providers.values,

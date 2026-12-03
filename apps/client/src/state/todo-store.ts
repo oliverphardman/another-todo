@@ -1,11 +1,15 @@
+import {
+	DueDay,
+	type Clock,
+	Recurrence,
+	type RepeatRule,
+	type TaskStep,
+	type ProviderLinks,
+	type IdGenerator,
+} from "@atd/core";
 import type { SoundPlayer } from "../audio/sound-player";
-import { DueDay } from "../domain/due-day";
-import type { Clock, IdGenerator } from "../domain/ports";
-import type { ProviderLinks } from "@atd/core";
-import { Recurrence, type RepeatRule } from "../domain/recurrence";
 import { Task, type TaskChanges } from "../domain/task";
 import { TaskSorter } from "../domain/task-sorter";
-import type { TaskStepData } from "../domain/task-step";
 import { Group } from "../domain/group";
 import { SearchView, TaskView, ViewCatalog } from "../domain/task-view";
 import { TodoList } from "../domain/todo-list";
@@ -511,18 +515,6 @@ export class TodoStore extends Observable<TodoState> {
 		return task.id;
 	}
 
-	rewriteContent(): void {
-		for (const group of this.get().groups) {
-			this.renameGroup(group.id, group.name);
-		}
-		for (const list of this.get().lists) {
-			this.renameList(list.id, list.name);
-		}
-		for (const task of this.get().tasks) {
-			this.updateTask(task.id, { title: task.title, note: task.note, steps: task.steps });
-		}
-	}
-
 	rollRepeats(): void {
 		const now = this.clock.now().toISOString();
 		for (const task of this.get().tasks) {
@@ -617,12 +609,12 @@ export class TodoStore extends Observable<TodoState> {
 		const task = this.get().tasks.find((candidate) => candidate.id === taskId);
 		const trimmed = title.trim();
 		if (task !== undefined && trimmed.length > 0) {
-			const step: TaskStepData = { id: this.ids.next(), title: trimmed, completed: false };
+			const step: TaskStep = { id: this.ids.next(), title: trimmed, completed: false };
 			this.updateTask(taskId, { steps: [...task.steps, step] });
 		}
 	}
 
-	updateStep(taskId: string, stepId: string, changes: Partial<Omit<TaskStepData, "id">>): void {
+	updateStep(taskId: string, stepId: string, changes: Partial<Omit<TaskStep, "id">>): void {
 		const task = this.get().tasks.find((candidate) => candidate.id === taskId);
 		if (task === undefined) {
 			return;

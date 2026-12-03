@@ -11,6 +11,7 @@ import { I18nProvider } from "../src/i18n/i18n-context";
 import { MemoryKeyValueStore } from "../src/storage/key-value-store";
 import { ServerGate } from "../src/ui/server-gate";
 import { ThemeProvider } from "../src/ui/theme-context";
+import { FakeCloudGateway } from "./support/fake-cloud-gateway";
 import { renderApp } from "./support/render-app";
 
 const PSEUDO = "pseudo";
@@ -130,7 +131,7 @@ describe("every user-visible string comes from the message catalog", () => {
 
 	it("the server address prompt and its errors", async () => {
 		const session = new ServerSession(
-			AppConfigReader.read({}, undefined, undefined),
+			AppConfigReader.read({}, "android", undefined, undefined),
 			new ServerSettings(new MemoryKeyValueStore(), null, ownedData()),
 			new ServerInfoLoader(async () => new Response("{}", { status: 500 })),
 		);
@@ -367,6 +368,25 @@ describe("every user-visible string comes from the message catalog", () => {
 		expect(unlocalized()).toEqual([]);
 	});
 
+	it("accounts waiting for a server", async () => {
+		await start({
+			config: { cloudSync: true },
+			cloudGateway: new FakeCloudGateway(),
+			saved: {
+				"atd.accounts": JSON.stringify([
+					{ id: "ms", kind: "microsoft", receive: true, send: true },
+				]),
+			},
+		});
+		await act(async () => {
+			fireEvent.click(byLabel("settings.title"));
+		});
+		byText("cloud.intro");
+		byText("cloud.microsoftElsewhere");
+		byText("accounts.waitingElsewhere");
+		expect(unlocalized()).toEqual([]);
+	});
+
 	it("the narrow layout", async () => {
 		await start({ width: 400 });
 		byLabel("list.showLists");
@@ -386,7 +406,7 @@ describe("every user-visible string comes from the message catalog", () => {
 		for (const key of [
 			"settings.appearance",
 			"settings.accounts",
-			"accounts.intro",
+			"cloud.unavailable",
 			"settings.server",
 			"settings.showLists",
 			"settings.yesterdayHint",

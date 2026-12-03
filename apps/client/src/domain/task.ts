@@ -1,7 +1,11 @@
-import { DueDay } from "./due-day";
-import type { ProviderLinks } from "@atd/core";
-import { Recurrence, type RepeatRule } from "./recurrence";
-import type { TaskStepData } from "./task-step";
+import {
+	DueDay,
+	type RepeatRule,
+	type TaskStep,
+	type ProviderLinks,
+	RepeatSeries,
+	TaskSteps,
+} from "@atd/core";
 
 export type Importance = "normal" | "high";
 
@@ -13,7 +17,7 @@ export interface TaskData {
 	readonly listId: string | null;
 	readonly myDay: string | null;
 	readonly myDayDismissed: string | null;
-	readonly steps: readonly TaskStepData[];
+	readonly steps: readonly TaskStep[];
 	readonly note: string;
 	readonly position?: number | null;
 	readonly dueDate: string | null;
@@ -31,7 +35,7 @@ export interface TaskChanges {
 	readonly listId?: string | null;
 	readonly myDay?: string | null;
 	readonly myDayDismissed?: string | null;
-	readonly steps?: readonly TaskStepData[];
+	readonly steps?: readonly TaskStep[];
 	readonly note?: string;
 	readonly position?: number | null;
 	readonly dueDate?: string | null;
@@ -79,7 +83,7 @@ export class Task {
 		return this.data.listId;
 	}
 
-	get steps(): readonly TaskStepData[] {
+	get steps(): readonly TaskStep[] {
 		return this.data.steps ?? [];
 	}
 
@@ -115,35 +119,24 @@ export class Task {
 	}
 
 	nextOccurrence(today: string, createdAt: string): Task | null {
-		if (!this.completed || this.repeat === null) {
+		const next = RepeatSeries.next(this, today);
+		if (next === null) {
 			return null;
 		}
-		const due = this.dueDay ?? today;
-		const next = new Recurrence(this.repeat).upcoming(due, today);
-		const series = this.id.replace(/-r\d{8}$/, "").slice(0, 54);
 		const { providers: _providers, ...copied } = this.data;
 		return new Task({
 			...copied,
-			id: `${series}-r${next.replaceAll("-", "")}`,
+			id: next.id,
 			completed: false,
 			myDay: null,
 			myDayDismissed: null,
 			position: null,
 			hasAttachments: false,
-			steps: this.steps.map((step) => ({ ...step, completed: false })),
-			dueDate: DueDay.toIso(next),
-			remindAt: this.reminderMovedBy(DueDay.daysBetween(due, next)),
+			steps: TaskSteps.reopened(this.steps),
+			dueDate: DueDay.toIso(next.dueDay),
+			remindAt: next.remindAt,
 			createdAt,
 		});
-	}
-
-	private reminderMovedBy(days: number): string | null {
-		if (this.remindAt === null) {
-			return null;
-		}
-		const moved = new Date(this.remindAt);
-		moved.setDate(moved.getDate() + days);
-		return moved.toISOString();
 	}
 
 	get dueDay(): string | null {

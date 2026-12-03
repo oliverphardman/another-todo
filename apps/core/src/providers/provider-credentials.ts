@@ -7,6 +7,7 @@ export interface OAuthCredentials {
 	readonly kind: "microsoft" | "google";
 	readonly clientId: string;
 	readonly clientSecret?: string;
+	readonly registered?: boolean;
 	readonly tokens: OAuthTokens;
 }
 
@@ -42,6 +43,7 @@ export class CredentialsReader {
 			kind: fields.kind,
 			clientId: fields.clientId,
 			...(CredentialsReader.filled(fields.clientSecret) && { clientSecret: fields.clientSecret }),
+			...(fields.registered === true && { registered: true }),
 			tokens: {
 				accessToken: tokens.accessToken,
 				refreshToken: CredentialsReader.filled(tokens.refreshToken) ? tokens.refreshToken : null,

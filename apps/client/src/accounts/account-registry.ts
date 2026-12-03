@@ -1,17 +1,18 @@
-import { CredentialsReader, PROVIDER_KINDS, type ProviderCredentials } from "@atd/core";
-import type { IdGenerator } from "../domain/ports";
+import type { SignedIn } from "@atd/core";
+import {
+	type SyncDirection,
+	CredentialsReader,
+	PROVIDER_KINDS,
+	type ProviderCredentials,
+	type IdGenerator,
+} from "@atd/core";
 import { AppSettings } from "../state/app-settings";
 import { Observable } from "../state/observable";
 import type { KeyValueStore } from "../storage/key-value-store";
 import type { Account } from "./account";
 import { ACCOUNTS_KEY, AccountKeys } from "./account-keys";
 
-export interface AccountDirection {
-	readonly receive: boolean;
-	readonly send: boolean;
-}
-
-export interface AccountPreferences extends AccountDirection {
+export interface AccountPreferences extends SyncDirection {
 	readonly intervalMinutes?: number;
 }
 
@@ -42,10 +43,15 @@ export class AccountRegistry extends Observable<readonly Account[]> {
 		}
 	}
 
-	async add(credentials: ProviderCredentials, direction: AccountDirection): Promise<Account> {
+	holding(providerId: string): Account | undefined {
+		return this.get().find((account) => account.providerId === providerId);
+	}
+
+	async add({ credentials, providerId }: SignedIn, direction: SyncDirection): Promise<Account> {
 		const account = {
 			id: this.ids.next(),
 			kind: credentials.kind,
+			providerId,
 			receive: direction.receive,
 			send: direction.send,
 		};
@@ -68,6 +74,14 @@ export class AccountRegistry extends Observable<readonly Account[]> {
 	async saveCredentials(id: string, credentials: ProviderCredentials): Promise<void> {
 		if (this.get().some((account) => account.id === id)) {
 			await this.tokens.set(AccountKeys.credentials(id), JSON.stringify(credentials));
+		}
+	}
+
+	async identify(id: string, providerId: string): Promise<void> {
+		if (this.get().some((account) => account.id === id && account.providerId !== providerId)) {
+			await this.replace(
+				this.get().map((account) => (account.id === id ? { ...account, providerId } : account)),
+			);
 		}
 	}
 
@@ -120,6 +134,7 @@ export class AccountRegistry extends Observable<readonly Account[]> {
 			PROVIDER_KINDS.includes(account.kind!) &&
 			typeof account.receive === "boolean" &&
 			typeof account.send === "boolean" &&
+			(account.providerId === undefined || typeof account.providerId === "string") &&
 			(account.intervalMinutes === undefined || typeof account.intervalMinutes === "number")
 		);
 	}

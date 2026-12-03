@@ -1,7 +1,10 @@
+import { SystemClock } from "@atd/core";
 import { join } from "node:path";
-import { SystemClock } from "../../application/ports";
 import { publicUrlOf } from "../../listen-address";
+import { RedirectPolicy } from "../../application/redirect-policy";
 import { Settings } from "../../composition/env";
+import { readRegistrations, readSignInKinds } from "../../composition/oauth-settings";
+import { readSelfRegistration, readUsers } from "../../composition/user-settings";
 import { MediaAddress } from "../../composition/media-address";
 import type { Env, Identity, Media, Realtime } from "../../composition/platform";
 import type { ProviderRegistry } from "../../composition/provider-registry";
@@ -13,7 +16,7 @@ import {
 	LocalUserDirectory,
 	authenticatorFor,
 } from "./password-identity";
-import { MicrosoftSignIn } from "./microsoft-sign-in";
+import { ExternalSignIn, IdentityServices } from "./external-sign-in";
 import { PasswordHasher } from "./password-hasher";
 import { AesCredentialVault } from "../shared/aes-credential-vault";
 import { SecretKey } from "./secret-key";
@@ -48,39 +51,66 @@ function disk(env: Env, publicUrl: string): Media {
 	return { storage, router: new DiskMediaRoutes(storage, jwt, clock).router() };
 }
 
+function externalSignIns(env: Env, accounts: LocalAccounts): ExternalSignIn[] {
+	const settings = new Settings(env);
+	const registrations = readRegistrations(settings);
+	const kinds = readSignInKinds(settings);
+	if (kinds.length === 0) {
+		return [];
+	}
+	const publicUrl = publicUrlOf(env);
+	const redirects = new RedirectPolicy(publicUrl, settings.list("CORS_ORIGINS"));
+	const services = {
+		microsoft: () => IdentityServices.microsoft(settings.optional("AZURE_TENANT_ID") ?? "common"),
+		google: () => IdentityServices.google(),
+	};
+	return kinds.map(
+		(kind) =>
+			new ExternalSignIn(
+				services[kind](),
+				{ ...registrations[kind]!, publicUrl },
+				redirects,
+				accounts,
+				jwtOf(env),
+				new SystemClock(),
+			),
+	);
+}
+
 function password(env: Env): Identity {
 	const settings = new Settings(env);
 	const users = new UserRepository(SqliteDatabase.in(directoryOf(env)).connection);
-	const accounts = new LocalAccounts(users, new PasswordHasher(), jwtOf(env), new SystemClock());
+	const configured = readUsers(settings);
+	const accounts = new LocalAccounts(
+		users,
+		new PasswordHasher(),
+		jwtOf(env),
+		new SystemClock(),
+		configured,
+		readSelfRegistration(settings),
+	);
+	accounts.ensureConfiguredUsers();
 	accounts.ensureAdmin(
 		settings.optional("ADMIN_USERNAME") ?? "admin",
 		settings.optional("ADMIN_PASSWORD"),
 		(message) => process.stdout.write(`${message}\n`),
 	);
 	const router = new AccountRoutes(accounts).router();
-	const clientId = settings.optional("AZURE_CLIENT_ID");
-	const clientSecret = settings.optional("AZURE_CLIENT_SECRET");
-	const microsoft =
-		clientId === null || clientSecret === null
-			? null
-			: new MicrosoftSignIn(
-					{
-						clientId,
-						clientSecret,
-						tenant: settings.optional("AZURE_TENANT_ID") ?? "common",
-						publicUrl: publicUrlOf(env),
-						origins: settings.list("CORS_ORIGINS"),
-					},
-					accounts,
-					jwtOf(env),
-					new SystemClock(),
-				);
-	if (microsoft !== null) {
-		router.use(microsoft.router());
+	const external = externalSignIns(env, accounts);
+	const missing = configured.signInProviders.filter(
+		(kind) => !external.some((signIn) => signIn.name.toLowerCase() === kind),
+	);
+	if (missing.length > 0) {
+		throw new Error(`USERS signs people in with ${missing.join(", ")}, which is not set up`);
+	}
+	for (const signIn of external) {
+		router.use(signIn.router());
 	}
 	return {
 		mode: "password",
-		providers: microsoft === null ? [] : ["Microsoft"],
+		providers: external.map((signIn) => signIn.name),
+		registration: accounts.selfRegistration,
+		roster: configured,
 		authenticator: authenticatorFor(accounts),
 		directory: new LocalUserDirectory(users),
 		issuer: null,

@@ -1,16 +1,16 @@
+import type { MirrorFailure, ProviderKind } from "@atd/core";
 import { ValidationError } from "./errors";
 
-export const ACCOUNT_KINDS = ["microsoft", "todoist", "google"] as const;
-export type AccountKind = (typeof ACCOUNT_KINDS)[number];
-
-export type AccountStatus = "idle" | "failed" | "signInRequired";
+export type AccountStatus = "idle" | MirrorFailure;
 
 export interface ConnectedAccountRecord {
 	readonly ownerId: string;
 	readonly id: string;
-	readonly kind: AccountKind;
+	readonly kind: ProviderKind;
 	readonly receive: boolean;
 	readonly send: boolean;
+	readonly providerId?: string;
+	readonly upn?: string;
 	readonly status: AccountStatus;
 	readonly lastSyncedAt: string | null;
 	readonly createdAt: string;
@@ -28,14 +28,18 @@ export class ConnectedAccount {
 	static create(
 		ownerId: string,
 		id: string,
-		kind: AccountKind,
+		kind: ProviderKind,
 		secret: string,
 		createdAt: Date,
+		providerId?: string,
+		upn?: string,
 	): ConnectedAccount {
 		return new ConnectedAccount({
 			ownerId,
 			id,
 			kind,
+			...(providerId !== undefined && { providerId }),
+			...(upn !== undefined && { upn }),
 			receive: true,
 			send: true,
 			status: "idle",
@@ -57,8 +61,16 @@ export class ConnectedAccount {
 		return this.record.id;
 	}
 
-	get kind(): AccountKind {
+	get kind(): ProviderKind {
 		return this.record.kind;
+	}
+
+	get providerId(): string | null {
+		return this.record.providerId ?? null;
+	}
+
+	get upn(): string | null {
+		return this.record.upn ?? null;
 	}
 
 	get receive(): boolean {
@@ -93,19 +105,26 @@ export class ConnectedAccount {
 		return new ConnectedAccount({ ...this.record, secret });
 	}
 
-	reauthorize(secret: string): ConnectedAccount {
-		return new ConnectedAccount({ ...this.record, secret, status: "idle" });
-	}
-
-	synced(at: Date): ConnectedAccount {
+	reauthorize(secret: string, providerId: string, upn?: string): ConnectedAccount {
 		return new ConnectedAccount({
 			...this.record,
+			secret,
+			providerId,
+			...(upn !== undefined && { upn }),
+			status: "idle",
+		});
+	}
+
+	synced(at: Date, providerId: string): ConnectedAccount {
+		return new ConnectedAccount({
+			...this.record,
+			providerId,
 			status: "idle",
 			lastSyncedAt: at.toISOString(),
 		});
 	}
 
-	failed(status: Exclude<AccountStatus, "idle">): ConnectedAccount {
+	failed(status: MirrorFailure): ConnectedAccount {
 		return new ConnectedAccount({ ...this.record, status });
 	}
 

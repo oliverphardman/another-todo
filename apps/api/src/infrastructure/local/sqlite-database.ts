@@ -12,7 +12,6 @@ export const AGGREGATE_TABLES = [
 	"settings",
 	"accounts",
 	"sync_links",
-	"encryption",
 ] as const;
 
 export class SqliteDatabase {

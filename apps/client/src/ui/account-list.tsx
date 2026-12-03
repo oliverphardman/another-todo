@@ -83,15 +83,15 @@ function AccountDetail({ account }: { account: DeviceAccount }) {
 				{account.syncing ? <ActivityIndicator size="small" style={{ marginRight: 8 }} /> : null}
 				<AppText size={14}>{label}</AppText>
 			</PressableSurface>
-			{account.move === null ? null : (
+			{account.reconnect === null ? null : (
 				<PressableSurface
 					accessibilityRole="button"
-					accessibilityLabel={account.move.label}
-					onPress={account.move.run}
+					accessibilityLabel={account.reconnect.label}
+					onPress={account.reconnect.run}
 					style={{ alignSelf: "flex-start", paddingVertical: 8 }}
 				>
 					<AppText size={14} weight="600">
-						{account.move.label}
+						{account.reconnect.label}
 					</AppText>
 				</PressableSurface>
 			)}

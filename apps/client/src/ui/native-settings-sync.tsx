@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useI18n } from "../i18n/i18n-context";
 import { useContainer } from "./container-context";
-import { useEncryptionSettings } from "./encryption-state";
 import { useExportActions } from "./export-host";
 import { useObservable } from "./hooks";
 import { NativeSettings } from "./native-settings";
@@ -41,7 +40,6 @@ function NativeSettingsWindow() {
 	useObservable(settings);
 	const { today } = useObservable(store);
 	const accounts = useAccountSettings();
-	const encryption = useEncryptionSettings();
 	const account = useAccountAction();
 	const signedOut = useSignedOutMessage();
 	const exportLists = useExportActions()?.exportLists ?? null;
@@ -52,7 +50,6 @@ function NativeSettingsWindow() {
 		serverUrl: config.serverUrl,
 		connectServer: config.hosted ? null : () => server.connectServer(),
 		accounts,
-		encryption,
 		account,
 		exportLists,
 	});

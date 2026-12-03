@@ -1,5 +1,6 @@
 import type { Server } from "node:http";
 import type { Router } from "express";
+import type { AccountRoster } from "../application/configured-users";
 import type { ChangeChannel } from "../application/change-channel";
 import type { DataStore } from "../application/data-store";
 import type { CredentialVault } from "../application/credential-vault";
@@ -19,6 +20,8 @@ export interface SignIn {
 export interface Identity {
 	readonly mode: AuthenticationMode;
 	readonly providers: readonly string[];
+	readonly registration: boolean;
+	readonly roster: AccountRoster;
 	readonly authenticator: Authenticator;
 	readonly directory: UserDirectory;
 	readonly issuer: string | null;

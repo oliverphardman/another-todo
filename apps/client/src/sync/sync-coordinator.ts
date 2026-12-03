@@ -1,10 +1,10 @@
+import type { Clock } from "@atd/core";
 import type { AuthStatus } from "../auth/authentication-service";
-import type { Clock } from "../domain/ports";
 import type { Connectivity } from "../state/connectivity";
 import { Observable } from "../state/observable";
 import type { Synchronizer } from "./sync-engine";
 
-export type SyncPhase = "idle" | "syncing" | "offline" | "unauthorized" | "locked";
+export type SyncPhase = "idle" | "syncing" | "offline" | "unauthorized";
 
 export interface SyncStatus {
 	readonly phase: SyncPhase;

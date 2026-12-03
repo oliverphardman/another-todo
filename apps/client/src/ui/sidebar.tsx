@@ -36,9 +36,7 @@ export interface SidebarProps {
 }
 
 export function Sidebar({ onSelected }: SidebarProps) {
-	const { store, config, encryption } = useContainer();
-	const encrypted = useObservable(encryption).phase === "on";
-	const sharing = config.hosted && !encrypted;
+	const { store, config } = useContainer();
 	const i18n = useI18n();
 	const { t } = i18n;
 	const palette = useTheme();
@@ -191,7 +189,7 @@ export function Sidebar({ onSelected }: SidebarProps) {
 			print,
 			deleteList,
 			exportList,
-			sharing,
+			sharing: config.hosted,
 			onRename: () => {
 				store.startRenaming(viewId);
 				onSelected();

@@ -3,9 +3,6 @@ export type Env = Readonly<Record<string, string | undefined>>;
 export interface RuntimeConfigData {
 	readonly serverUrl: string;
 	readonly enforced: boolean;
-	readonly microsoftClientId?: string;
-	readonly googleClientId?: string;
-	readonly googleClientSecret?: string;
 }
 
 export class RuntimeConfig {
@@ -17,9 +14,6 @@ export class RuntimeConfig {
 		return new RuntimeConfig({
 			serverUrl: serverUrl ?? "",
 			enforced: serverUrl !== undefined,
-			microsoftClientId: read("MICROSOFT_CLIENT_ID"),
-			googleClientId: read("GOOGLE_CLIENT_ID"),
-			googleClientSecret: read("GOOGLE_CLIENT_SECRET"),
 		});
 	}
 

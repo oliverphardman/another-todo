@@ -1,5 +1,6 @@
+import { SystemClock } from "@atd/core";
 import { describe, expect, it } from "vitest";
-import { SystemClock, UuidGenerator } from "../src/application/ports";
+import { UuidGenerator } from "../src/application/ports";
 
 describe("ports", () => {
 	it("system clock returns the current time", () => {

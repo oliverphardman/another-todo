@@ -1,11 +1,18 @@
-import { AuthRequiredError, ProviderMirror, type LinkStore, type Links, NO_LINKS } from "@atd/core";
+import {
+	type Clock,
+	ProviderMirror,
+	type LinkStore,
+	type Links,
+	NO_LINKS,
+	MirrorFailures,
+	type ProviderSource,
+} from "@atd/core";
 import type { ConnectedAccount } from "../domain/connected-account";
 import type { ConnectedAccountRepository } from "../domain/connected-account-repository";
 import type { SyncStateRepository } from "../domain/sync-state-repository";
-import type { AccountSecrets, ProviderSource } from "./account-service";
+import type { AccountSecrets } from "./account-service";
 import type { ChangeNotifier } from "./change-notifier";
 import { CloudHub, type CloudHubDependencies } from "./cloud-hub";
-import type { Clock } from "./ports";
 
 export const LEASE_MS = 5 * 60_000;
 
@@ -62,9 +69,11 @@ export class CloudSyncService {
 		}
 		const hub = new CloudHub(ownerId, services);
 		try {
+			await hub.advanceRepeats();
 			for (const account of await accounts.list(ownerId)) {
 				if (account.active) {
 					await this.record(await this.mirror(hub, account));
+					await hub.advanceRepeats();
 				}
 			}
 		} finally {
@@ -84,15 +93,15 @@ export class CloudSyncService {
 				current = current.keep(secrets.seal(account.ownerId, account.id, renewed));
 				await this.record(current);
 			});
-			await new ProviderMirror(
+			const providerId = await new ProviderMirror(
 				hub,
 				provider,
 				new AccountLinkStore(state, account.ownerId, account.id),
 			).run(account);
-			return current.synced(clock.now());
+			return current.synced(clock.now(), providerId);
 		} catch (error) {
 			report(`Cloud sync of a ${account.kind} account failed: ${String(error)}`);
-			return current.failed(error instanceof AuthRequiredError ? "signInRequired" : "failed");
+			return current.failed(MirrorFailures.of(error));
 		}
 	}
 

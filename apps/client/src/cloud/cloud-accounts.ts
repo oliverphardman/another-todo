@@ -1,19 +1,19 @@
-import type { ProviderCredentials } from "@atd/core";
-import type { AccountDirection } from "../accounts/account-registry";
+import type { SyncDirection, ProviderCredentials, IdGenerator } from "@atd/core";
+import type { ServerAuthorization } from "../accounts/server-sign-in";
 import { ApiError } from "../api/errors";
 import type { AuthStatus } from "../auth/authentication-service";
-import type { IdGenerator } from "../domain/ports";
 import type { LocalizedText } from "../i18n/i18n";
 import { Observable } from "../state/observable";
-import type { CloudAccount, CloudAccountGateway } from "./cloud-account-gateway";
+import type { CloudAccount, CloudAccountGateway, ExpectedAccount } from "./cloud-account-gateway";
 
 export interface CloudAccountsState {
 	readonly accounts: readonly CloudAccount[];
+	readonly expected: readonly ExpectedAccount[];
 	readonly busy: boolean;
 	readonly error: LocalizedText | null;
 }
 
-const EMPTY: CloudAccountsState = { accounts: [], busy: false, error: null };
+const EMPTY: CloudAccountsState = { accounts: [], expected: [], busy: false, error: null };
 
 export class CloudAccounts extends Observable<CloudAccountsState> {
 	private unsubscribe: (() => void) | null = null;
@@ -53,13 +53,25 @@ export class CloudAccounts extends Observable<CloudAccountsState> {
 
 	connect(
 		credentials: ProviderCredentials,
-		direction: AccountDirection,
+		direction: SyncDirection,
 		id: string = this.ids.next(),
 	): Promise<boolean> {
 		return this.attempt(() => this.gateway.connect(id, credentials, direction));
 	}
 
-	change(id: string, direction: Partial<AccountDirection>): Promise<boolean> {
+	async authorize(
+		authorization: ServerAuthorization,
+		direction: SyncDirection,
+		id: string = this.ids.next(),
+	): Promise<CloudAccount | null> {
+		const connected: CloudAccount[] = [];
+		await this.attempt(async () => {
+			connected.push(await this.gateway.authorize(id, authorization, direction));
+		});
+		return connected[0] ?? null;
+	}
+
+	change(id: string, direction: Partial<SyncDirection>): Promise<boolean> {
 		return this.attempt(() => this.gateway.change(id, direction));
 	}
 
@@ -70,8 +82,8 @@ export class CloudAccounts extends Observable<CloudAccountsState> {
 	async syncNow(): Promise<void> {
 		this.set({ ...this.get(), busy: true, error: null });
 		try {
-			const accounts = await this.gateway.sync();
-			this.set({ accounts, busy: false, error: null });
+			const listing = await this.gateway.sync();
+			this.set({ ...listing, busy: false, error: null });
 			await this.refreshData();
 		} catch (error) {
 			this.fail(error);
@@ -82,7 +94,7 @@ export class CloudAccounts extends Observable<CloudAccountsState> {
 		this.set({ ...this.get(), busy: true, error: null });
 		try {
 			await change();
-			this.set({ accounts: await this.gateway.list(), busy: false, error: null });
+			this.set({ ...(await this.gateway.list()), busy: false, error: null });
 			return true;
 		} catch (error) {
 			this.fail(error);

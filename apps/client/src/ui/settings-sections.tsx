@@ -11,12 +11,13 @@ import { PressableSurface } from "./pressable-surface";
 import { RowPreview } from "./row-preview";
 import { AccountList } from "./account-list";
 import { Checkbox, Choice, SettingsSection } from "./settings-controls";
-import { useEncryptionSettings } from "./encryption-state";
 import {
 	useAccountAction,
 	useAccountSettings,
 	type AccountOffer,
 	type LinkedAccount,
+	type ServerSettingsState,
+	type WaitingAccount,
 } from "./settings-state";
 import { TextField } from "./text-field";
 import { fontStyle } from "./typeface";
@@ -131,6 +132,9 @@ function AccountEntry({ account }: { account: LinkedAccount }) {
 				checked={account.send}
 				onChange={(on) => account.setDirection("send", on)}
 			/>
+			{account.reconnect === null ? null : (
+				<SettingsButton label={account.reconnect.label} onPress={account.reconnect.run} />
+			)}
 			<SettingsButton
 				label={t("accounts.remove", { name: account.name })}
 				onPress={account.remove}
@@ -143,7 +147,7 @@ function Offers({ offers }: { offers: readonly AccountOffer[] }) {
 	return (
 		<>
 			{offers.map((offer) => (
-				<SettingsButton key={offer.kind} label={offer.label} onPress={offer.add!} />
+				<SettingsButton key={offer.id} label={offer.label} onPress={offer.add!} />
 			))}
 		</>
 	);
@@ -157,16 +161,33 @@ function Failure({ text }: { text: string }) {
 	);
 }
 
-export function AccountsSection() {
+function WaitingEntry({ account }: { account: WaitingAccount }) {
 	const { t } = useI18n();
-	const { accounts, offers, server, failure } = useAccountSettings();
 	return (
-		<SettingsSection title={t("settings.accounts")}>
-			<Note text={t("accounts.intro")} />
-			<AccountList accounts={accounts} offers={offers} />
+		<View accessibilityLabel={account.name} style={{ marginTop: 12 }}>
+			<AppText size={14} weight="600">
+				{account.name}
+			</AppText>
+			<Note text={account.note} />
+			{account.move === null ? null : (
+				<SettingsButton label={account.move.label} onPress={account.move.run} />
+			)}
+			<SettingsButton
+				label={t("accounts.remove", { name: account.name })}
+				onPress={account.remove}
+			/>
+		</View>
+	);
+}
+
+function ServerAccounts({ state }: { state: ServerSettingsState }) {
+	const { t } = useI18n();
+	const { intro, server, waiting } = state;
+	return (
+		<>
+			<Note text={intro} />
 			{server === null ? null : (
-				<View style={{ marginTop: 16 }}>
-					<Note text={t("cloud.intro")} />
+				<>
 					{server.accounts.map((account) => (
 						<AccountEntry key={account.id} account={account} />
 					))}
@@ -174,10 +195,31 @@ export function AccountsSection() {
 						<SettingsButton label={t("cloud.syncNow")} onPress={server.syncNow} />
 					)}
 					<Offers offers={server.offers} />
+					{server.note === null ? null : <Note text={server.note} />}
 					{server.error === null ? null : <Failure text={server.error} />}
-				</View>
+				</>
 			)}
-			{failure === null ? null : <Failure text={failure} />}
+			{waiting.map((account) => (
+				<WaitingEntry key={account.id} account={account} />
+			))}
+		</>
+	);
+}
+
+export function AccountsSection() {
+	const { t } = useI18n();
+	const state = useAccountSettings();
+	return (
+		<SettingsSection title={t("settings.accounts")}>
+			{state.home === "device" ? (
+				<>
+					<Note text={t("accounts.intro")} />
+					<AccountList accounts={state.accounts} offers={state.offers} />
+				</>
+			) : (
+				<ServerAccounts state={state} />
+			)}
+			{state.failure === null ? null : <Failure text={state.failure} />}
 		</SettingsSection>
 	);
 }
@@ -232,23 +274,6 @@ export function ServerSection() {
 				checked={server.send}
 				onChange={(send) => settings.changeServer({ send })}
 			/>
-		</SettingsSection>
-	);
-}
-
-export function EncryptionSection() {
-	const { t } = useI18n();
-	const encryption = useEncryptionSettings();
-	if (encryption === null) {
-		return null;
-	}
-	return (
-		<SettingsSection title={t("encryption.title")}>
-			<Note text={encryption.note} />
-			{encryption.actions.map((action) => (
-				<SettingsButton key={action.key} label={action.label} onPress={action.run} />
-			))}
-			{encryption.error === null ? null : <Failure text={encryption.error} />}
 		</SettingsSection>
 	);
 }

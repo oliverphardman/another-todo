@@ -1,9 +1,9 @@
+import type { Clock } from "@atd/core";
 import { EntityId } from "../domain/entity-id";
 import { ValidationError } from "../domain/errors";
 import type { PhotoRepository } from "../domain/photo-repository";
 import { SORT_KEYS, ViewSettings, type SortKey, type ThemeSetting } from "../domain/view-settings";
 import type { ViewSettingsRepository } from "../domain/view-settings-repository";
-import type { Clock } from "./ports";
 
 export interface ViewSettingsInput {
 	readonly sort?: unknown;

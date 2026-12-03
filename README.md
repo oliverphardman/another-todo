@@ -11,12 +11,12 @@ Check out the [live demo](https://itsanothertodo.app/).
 
 ## How it works
 
-You do not need a server. The apps keep your tasks on the device and bring in your Microsoft To Do, Todoist and Google Tasks accounts, as many as you like, into one place. For each you choose whether to receive its tasks and whether to send tasks to it.
+The iOS, Android, macOS and Windows apps do not need a server. They keep your tasks on the device and bring in your Microsoft To Do, Todoist and Google Tasks accounts, as many as you like, into one place. For each you choose whether to receive its tasks and whether to send tasks to it.
 
 An optional **ATD Server** adds:
 
-- **Cloud Store:** your tasks on all your devices, optionally end-to-end encrypted
-- **Cloud Sync:** the server keeps your accounts in step, so each device signs in once
+- **Cloud Store:** your tasks on all your devices
+- **Cloud Sync:** the server takes over your accounts and keeps them in step, so you sign in to them only once
 - Sharing, attachments, photo themes, live updates and MCP
 
 See [docs/architecture.md](docs/architecture.md).
@@ -80,12 +80,13 @@ Runs the ATD Server on an Amazon Lambda Web Function with DynamoDB, S3, Cognito,
    infra/deploy-web.sh
    ```
 
-By default Terraform serves everyone as the single `enforced_username` user, with Cloud Sync off. Set `enforced_username` to an empty string to require Cognito sign-in instead. To deploy automatically when a release is made, see `.github/workflows/deploy.yml`.
+By default Terraform serves everyone as the single `enforced_username` user, with Cloud Sync off. Set `enforced_username` to an empty string to require Cognito sign-in instead. Nobody can sign up unless `self_service_registration` is `true`: create users in the Cognito user pool, or list their Microsoft or Google addresses in `users`. On AWS that list creates no accounts, sets no passwords and offers no task accounts; it only lets those identities register. To deploy automatically when a release is made, see `.github/workflows/deploy.yml`.
 
 ## Features
 
 - Use it with no account at all, or link several task services
-- Sign in to your ATD Server with a custom login or a Microsoft account
+- Sign in to your ATD Server with a custom login, or a Microsoft or Google account
+- Declare users on the server, or let people register themselves
 - Attach files to tasks
 - Reminders show as browser notifications on the web and as notifications on mobile
 - Works offline

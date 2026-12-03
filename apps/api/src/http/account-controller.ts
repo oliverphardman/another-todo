@@ -58,7 +58,11 @@ export class AccountController {
 	}
 
 	private async list(response: Response): Promise<void> {
-		const accounts = await this.accounts.list(RouteSupport.ownerOf(response));
-		response.json({ accounts: accounts.map((account) => account.toJSON()) });
+		const ownerId = RouteSupport.ownerOf(response);
+		const accounts = await this.accounts.list(ownerId);
+		response.json({
+			accounts: accounts.map((account) => account.toJSON()),
+			expected: this.accounts.expected(ownerId, accounts),
+		});
 	}
 }

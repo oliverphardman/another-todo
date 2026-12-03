@@ -5,7 +5,7 @@ Another To Do does not need a central server. The apps keep tasks on the device,
 | Package       | What it is                                                                          |
 | ------------- | ----------------------------------------------------------------------------------- |
 | `apps/client` | The Expo / React Native app for web, iOS, Android, macOS and Windows                |
-| `apps/core`   | Todo providers and the mirroring engine, shared by the apps and the ATD Server      |
+| `apps/core`   | Task rules, todo providers and mirroring, shared by the apps and the ATD Server     |
 | `apps/api`    | The ATD Server: a headless REST and MCP API, run on AWS Lambda or in a container    |
 | `apps/web`    | The web UI's server: the built web app and nothing else, in its own container image |
 
@@ -15,27 +15,34 @@ Another To Do does not need a central server. The apps keep tasks on the device,
 | [multi-provider.puml](multi-provider.puml)           | Accounts and the local hub on a device    |
 | [multi-provider-sync.puml](multi-provider-sync.puml) | How an account is mirrored                |
 | [cloud-sync.puml](cloud-sync.puml)                   | Cloud Sync on the ATD Server              |
-| [encryption.puml](encryption.puml)                   | End-to-end encryption                     |
 | [providers.puml](providers.puml)                     | The server's infrastructure providers     |
 | [offline-sync.puml](offline-sync.puml)               | Offline editing and syncing with a server |
 
+## What the ATD Server is for
+
+- Storing tasks in the cloud. It is a provider in its own right, so no third-party provider is needed.
+- Syncing between providers while no app is open.
+- Sparing people a sign-in to every provider on every device.
+
+Anything that has to happen while no app is open is done by the server, using the same rules from `apps/core` as the apps.
+
 ## Three ways to use it
 
-| Setup       | Where tasks are kept | Who talks to your accounts |
-| ----------- | -------------------- | -------------------------- |
-| No server   | On the device        | Each device                |
-| Cloud Store | On the ATD Server    | Each device                |
-| Cloud Sync  | On the ATD Server    | The ATD Server             |
+| Setup                      | Apps                         | Where tasks are kept | Who talks to your accounts |
+| -------------------------- | ---------------------------- | -------------------- | -------------------------- |
+| No server                  | iOS, Android, macOS, Windows | On the device        | Each device                |
+| ATD Server with Cloud Sync | All, including the web       | On the ATD Server    | The ATD Server             |
+| ATD Server without it      | All, including the web       | On the ATD Server    | Nobody                     |
 
-The last two can be mixed: some accounts synced by the server, others by one device.
+An app connected to an ATD Server never syncs with another service itself. A server with Cloud Sync off therefore means no accounts are synced.
 
 ## Without a server
 
-Choose **Use without a server** at first start. Connecting an ATD Server later uploads everything on the device. The device's copy is not discarded, even if you change your mind about which server, until everything has reached one. Attachments, uploaded photo themes, sharing and live updates need a server.
+In the iOS, Android, macOS and Windows apps, choose **Use without a server** at first start. The web app requires a server. Connecting an ATD Server later uploads everything on the device. The device's copy is not discarded, even if you change your mind about which server, until everything has reached one. Attachments, uploaded photo themes, sharing and live updates need a server.
 
 ## Accounts
 
-Add Microsoft To Do, Todoist and Google Tasks accounts under **Settings > Accounts**, as many as you like. Each has two switches: receive its tasks, and send tasks to it. With both on for two services, a task made in one appears here and is created in the other. See [todo-providers.md](todo-providers.md) for how, and its limits, and [accounts.md](accounts.md) for what each service needs.
+Add Microsoft To Do, Todoist and Google Tasks accounts under **Settings > Accounts**, as many as you like (with a server, they are added to it). Each has two switches: receive its tasks, and send tasks to it. With both on for two services, a task made in one appears here and is created in the other. See [todo-providers.md](todo-providers.md) for how, and its limits, and [accounts.md](accounts.md) for what each service needs.
 
 ## Cloud Store
 
@@ -43,24 +50,10 @@ A connected ATD Server is the primary store: changes are queued on the device, s
 
 ## Cloud Sync
 
-**Add to the server**, or **Move to the server** for an account already on a device, hands the account's sign-in to the ATD Server, which mirrors it every few minutes (`CLOUD_SYNC_INTERVAL_MINUTES`) and tells open apps when something changed. Other devices then need to sign in to the ATD Server only.
+**Add to the server** hands an account's sign-in to the ATD Server, which mirrors it every few minutes (`CLOUD_SYNC_INTERVAL_MINUTES`) and tells open apps when something changed. Devices then need to sign in to the ATD Server only. Accounts added on a device before it was connected are moved to the server automatically, after the device's tasks have been uploaded.
 
 - Credentials are encrypted at rest with AES-256-GCM, bound to their owner and account, and are never returned by the API. The key is `SECRET_KEY` (generated and stored in the data directory by the container, generated by Terraform on AWS).
 - A lease per user stops two syncs of the same person overlapping.
-- Microsoft accounts must be added from a mobile or desktop app: a sign-in made in a browser cannot be renewed by a server.
-
-## End-to-end encryption
-
-Under **Settings > ATD Server**, one device turns encryption on and receives a 256 bit recovery key. Every other device asks for it. Text is sealed on the device with XChaCha20-Poly1305 before it is sent.
-
-| Encrypted                                                   | Visible to the server                                                   |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Task titles, notes, step titles, list names and group names | Dates, reminders, repeats, completion, importance, order, ids and sizes |
-
-- Cloud Sync, sharing, attached files and MCP are refused, because the server would have to read the tasks. Turn them off or remove them before encrypting.
-- The server refuses new readable text with `423 Locked`. A device without the key keeps its changes queued until the key is entered.
-- Photos used as themes are not encrypted.
-- Database backups made before encryption was turned on still hold readable copies until they expire.
-- A lost recovery key cannot be recovered. A device that still has it can show it again, or turn encryption off.
-- The web app and the desktop apps keep the key in their ordinary storage; iOS and Android use the system's secure storage. Each device keeps its own copy of the tasks readable, so that it works offline.
-- Someone who controls the server can still delete or replay data, and a web app served by them could capture the key. Use an app build you trust.
+- A completed repeating task gets its next occurrence during the sync, so it reaches your services without an app. The server counts days in its own time zone (UTC unless `TZ` says otherwise).
+- An account is connected once. If its sign-in expires, an app that can add it signs in to it again.
+- With an app registration of its own, the server signs in to Microsoft To Do and Google Tasks itself, so every app, the web app included, can add them. The app starts the sign-in with a PKCE challenge and only it, signed in to the ATD Server, can finish it. The client secret is added when renewing and is never stored with an account. Without a registration, Microsoft accounts must be added from a mobile or desktop app.

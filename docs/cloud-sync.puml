@@ -10,14 +10,27 @@ participant "ProviderMirror" as Mirror
 participant "CloudHub" as Hub
 participant "Provider" as Provider
 
-App -> Accounts : POST /accounts (credentials)
+participant "Microsoft or Google" as Identity
+
+alt the server signs in (it has an app registration)
+  App -> Accounts : GET /auth/accounts/{kind}/start\n(redirect, PKCE challenge)
+  Accounts --> Identity : redirect with the server's client id
+  Identity --> Accounts : GET /auth/accounts/{kind}/callback (code)
+  Accounts --> App : redirect with the code
+  App -> Accounts : POST /accounts (code, PKCE verifier)
+  Accounts -> Identity : redeem with the client secret
+else the app signed in, or an API token
+  App -> Accounts : POST /accounts (credentials)
+end
 Accounts -> Provider : renew the sign-in, identify()
+note right of Accounts : an account already connected\nis renewed and keeps its id
 Accounts -> Vault : seal for owner + account
 Accounts --> App : account, without credentials
 
 Scheduler -> Sync : syncAll()
 loop each owner
   Sync -> Sync : lease the owner (skip if taken)
+  Sync -> Hub : create the next occurrence of completed repeating tasks
   loop each account that receives or sends
     Sync -> Vault : open
     Sync -> Mirror : run(direction)
@@ -25,6 +38,7 @@ loop each owner
     Mirror -> Hub : read and change the owner's tasks
     Mirror -> Sync : links and last agreed content
     Sync -> Sync : record status; keep renewed credentials
+    Sync -> Hub : create the next occurrence of completed repeating tasks
   end
   Sync -> Sync : release the lease
   Sync --> App : "changed", if anything did

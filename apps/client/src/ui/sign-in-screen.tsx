@@ -7,7 +7,8 @@ import { BrandIntro } from "./brand-intro";
 import { CenteredScreen } from "./centered-screen";
 import { useContainer } from "./container-context";
 import { CredentialField } from "./credential-field";
-import { PressableSurface } from "./pressable-surface";
+import { useSignInAttempt } from "./sign-in-attempt";
+import { SignInLink } from "./sign-in-link";
 
 export interface SignInScreenProps {
 	readonly providers: readonly IdentityProvider[];
@@ -18,17 +19,27 @@ export function SignInScreen({ providers }: SignInScreenProps) {
 	const { t } = useI18n();
 	const [username, setUsername] = useState("");
 	const [password, setPassword] = useState("");
-	const [failed, setFailed] = useState(false);
+	const [creating, setCreating] = useState(false);
+	const attempt = useSignInAttempt();
 	const withPassword = config.authentication === "password";
-	const submit = () => {
-		setFailed(false);
-		auth.signInWithPassword({ username, password }).catch(() => setFailed(true));
+	const submit = () =>
+		attempt.run(
+			() => auth.signInWithPassword({ username, password, ...(creating && { create: true }) }),
+			creating ? "signIn.failed" : "signIn.invalid",
+		);
+	const enter = (provider?: IdentityProvider) =>
+		attempt.run(() => auth.signIn(provider), "signIn.failed");
+	const prompt = creating ? t("signIn.createPrompt") : t("signIn.prompt");
+	const action = creating ? t("signIn.create") : t("signIn.button");
+	const toggle = () => {
+		attempt.clear();
+		setCreating(!creating);
 	};
 	return (
 		<CenteredScreen>
 			<BrandIntro animate={false}>
 				<AppText tone="onAccent" style={{ marginBottom: 4, textAlign: "center" }}>
-					{withPassword ? t("signIn.prompt") : t("app.tagline")}
+					{withPassword ? prompt : t("app.tagline")}
 				</AppText>
 				{withPassword ? (
 					<>
@@ -47,35 +58,29 @@ export function SignInScreen({ providers }: SignInScreenProps) {
 							onSubmit={submit}
 							secure
 						/>
-						{failed ? (
-							<AppText accessibilityRole="alert" tone="onAccent" style={{ marginTop: 12 }}>
-								{t("signIn.invalid")}
-							</AppText>
-						) : null}
 					</>
 				) : null}
-				<BrandButton
-					label={t("signIn.button")}
-					onPress={() => (withPassword ? submit() : void auth.signIn())}
-				/>
+				{attempt.failure === null ? null : (
+					<AppText accessibilityRole="alert" tone="onAccent" style={{ marginTop: 12 }}>
+						{attempt.failure}
+					</AppText>
+				)}
+				<BrandButton label={action} onPress={() => (withPassword ? submit() : enter())} />
 				{providers.map((provider) => (
 					<BrandButton
 						key={provider}
 						label={t("signIn.provider", { provider })}
-						onPress={() => void auth.signIn(provider)}
+						onPress={() => enter(provider)}
 					/>
 				))}
+				{withPassword && config.registration ? (
+					<SignInLink
+						label={creating ? t("signIn.existing") : t("signIn.create")}
+						onPress={toggle}
+					/>
+				) : null}
 				{server.enforced ? null : (
-					<PressableSurface
-						accessibilityRole="button"
-						accessibilityLabel={t("server.change")}
-						onPress={() => void server.change()}
-						style={{ alignItems: "center", paddingVertical: 12, marginTop: 24, minWidth: 260 }}
-					>
-						<AppText tone="onAccent" style={{ textDecorationLine: "underline" }}>
-							{t("server.change")}
-						</AppText>
-					</PressableSurface>
+					<SignInLink label={t("server.change")} onPress={() => void server.change()} />
 				)}
 			</BrandIntro>
 		</CenteredScreen>

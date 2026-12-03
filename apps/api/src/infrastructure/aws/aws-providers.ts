@@ -1,7 +1,9 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { S3Client } from "@aws-sdk/client-s3";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
+import { ConfiguredUsers } from "../../application/configured-users";
 import { Settings } from "../../composition/env";
+import { readSelfRegistration } from "../../composition/user-settings";
 import { MediaAddress } from "../../composition/media-address";
 import type { Env, Identity, Media, Realtime } from "../../composition/platform";
 import type { ProviderRegistry } from "../../composition/provider-registry";
@@ -37,7 +39,9 @@ function cognito(env: Env): Identity {
 	const verifier = new CognitoTokenVerifier(COGNITO_USER_POOL_ID, COGNITO_CLIENT_ID);
 	return {
 		mode: "external",
-		providers: [],
+		providers: settings.list("COGNITO_IDENTITY_PROVIDERS"),
+		registration: readSelfRegistration(settings),
+		roster: new ConfiguredUsers(),
 		authenticator: new BearerAuthenticator(verifier),
 		directory: CognitoUserDirectory.forPool(COGNITO_USER_POOL_ID),
 		issuer: verifier.issuer,
@@ -57,7 +61,6 @@ function dynamodb(env: Env): DynamoDataStore {
 		"SHARES_TABLE_NAME",
 		"ACCOUNTS_TABLE_NAME",
 		"SYNC_TABLE_NAME",
-		"ENCRYPTION_TABLE_NAME",
 	);
 	return new DynamoDataStore(AwsClients.documents(), {
 		tasks: names.TABLE_NAME,
@@ -69,7 +72,6 @@ function dynamodb(env: Env): DynamoDataStore {
 		shares: names.SHARES_TABLE_NAME,
 		accounts: names.ACCOUNTS_TABLE_NAME,
 		syncState: names.SYNC_TABLE_NAME,
-		encryption: names.ENCRYPTION_TABLE_NAME,
 	});
 }
 

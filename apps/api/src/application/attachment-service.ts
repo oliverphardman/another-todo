@@ -1,9 +1,8 @@
+import type { Clock, IdGenerator } from "@atd/core";
 import { Attachment } from "../domain/attachment";
 import type { AttachmentRepository } from "../domain/attachment-repository";
 import { NotFoundError, ValidationError } from "../domain/errors";
 import type { TaskRepository } from "../domain/task-repository";
-import type { EncryptionGate } from "./encryption-service";
-import type { Clock, IdGenerator } from "./ports";
 import type { MediaStorage, MediaUpload } from "./media-storage";
 import { DEFAULT_MAX_UPLOAD_BYTES } from "./upload-limit";
 
@@ -33,7 +32,6 @@ export class AttachmentService implements AttachmentPurger {
 		private readonly storage: MediaStorage,
 		private readonly ids: IdGenerator,
 		private readonly clock: Clock,
-		private readonly encryption: EncryptionGate,
 		private readonly maxBytes: number = DEFAULT_MAX_UPLOAD_BYTES,
 	) {}
 
@@ -43,7 +41,6 @@ export class AttachmentService implements AttachmentPurger {
 		input: AttachmentInput,
 	): Promise<CreatedAttachment> {
 		await this.requireTask(ownerId, taskId);
-		await this.encryption.refuse(ownerId, "Attaching files");
 		const attachment = Attachment.create(
 			ownerId,
 			this.ids.next(),

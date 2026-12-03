@@ -1,5 +1,5 @@
+import { FREQUENCIES, Recurrence, type Frequency, type RepeatRule } from "@atd/core";
 import { View } from "react-native";
-import { FREQUENCIES, Recurrence, type Frequency, type RepeatRule } from "../domain/recurrence";
 import { useI18n } from "../i18n/i18n-context";
 import { AppText } from "./app-text";
 import { Icon } from "./icon";

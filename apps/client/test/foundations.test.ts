@@ -1,6 +1,7 @@
+import { SystemClock } from "@atd/core";
 import { describe, expect, it, vi } from "vitest";
 import { AppConfigReader } from "../src/config/app-config";
-import { RandomIdGenerator, SystemClock } from "../src/domain/ports";
+import { RandomIdGenerator } from "../src/domain/ports";
 import { Observable } from "../src/state/observable";
 
 class Counter extends Observable<number> {
@@ -68,9 +69,9 @@ describe("ports", () => {
 
 describe("AppConfigReader", () => {
 	it("starts with no enforced server and no external sign-in", () => {
-		expect(AppConfigReader.read({}, undefined, undefined)).toEqual({
+		expect(AppConfigReader.read({}, "android", undefined, undefined)).toEqual({
+			standalone: true,
 			microsoftClientId: "dbb91251-9be4-4765-8e99-f20806a78f1a",
-			microsoftConfigured: false,
 			googleClientId: "",
 			googleClientSecret: "",
 			scheme: "anothertodo",
@@ -78,17 +79,31 @@ describe("AppConfigReader", () => {
 		});
 	});
 
+	it("can do without a server everywhere but on the web", () => {
+		const standalone = (platform: string) => AppConfigReader.read({}, platform).standalone;
+		expect(["ios", "android", "macos", "windows", "web"].map(standalone)).toEqual([
+			true,
+			true,
+			true,
+			true,
+			false,
+		]);
+	});
+
 	it("reads the build-time settings and trims trailing slashes", () => {
 		expect(
-			AppConfigReader.read({
-				EXPO_PUBLIC_ENFORCED_SERVER_URL: " https://todo.example.com// ",
-				EXPO_PUBLIC_MICROSOFT_CLIENT_ID: "dev-ms",
-				EXPO_PUBLIC_GOOGLE_CLIENT_ID: "dev-google",
-				EXPO_PUBLIC_GOOGLE_CLIENT_SECRET: "dev-secret",
-			}),
+			AppConfigReader.read(
+				{
+					EXPO_PUBLIC_ENFORCED_SERVER_URL: " https://todo.example.com// ",
+					EXPO_PUBLIC_MICROSOFT_CLIENT_ID: "dev-ms",
+					EXPO_PUBLIC_GOOGLE_CLIENT_ID: "dev-google",
+					EXPO_PUBLIC_GOOGLE_CLIENT_SECRET: "dev-secret",
+				},
+				"android",
+			),
 		).toEqual({
+			standalone: true,
 			microsoftClientId: "dev-ms",
-			microsoftConfigured: true,
 			googleClientId: "dev-google",
 			googleClientSecret: "dev-secret",
 			scheme: "anothertodo",
@@ -96,50 +111,34 @@ describe("AppConfigReader", () => {
 		});
 	});
 
-	it("prefers the sign-in clients a hosted web app is configured with", () => {
-		expect(
-			AppConfigReader.read(
-				{ EXPO_PUBLIC_GOOGLE_CLIENT_ID: "built" },
-				{
-					serverUrl: "",
-					enforced: false,
-					microsoftClientId: "run-ms",
-					googleClientId: "run-google",
-					googleClientSecret: "run-secret",
-				},
-			),
-		).toMatchObject({
-			microsoftClientId: "run-ms",
-			microsoftConfigured: true,
-			googleClientId: "run-google",
-			googleClientSecret: "run-secret",
-		});
-	});
-
 	it("lets the runtime configuration of a hosted web app enforce its server", () => {
 		const env = { EXPO_PUBLIC_ENFORCED_SERVER_URL: "https://built.example.com" };
 		expect(
-			AppConfigReader.read(env, { serverUrl: "https://api.example.com/", enforced: true })
+			AppConfigReader.read(env, "web", { serverUrl: "https://api.example.com/", enforced: true })
 				.enforcedServerUrl,
 		).toBe("https://api.example.com");
 		expect(
-			AppConfigReader.read(env, { serverUrl: "", enforced: true }, "https://todo.example.com")
-				.enforcedServerUrl,
+			AppConfigReader.read(
+				env,
+				"web",
+				{ serverUrl: "", enforced: true },
+				"https://todo.example.com",
+			).enforcedServerUrl,
 		).toBe("https://todo.example.com");
 		expect(
-			AppConfigReader.read(env, { serverUrl: "https://x.example.com", enforced: false })
+			AppConfigReader.read(env, "web", { serverUrl: "https://x.example.com", enforced: false })
 				.enforcedServerUrl,
 		).toBe("https://built.example.com");
 	});
 
 	it("reads the runtime configuration and origin from the page by default", () => {
 		vi.stubGlobal("__ATD_CONFIG__", { serverUrl: "", enforced: true });
-		expect(AppConfigReader.read({}).enforcedServerUrl).toBe(globalThis.location.origin);
+		expect(AppConfigReader.read({}, "web").enforcedServerUrl).toBe(globalThis.location.origin);
 		vi.unstubAllGlobals();
 	});
 
 	it("offers Microsoft on an external server and what the server lists otherwise", () => {
-		const build = AppConfigReader.read({}, undefined, undefined);
+		const build = AppConfigReader.read({}, "android", undefined, undefined);
 		const info = {
 			notice: null,
 			realtimeUrl: null,
@@ -149,7 +148,8 @@ describe("AppConfigReader", () => {
 			presetThemes: true,
 			providerLinks: true,
 			cloudSync: false,
-			encryption: false,
+			accountSignIn: [],
+			registration: false,
 		} as const;
 		expect(
 			AppConfigReader.compose(build, "https://x", {
@@ -169,7 +169,7 @@ describe("AppConfigReader", () => {
 
 	it("signs in where the server says to", () => {
 		const config = AppConfigReader.compose(
-			AppConfigReader.read({}, undefined, undefined),
+			AppConfigReader.read({}, "android", undefined, undefined),
 			"https://api.example.com",
 			{
 				authentication: "external",
@@ -182,14 +182,15 @@ describe("AppConfigReader", () => {
 				presetThemes: true,
 				providerLinks: true,
 				cloudSync: false,
-				encryption: false,
+				accountSignIn: [],
+				registration: false,
 			},
 		);
 		expect(config).toMatchObject({ authUrl: "https://auth.example.com", clientId: "app" });
 	});
 
 	it("combines the build and the server's answers", () => {
-		const build = AppConfigReader.read({}, undefined, undefined);
+		const build = AppConfigReader.read({}, "android", undefined, undefined);
 		const base = {
 			authentication: "password",
 			providers: [],
@@ -200,7 +201,8 @@ describe("AppConfigReader", () => {
 			presetThemes: true,
 			providerLinks: true,
 			cloudSync: false,
-			encryption: false,
+			accountSignIn: [],
+			registration: false,
 		} as const;
 		expect(
 			AppConfigReader.compose(build, "https://todo.example.com/", { ...base, realtimeUrl: null }),

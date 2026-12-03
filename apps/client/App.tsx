@@ -19,7 +19,7 @@ import { ThemeProvider } from "./src/ui/theme-context";
 
 function createSession(): ServerSession {
 	return ServerSessions.create(
-		AppConfigReader.read(process.env),
+		AppConfigReader.read(process.env, Platform.OS),
 		new AsyncStorageKeyValueStore(),
 		createTokenStore(Platform.OS),
 	);
@@ -42,8 +42,8 @@ function Application({ config, session }: { config: AppConfig; session: ServerSe
 			.then(() => container.auth.restore())
 			.then(() => {
 				if (active) {
-					container.accounts.start();
-					unwatchOffer = container.microsoftOffer.watch();
+					container.accountHome.start();
+					unwatchOffer = container.accountOffer.watch();
 				}
 			});
 		container.sync.start();
@@ -61,7 +61,7 @@ function Application({ config, session }: { config: AppConfig; session: ServerSe
 			container.realtime.stop();
 			container.reminders.stop();
 			unwatchOffer();
-			container.accounts.stop();
+			container.accountHome.stop();
 		};
 	}, [container]);
 	return (

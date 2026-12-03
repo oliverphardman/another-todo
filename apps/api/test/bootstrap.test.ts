@@ -10,6 +10,7 @@ describe("readConfig", () => {
 			maxUploadBytes: 10 * 1024 * 1024,
 			defaultSettings: {},
 			cloudSyncMinutes: 5,
+			registrations: {},
 		});
 	});
 

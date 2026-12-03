@@ -1,6 +1,7 @@
 import type { Fetcher } from "../api/authorized-http";
 import { UNADVERTISED_UPLOAD_BYTES } from "../attachments/upload-limit";
-import type { IdentityProvider } from "../auth/authorization-server";
+import { OAUTH_KINDS, type OAuthKind } from "../accounts/oauth-kind";
+import { IDENTITY_PROVIDERS, type IdentityProvider } from "../auth/authorization-server";
 import type { Authentication, ServerInfo, SignInSettings } from "./app-config";
 
 const MODES: readonly Authentication[] = ["none", "password", "external"];
@@ -28,7 +29,8 @@ export class ServerInfoLoader {
 			return {
 				authentication: body.authentication!,
 				providers: (Array.isArray(body.providers) ? body.providers : []).filter(
-					(provider): provider is IdentityProvider => provider === "Microsoft",
+					(provider): provider is IdentityProvider =>
+						IDENTITY_PROVIDERS.includes(provider as IdentityProvider),
 				),
 				notice: typeof body.notice === "string" ? body.notice : null,
 				realtimeUrl: typeof body.realtimeUrl === "string" ? body.realtimeUrl : null,
@@ -41,7 +43,10 @@ export class ServerInfoLoader {
 				presetThemes: body.presetThemes === true,
 				providerLinks: body.providerLinks === true,
 				cloudSync: body.cloudSync === true,
-				encryption: body.encryption === true,
+				registration: body.registration === true,
+				accountSignIn: (Array.isArray(body.accountSignIn) ? body.accountSignIn : []).filter(
+					(kind): kind is OAuthKind => OAUTH_KINDS.includes(kind as OAuthKind),
+				),
 			};
 		} catch {
 			throw new ServerUnreachableError(serverUrl);

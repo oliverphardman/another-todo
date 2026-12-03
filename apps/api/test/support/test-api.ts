@@ -1,3 +1,4 @@
+import { ConfiguredUsers } from "../../src/application/configured-users";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import type { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
@@ -31,6 +32,7 @@ export const TEST_CONFIG: ApiConfig = {
 	publicUrl: "https://api.example.com",
 	corsOrigins: [TEST_ORIGIN],
 	notice: null,
+	registrations: {},
 	cloudSyncMinutes: 5,
 	maxUploadBytes: 25 * 1024 * 1024,
 	defaultSettings: {},
@@ -46,7 +48,6 @@ export const TEST_TABLES = {
 	shares: "shares",
 	accounts: "accounts",
 	syncState: "sync",
-	encryption: "encryption",
 };
 
 export class TokenIsSubjectAuthenticator implements Authenticator {
@@ -93,6 +94,8 @@ export function createTestApi(
 	const identity: Identity = {
 		mode: "external",
 		providers: [],
+		registration: false,
+		roster: new ConfiguredUsers(),
 		authenticator: new TokenIsSubjectAuthenticator(),
 		directory,
 		issuer: TEST_ISSUER,

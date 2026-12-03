@@ -53,6 +53,33 @@ describe("ProviderFactory", () => {
 		expect(await subject.lists.all()).toEqual([]);
 	});
 
+	it("asks where a client secret comes from without storing the answer", async () => {
+		const saved: ProviderCredentials[] = [];
+		const forms: URLSearchParams[] = [];
+		const server = new FakeGoogleServer();
+		const factory = new ProviderFactory(
+			new FixedClock(),
+			async (url, init) => {
+				if (url.includes("oauth2")) {
+					forms.push(new URLSearchParams(init!.body as string));
+					return json({ access_token: "new" });
+				}
+				return server.fetcher(url, init);
+			},
+			(asked) => (asked.registered ? "held-elsewhere" : undefined),
+		);
+		await factory
+			.create(
+				{ kind: "google", clientId: "app", registered: true, tokens: expired },
+				async (next) => {
+					saved.push(next);
+				},
+			)
+			.lists.all();
+		expect(forms[0]!.get("client_secret")).toBe("held-elsewhere");
+		expect(saved[0]).not.toHaveProperty("clientSecret");
+	});
+
 	it("uses the global fetch by default", () => {
 		for (const kind of PROVIDER_KINDS) {
 			const subject = new ProviderFactory(new FixedClock()).create(credentials[kind]);
@@ -70,6 +97,7 @@ describe("CredentialsReader", () => {
 			kind: "google",
 			clientId: "app",
 			clientSecret: "secret",
+			registered: true,
 			tokens: { accessToken: "", refreshToken: null, expiresAt: 0 },
 		};
 		expect(CredentialsReader.read(full)).toEqual(full);

@@ -2,6 +2,7 @@ import type { ListService } from "../application/list-service";
 import type { TaskInput } from "../application/task-changes";
 import type { TaskService } from "../application/task-service";
 import { ValidationError } from "../domain/errors";
+import type { Task } from "../domain/task";
 
 export type ToolArguments = Record<string, unknown>;
 
@@ -68,6 +69,11 @@ export abstract class McpTool {
 		return args.id;
 	}
 
+	protected async advanced(change: Promise<Task>): Promise<Task> {
+		const task = await change;
+		return (await this.tasks.advance(task))?.completed ?? task;
+	}
+
 	protected changes(args: ToolArguments): TaskInput {
 		const { id: _id, ...rest } = args;
 		return rest;
@@ -104,7 +110,7 @@ export class CreateTaskTool extends McpTool {
 	readonly inputSchema = { type: "object", properties: TASK_PROPERTIES, required: ["title"] };
 
 	execute(ownerId: string, args: ToolArguments): Promise<unknown> {
-		return this.tasks.create(ownerId, this.changes(args));
+		return this.advanced(this.tasks.create(ownerId, this.changes(args)));
 	}
 }
 
@@ -118,7 +124,7 @@ export class UpdateTaskTool extends McpTool {
 	};
 
 	execute(ownerId: string, args: ToolArguments): Promise<unknown> {
-		return this.tasks.update(ownerId, this.requireId(args), this.changes(args));
+		return this.advanced(this.tasks.update(ownerId, this.requireId(args), this.changes(args)));
 	}
 }
 
@@ -128,7 +134,7 @@ export class CompleteTaskTool extends McpTool {
 	readonly inputSchema = { type: "object", properties: ID_PROPERTY, required: ["id"] };
 
 	execute(ownerId: string, args: ToolArguments): Promise<unknown> {
-		return this.tasks.update(ownerId, this.requireId(args), { completed: true });
+		return this.advanced(this.tasks.update(ownerId, this.requireId(args), { completed: true }));
 	}
 }
 

@@ -1,3 +1,4 @@
+import type { OAuthKind } from "../accounts/oauth-kind";
 import type { IdentityProvider } from "../auth/authorization-server";
 
 export type Authentication = "none" | "password" | "external";
@@ -12,7 +13,6 @@ export interface AppConfig {
 	readonly clientId: string;
 	readonly realtimeUrl: string;
 	readonly microsoftClientId: string;
-	readonly microsoftConfigured: boolean;
 	readonly googleClientId: string;
 	readonly googleClientSecret: string;
 	readonly scheme: string;
@@ -24,12 +24,13 @@ export interface AppConfig {
 	readonly presetThemes: boolean;
 	readonly providerLinks: boolean;
 	readonly cloudSync: boolean;
-	readonly encryption: boolean;
+	readonly accountSignIn: readonly OAuthKind[];
+	readonly registration: boolean;
 }
 
 export interface BuildConfig {
+	readonly standalone: boolean;
 	readonly microsoftClientId: string;
-	readonly microsoftConfigured: boolean;
 	readonly googleClientId: string;
 	readonly googleClientSecret: string;
 	readonly scheme: string;
@@ -52,15 +53,13 @@ export interface ServerInfo {
 	readonly presetThemes: boolean;
 	readonly providerLinks: boolean;
 	readonly cloudSync: boolean;
-	readonly encryption: boolean;
+	readonly accountSignIn: readonly OAuthKind[];
+	readonly registration: boolean;
 }
 
 export interface RuntimeConfig {
 	readonly serverUrl: string;
 	readonly enforced: boolean;
-	readonly microsoftClientId?: string;
-	readonly googleClientId?: string;
-	readonly googleClientSecret?: string;
 }
 
 const MICROSOFT_CLIENT_ID = "dbb91251-9be4-4765-8e99-f20806a78f1a";
@@ -68,17 +67,16 @@ const MICROSOFT_CLIENT_ID = "dbb91251-9be4-4765-8e99-f20806a78f1a";
 export class AppConfigReader {
 	static read(
 		env: Record<string, string | undefined>,
+		platform: string,
 		runtime: RuntimeConfig | undefined = (globalThis as { __ATD_CONFIG__?: RuntimeConfig })
 			.__ATD_CONFIG__,
 		origin: string | undefined = globalThis.location?.origin,
 	): BuildConfig {
-		const microsoft =
-			runtime?.microsoftClientId || env.EXPO_PUBLIC_MICROSOFT_CLIENT_ID || undefined;
 		return {
-			microsoftClientId: microsoft ?? MICROSOFT_CLIENT_ID,
-			microsoftConfigured: microsoft !== undefined,
-			googleClientId: runtime?.googleClientId || env.EXPO_PUBLIC_GOOGLE_CLIENT_ID || "",
-			googleClientSecret: runtime?.googleClientSecret || env.EXPO_PUBLIC_GOOGLE_CLIENT_SECRET || "",
+			standalone: platform !== "web",
+			microsoftClientId: env.EXPO_PUBLIC_MICROSOFT_CLIENT_ID || MICROSOFT_CLIENT_ID,
+			googleClientId: env.EXPO_PUBLIC_GOOGLE_CLIENT_ID || "",
+			googleClientSecret: env.EXPO_PUBLIC_GOOGLE_CLIENT_SECRET || "",
 			scheme: "anothertodo",
 			enforcedServerUrl: AppConfigReader.enforced(env, runtime, origin),
 		};
@@ -94,19 +92,19 @@ export class AppConfigReader {
 			clientId: info.signIn?.clientId ?? "",
 			realtimeUrl: info.realtimeUrl ?? `${url.replace(/^http/, "ws")}/realtime`,
 			microsoftClientId: build.microsoftClientId,
-			microsoftConfigured: build.microsoftConfigured,
 			googleClientId: build.googleClientId,
 			googleClientSecret: build.googleClientSecret,
 			scheme: build.scheme,
 			authentication: info.authentication,
-			providers: info.authentication === "external" ? ["Microsoft"] : info.providers,
+			providers: AppConfigReader.providers(info),
 			notice: info.notice,
 			maxUploadBytes: info.maxUploadBytes,
 			defaultSettings: info.defaultSettings,
 			presetThemes: info.presetThemes,
 			providerLinks: info.providerLinks,
 			cloudSync: info.cloudSync,
-			encryption: info.encryption,
+			accountSignIn: info.accountSignIn,
+			registration: info.registration,
 		};
 	}
 
@@ -123,10 +121,17 @@ export class AppConfigReader {
 				presetThemes: true,
 				providerLinks: false,
 				cloudSync: false,
-				encryption: false,
+				accountSignIn: [],
+				registration: false,
 			}),
 			hosted: false,
 		};
+	}
+
+	private static providers(info: ServerInfo): readonly IdentityProvider[] {
+		return info.authentication === "external" && info.providers.length === 0
+			? ["Microsoft"]
+			: info.providers;
 	}
 
 	private static enforced(

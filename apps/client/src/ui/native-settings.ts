@@ -11,7 +11,7 @@ export interface NativeAccount {
 	readonly detail: string | null;
 	readonly receiveLabel: string;
 	readonly sendLabel: string;
-	readonly moveLabel: string | null;
+	readonly reconnectLabel: string | null;
 	readonly receive: boolean;
 	readonly send: boolean;
 	readonly intervalMinutes: number;

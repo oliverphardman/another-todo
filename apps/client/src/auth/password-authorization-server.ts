@@ -5,6 +5,7 @@ import type {
 	PasswordCredentials,
 } from "./authorization-server";
 import type { BrowserSession } from "./browser-session";
+import { RegistrationClosedError, RegistrationRefusedError } from "./sign-in-errors";
 import { Profiles } from "./profile";
 import type { TokenSet } from "./token-set";
 
@@ -31,13 +32,17 @@ export class PasswordAuthorizationServer implements AuthorizationServer {
 			return null;
 		}
 		const fetcher = this.config.fetcher ?? ((url, init) => fetch(url, init));
-		const response = await fetcher(`${this.config.apiUrl}/auth/login`, {
+		const { username, password, create } = credentials;
+		const route = create === true ? "register" : "login";
+		const response = await fetcher(`${this.config.apiUrl}/auth/${route}`, {
 			method: "POST",
 			headers: { "content-type": "application/json" },
-			body: JSON.stringify(credentials),
+			body: JSON.stringify({ username, password }),
 		});
 		if (!response.ok) {
-			throw new InvalidCredentialsError();
+			throw create === true
+				? await PasswordAuthorizationServer.refusal(response)
+				: new InvalidCredentialsError();
 		}
 		const body = (await response.json()) as { accessToken: string; expiresIn: number };
 		return {
@@ -63,9 +68,16 @@ export class PasswordAuthorizationServer implements AuthorizationServer {
 		const fragment = new URLSearchParams(new URL(returned).hash.slice(1));
 		const token = fragment.get("access_token");
 		if (token === null) {
-			throw new InvalidCredentialsError();
+			throw fragment.get("error") === "registration_closed"
+				? new RegistrationClosedError()
+				: new InvalidCredentialsError();
 		}
 		return this.tokenSet(token, Number(fragment.get("expires_in")));
+	}
+
+	private static async refusal(response: Response): Promise<Error> {
+		const body = (await response.json().catch(() => ({}))) as { error?: unknown };
+		return new RegistrationRefusedError(typeof body.error === "string" ? body.error : "");
 	}
 
 	private tokenSet(accessToken: string, expiresIn: number): TokenSet {

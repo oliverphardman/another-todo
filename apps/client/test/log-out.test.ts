@@ -17,7 +17,7 @@ describe("logging out", () => {
 		const data = new MemoryKeyValueStore();
 		const tokens = new MemoryKeyValueStore();
 		const session = ServerSessions.create(
-			AppConfigReader.read({}, undefined, undefined),
+			AppConfigReader.read({}, "android", undefined, undefined),
 			data,
 			tokens,
 			answer,

@@ -32,9 +32,13 @@ export class ServerSession extends Observable<ServerState> implements ServerCont
 		return this.settings.enforced;
 	}
 
+	get standalone(): boolean {
+		return this.build.standalone;
+	}
+
 	async start(): Promise<void> {
 		const url = await this.settings.current();
-		if (url === null) {
+		if (url === null || (url === DEVICE && !this.standalone)) {
 			this.set({ status: "needsUrl", invalid: false });
 			return;
 		}
@@ -53,6 +57,9 @@ export class ServerSession extends Observable<ServerState> implements ServerCont
 	}
 
 	async useDevice(): Promise<void> {
+		if (!this.standalone) {
+			return;
+		}
 		await this.settings.chooseDevice();
 		await this.connectTo(DEVICE);
 	}

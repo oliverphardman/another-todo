@@ -1,4 +1,10 @@
-import { ProviderFactory, type Fetcher as ProviderFetcher } from "@atd/core";
+import {
+	SystemClock,
+	type Clock,
+	ProviderFactory,
+	type Fetcher as ProviderFetcher,
+	type IdGenerator,
+} from "@atd/core";
 import {
 	AccountAuthorizers,
 	BrowserAccountAuthorizer,
@@ -8,12 +14,18 @@ import {
 } from "./accounts/account-authorizer";
 import { AccountKeys } from "./accounts/account-keys";
 import { AccountRegistry } from "./accounts/account-registry";
+import type { AccountHome } from "./accounts/account-home";
+import { AccountLinking } from "./accounts/account-linking";
+import { AccountSignIn } from "./accounts/account-sign-in";
+import { ServerAccountHome } from "./accounts/server-account-home";
 import { AccountSync } from "./accounts/account-sync";
 import { ExpoOAuthSignIn } from "./accounts/expo-oauth-sign-in";
 import { LEGACY_ACCOUNT_ID, LegacyMicrosoftAccount } from "./accounts/legacy-microsoft-account";
 import { LegacyMicrosoftLinks } from "./accounts/legacy-microsoft-links";
 import { LinkLedger } from "./accounts/link-ledger";
-import { MicrosoftOffer } from "./accounts/microsoft-offer";
+import { AccountOffer } from "./accounts/account-offer";
+import { DeviceLinker, ServerLinker } from "./accounts/account-linker";
+import { ServerSignIn } from "./accounts/server-sign-in";
 import type { OAuthSignIn } from "./accounts/oauth-sign-in";
 import { TodoStoreHub } from "./accounts/todo-store-hub";
 import { AuthorizedHttp, type Fetcher } from "./api/authorized-http";
@@ -34,12 +46,6 @@ import type { PhotoGateway, PhotoPicker } from "./photos/photo-gateway";
 import type { CloudAccountGateway } from "./cloud/cloud-account-gateway";
 import { CloudAccounts } from "./cloud/cloud-accounts";
 import { HttpCloudAccountGateway } from "./cloud/http-cloud-account-gateway";
-import { EncryptedProvider } from "./encryption/encrypted-provider";
-import type { EncryptionGateway } from "./encryption/encryption-gateway";
-import { EncryptionService } from "./encryption/encryption-service";
-import { HttpEncryptionGateway } from "./encryption/http-encryption-gateway";
-import { createSecureRandom } from "./encryption/secure-random";
-import type { RandomSource } from "./domain/random";
 import { createExportPlatform } from "./export/export-platform";
 import { Exporter, type ExportPlatform } from "./export/exporter";
 import { ExpoListPrinter } from "./print/expo-list-printer";
@@ -61,7 +67,7 @@ import { ExpoAuthorizationServer } from "./auth/expo-authorization-server";
 import { TokenRepository } from "./auth/token-repository";
 import type { AppConfig } from "./config/app-config";
 import type { ServerControls } from "./config/server-session";
-import { RandomIdGenerator, SystemClock, type Clock, type IdGenerator } from "./domain/ports";
+import { RandomIdGenerator } from "./domain/ports";
 import { AppSettings } from "./state/app-settings";
 import { NetInfoConnectivity, type Connectivity } from "./state/connectivity";
 import { PaneWidths } from "./state/pane-widths";
@@ -74,6 +80,7 @@ import { createTokenStore } from "./storage/token-store";
 import { RealtimeClient, type SocketFactory, type SocketLike } from "./sync/realtime-client";
 import { SyncCoordinator } from "./sync/sync-coordinator";
 import { SyncEngine } from "./sync/sync-engine";
+import { SystemRandom } from "./domain/random";
 import { LocalSyncEngine } from "./sync/local-sync-engine";
 import { AlwaysOnlineConnectivity } from "./state/always-online-connectivity";
 
@@ -97,9 +104,11 @@ export interface Container {
 	readonly shares: ShareGateway;
 	readonly registry: AccountRegistry;
 	readonly cloud: CloudAccounts;
-	readonly encryption: EncryptionService;
 	readonly accounts: AccountSync;
-	readonly microsoftOffer: MicrosoftOffer;
+	readonly serverAccounts: ServerAccountHome;
+	readonly accountHome: AccountHome;
+	readonly accountOffer: AccountOffer;
+	readonly linking: AccountLinking;
 	readonly motion: Motion;
 	readonly realtime: RealtimeClient;
 }
@@ -128,8 +137,6 @@ export interface ContainerOverrides {
 	readonly shareGateway?: ShareGateway;
 	readonly oauthSignIn?: OAuthSignIn;
 	readonly cloudGateway?: CloudAccountGateway;
-	readonly encryptionGateway?: EncryptionGateway;
-	readonly secureRandom?: RandomSource | null;
 	readonly providerFetcher?: ProviderFetcher;
 	readonly motion?: Motion;
 	readonly sockets?: SocketFactory;
@@ -141,11 +148,12 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 	const dataStore = overrides.dataStore ?? new AsyncStorageKeyValueStore();
 	const tokenStore = overrides.tokenStore ?? createTokenStore(overrides.platform);
 	const now = () => clock.now().getTime();
+	const browser = overrides.browserSession ?? new ExpoBrowserSession(config.scheme);
 	const authorizationServer = createAuthorizationServer(
 		config,
 		now,
 		overrides.authFetcher,
-		overrides.browserSession,
+		browser,
 	);
 	const auth = new AuthenticationService(
 		overrides.authorizationServer ?? authorizationServer,
@@ -165,22 +173,11 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		new AuthorizedHttp(config.apiUrl, auth, overrides.fetcher),
 		config.providerLinks,
 	);
-	const encryption = new EncryptionService(
-		overrides.encryptionGateway ??
-			new HttpEncryptionGateway(new AuthorizedHttp(config.apiUrl, auth, overrides.fetcher)),
-		tokenStore,
-		overrides.secureRandom === undefined ? createSecureRandom() : overrides.secureRandom,
-		config.encryption,
-	);
 	const connectivity = overrides.connectivity ?? new NetInfoConnectivity();
 	const settings = new AppSettings(dataStore, config.defaultSettings);
 	const sync = config.hosted
 		? new SyncCoordinator(
-				new SyncEngine(
-					database,
-					new EncryptedProvider(provider, encryption),
-					() => settings.get().server,
-				),
+				new SyncEngine(database, provider, () => settings.get().server),
 				connectivity,
 				clock,
 				auth,
@@ -225,13 +222,6 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		new PreferredSoundPlayer(overrides.sounds ?? new ExpoSoundPlayer(), settings),
 		settings,
 	);
-	encryption.attach({
-		synchronize: async () => {
-			await sync.syncNow();
-			return database.get().outbox.length === 0 && sync.get().phase === "idle";
-		},
-		rewrite: () => store.rewriteContent(),
-	});
 	attachments.subscribe(() => {
 		const { taskId, items, busy, error } = attachments.get();
 		if (taskId !== null && busy === "idle" && error === null) {
@@ -252,12 +242,6 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 	);
 	const accounts = new AccountSync({
 		registry,
-		authorizers: createAuthorizers(
-			config,
-			overrides.platform,
-			factory,
-			overrides.oauthSignIn ?? new ExpoOAuthSignIn(config.scheme, clock),
-		),
 		factory,
 		hub: new TodoStoreHub(store, ids, clock),
 		ledger: (id) =>
@@ -270,8 +254,47 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		settings,
 		refresh: () => sync.syncNow(),
 	});
+	const cloud = new CloudAccounts(
+		overrides.cloudGateway ??
+			new HttpCloudAccountGateway(new AuthorizedHttp(config.apiUrl, auth, overrides.fetcher)),
+		auth,
+		ids,
+		() => sync.syncNow(),
+		config.cloudSync,
+	);
+	const serverAccounts = new ServerAccountHome({
+		platform: overrides.platform,
+		registry,
+		forget: (id) => accounts.disconnect(id),
+		cloud,
+		settings,
+		auth,
+		connectivity,
+		sync,
+		database,
+	});
+	const accountHome = config.hosted ? serverAccounts : accounts;
+	const authorizers = createAuthorizers(
+		config,
+		factory,
+		overrides.oauthSignIn ?? new ExpoOAuthSignIn(config.scheme, clock),
+	);
+	const serverSignIn = new ServerSignIn({
+		apiUrl: config.apiUrl,
+		kinds: config.accountSignIn,
+		browser,
+		random: new SystemRandom(),
+	});
+	const linking = new AccountLinking(
+		[
+			new ServerLinker(serverSignIn, serverAccounts),
+			new DeviceLinker(new AccountSignIn(authorizers, factory), accountHome),
+		],
+		accountHome,
+	);
 	return {
 		platform: overrides.platform,
+		linking,
 		settings,
 		config,
 		server,
@@ -280,16 +303,10 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		store,
 		registry,
 		accounts,
-		encryption,
-		cloud: new CloudAccounts(
-			overrides.cloudGateway ??
-				new HttpCloudAccountGateway(new AuthorizedHttp(config.apiUrl, auth, overrides.fetcher)),
-			auth,
-			ids,
-			() => sync.syncNow(),
-			config.cloudSync,
-		),
-		microsoftOffer: new MicrosoftOffer(auth, registry, accounts, dataStore),
+		serverAccounts,
+		accountHome,
+		cloud,
+		accountOffer: new AccountOffer(auth, linking, dataStore),
 		sync,
 		photos,
 		presetPhotos: config.presetThemes ? PRESET_PHOTOS : [],
@@ -315,19 +332,17 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 
 function createAuthorizers(
 	config: AppConfig,
-	platform: string,
 	factory: ProviderFactory,
 	signIn: OAuthSignIn,
 ): AccountAuthorizers {
-	const unavailable = new UnavailableAccountAuthorizer();
-	const registeredOrigin = config.authentication === "external" || config.microsoftConfigured;
-	const microsoft: AccountAuthorizer =
-		platform !== "web" || registeredOrigin
-			? new BrowserAccountAuthorizer("microsoft", { clientId: config.microsoftClientId }, signIn)
-			: unavailable;
+	const microsoft = new BrowserAccountAuthorizer(
+		"microsoft",
+		{ clientId: config.microsoftClientId },
+		signIn,
+	);
 	const google: AccountAuthorizer =
 		config.googleClientId === ""
-			? unavailable
+			? new UnavailableAccountAuthorizer()
 			: new BrowserAccountAuthorizer(
 					"google",
 					{
@@ -349,7 +364,7 @@ function createAuthorizationServer(
 	config: AppConfig,
 	now: () => number,
 	fetcher: Fetcher | undefined,
-	browser: BrowserSession | undefined,
+	browser: BrowserSession,
 ): AuthorizationServer {
 	switch (config.authentication) {
 		case "none":
@@ -359,7 +374,7 @@ function createAuthorizationServer(
 				apiUrl: config.apiUrl,
 				now,
 				fetcher,
-				browser: browser ?? new ExpoBrowserSession(config.scheme),
+				browser,
 			});
 		case "external":
 			return new ExpoAuthorizationServer({

@@ -43,7 +43,12 @@ export class FakeTodoistService {
 			return json({ id: "primary", items: [] });
 		}
 		const body = typeof init?.body === "string" ? JSON.parse(init.body) : {};
-		return this.route(method, url.pathname.split("/").slice(3), body);
+		const path = url.pathname.split("/").slice(3);
+		if (path[0] === "user") {
+			const token = new Headers(init?.headers).get("authorization")!.replace("Bearer ", "");
+			return json({ id: `user-${token}` });
+		}
+		return this.route(method, path, body);
 	};
 
 	addProject(id: string, name: string): void {
@@ -84,9 +89,6 @@ export class FakeTodoistService {
 		[kind, id, action]: string[],
 		body: Partial<Task> & Partial<Project>,
 	): Response {
-		if (kind === "user") {
-			return json({ id: "user" });
-		}
 		if (kind === "projects") {
 			if (method === "POST") {
 				const project = { id: `created-${++this.counter}`, name: (body as Project).name };

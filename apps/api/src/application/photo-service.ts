@@ -1,8 +1,8 @@
+import type { Clock, IdGenerator } from "@atd/core";
 import { ValidationError, NotFoundError } from "../domain/errors";
 import { Photo } from "../domain/photo";
 import type { PhotoRepository } from "../domain/photo-repository";
 import type { ViewSettingsRepository } from "../domain/view-settings-repository";
-import type { Clock, IdGenerator } from "./ports";
 import type { MediaStorage, MediaUpload } from "./media-storage";
 
 export const PHOTO_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;

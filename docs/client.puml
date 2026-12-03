@@ -28,8 +28,7 @@ package "Offline sync" {
 package "Adapters" {
   interface "TodoProvider" as Provider
   component "AnotherToDoProvider" as OwnApi
-  component "EncryptedProvider\n(see encryption.puml)" as Encrypted
-  component "AccountSync\n(see multi-provider.puml)" as Accounts
+  component "AccountSync\n(only without a server,\nsee multi-provider.puml)" as Accounts
   component "ExpoAuthorizationServer\n(Cognito code + PKCE)" as AuthServer
   component "AsyncStorage / SecureStore" as Storage
   component "NetInfo" as NetInfo
@@ -61,8 +60,6 @@ Coordinator --> NetInfo
 Engine --> Db
 Engine --> Provider
 Provider <|.. OwnApi
-Provider <|.. Encrypted
-Encrypted --> OwnApi
 Accounts --> Store
 OwnApi --> Auth : access token
 OwnApi --> Api : REST, client generated ids

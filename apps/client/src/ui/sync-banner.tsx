@@ -38,13 +38,6 @@ export function SyncBanner() {
 			</View>
 		);
 	}
-	if (status.phase === "locked") {
-		return (
-			<View accessibilityRole="alert" style={{ backgroundColor: palette.warning, padding: 10 }}>
-				<AppText size={13}>{t("sync.locked")}</AppText>
-			</View>
-		);
-	}
 	if (status.phase === "unauthorized") {
 		return (
 			<View

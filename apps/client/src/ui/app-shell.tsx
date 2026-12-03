@@ -10,7 +10,6 @@ import { useLayoutMode, useObservable } from "./hooks";
 import { Layout } from "./theme";
 import { ConfirmHost, useConfirm } from "./confirm";
 import { ContextMenuHost } from "./context-menu";
-import { EncryptionHost } from "./encryption-host";
 import { ExportHost } from "./export-host";
 import { MenuBarSync } from "./menu-bar-sync";
 import { NativeSettingsSync } from "./native-settings-sync";
@@ -64,19 +63,17 @@ export function AppShell({ providers }: AppShellProps) {
 		<ConfirmHost>
 			<ContextMenuHost>
 				<ExportHost>
-					<EncryptionHost>
-						<AccountHost>
-							<SettingsHost>
-								<MenuBarSync />
-								<NativeSettingsSync />
-								<KeyboardSafe>
-									<NoticeBanner>
-										<MainLayout />
-									</NoticeBanner>
-								</KeyboardSafe>
-							</SettingsHost>
-						</AccountHost>
-					</EncryptionHost>
+					<AccountHost>
+						<SettingsHost>
+							<MenuBarSync />
+							<NativeSettingsSync />
+							<KeyboardSafe>
+								<NoticeBanner>
+									<MainLayout />
+								</NoticeBanner>
+							</KeyboardSafe>
+						</SettingsHost>
+					</AccountHost>
 				</ExportHost>
 			</ContextMenuHost>
 		</ConfirmHost>
@@ -94,19 +91,22 @@ function MainLayout() {
 		Keyboard.dismiss();
 		setSidebarOpen(open);
 	};
-	const { microsoftOffer } = useContainer();
-	const offered = useObservable(microsoftOffer);
+	const { accountOffer } = useContainer();
+	const offered = useObservable(accountOffer);
 	const confirm = useConfirm();
 	const { t } = useI18n();
 	useEffect(() => {
-		if (offered) {
+		if (offered !== null) {
+			const name = t(`provider.${offered}`);
 			void confirm({
-				title: t("ms.consentTitle"),
-				body: t("ms.consentBody"),
-				confirmLabel: t("ms.consentConfirm"),
-				cancelLabel: t("ms.consentDecline"),
+				title: t("offer.title", { name }),
+				body: t("offer.body", { name }),
+				confirmLabel: t("offer.confirm"),
+				cancelLabel: t("offer.decline"),
 				destructive: false,
-			}).then((accepted) => (accepted ? microsoftOffer.accept() : microsoftOffer.decline()));
+			}).then((accepted) =>
+				accepted ? accountOffer.accept(offered) : accountOffer.decline(offered),
+			);
 		}
 	}, [offered]);
 	const task = store.selectedTask;

@@ -1,6 +1,5 @@
-import type { OAuthTokens } from "@atd/core";
+import type { Clock, OAuthTokens } from "@atd/core";
 import * as AuthSession from "expo-auth-session";
-import type { Clock } from "../domain/ports";
 import type { OAuthSignIn, OAuthSignInRequest } from "./oauth-sign-in";
 
 export class ExpoOAuthSignIn implements OAuthSignIn {

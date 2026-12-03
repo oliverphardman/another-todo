@@ -39,6 +39,35 @@ variable "microsoft_issuer" {
   default = ""
 }
 
+variable "google_client_id" {
+  type    = string
+  default = ""
+}
+
+variable "google_client_secret" {
+  type      = string
+  default   = ""
+  sensitive = true
+}
+
+variable "google_sign_in_enabled" {
+  type    = bool
+  default = true
+}
+
+variable "self_service_registration" {
+  description = "Let people create their own accounts, with an email address or by signing in with Microsoft or Google"
+  type        = bool
+  default     = false
+}
+
+variable "users" {
+  description = "The USERS setting as JSON. On AWS it lists the Microsoft and Google identities that may register while self-service registration is off"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
 variable "timeout_seconds" {
   type    = number
   default = 30

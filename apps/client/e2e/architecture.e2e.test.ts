@@ -58,52 +58,6 @@ describe("Another To Do with a real ATD Server", () => {
 		expect(second.titles()).toEqual(["Buy stamps"]);
 	});
 
-	it("encrypts everything the server holds", async () => {
-		await first.app.encryption.refresh();
-		expect(await first.app.encryption.enable()).toBe(true);
-		await first.sync();
-		expect(first.app.sync.get()).toMatchObject({ phase: "idle", rejected: 0 });
-		const stored = [await raw("/tasks"), await raw("/lists"), await raw("/groups")].join();
-		for (const secret of ["Buy stamps", "postcards", "post office", "Errands", "Home"]) {
-			expect(stored).not.toContain(secret);
-		}
-		expect(first.titles()).toEqual(["Buy stamps"]);
-	});
-
-	it("holds another device's changes until it has the key", async () => {
-		second.app.store.addTask("Written while locked");
-		await second.sync();
-		expect(second.app.sync.get().phase).toBe("locked");
-		expect(second.app.database.get().outbox).toHaveLength(1);
-		expect(await raw("/tasks")).not.toContain("Written while locked");
-		expect(await second.app.encryption.unlock(first.app.encryption.recoveryKey()!)).toBe(true);
-		await second.sync();
-		expect(second.titles()).toEqual(["Buy stamps", "Written while locked"]);
-		await first.sync();
-		expect(first.titles()).toEqual(["Buy stamps", "Written while locked"]);
-		expect(await raw("/tasks")).not.toContain("Written while locked");
-	});
-
-	it("refuses what would need to read encrypted tasks", async () => {
-		expect(
-			await first.app.cloud.connect(
-				{ kind: "todoist", token: "unused" },
-				{ receive: true, send: true },
-			),
-		).toBe(false);
-		expect(first.app.cloud.get().error).toEqual({
-			message: expect.stringContaining("end-to-end encryption"),
-		});
-	});
-
-	it("can be turned off again", async () => {
-		expect(await first.app.encryption.disable()).toBe(true);
-		await first.sync();
-		expect(await raw("/tasks")).toContain("Buy stamps");
-		await second.sync();
-		expect(second.titles()).toEqual(["Buy stamps", "Written while locked"]);
-	});
-
 	it("answers quickly with many tasks", async () => {
 		for (let index = 0; index < 200; index += 1) {
 			first.app.store.addTask(`Bulk ${index}`);
@@ -112,7 +66,7 @@ describe("Another To Do with a real ATD Server", () => {
 		const started = performance.now();
 		await first.sync();
 		expect(performance.now() - started).toBeLessThan(5_000);
-		expect(first.titles()).toHaveLength(202);
+		expect(first.titles()).toHaveLength(201);
 	});
 });
 
