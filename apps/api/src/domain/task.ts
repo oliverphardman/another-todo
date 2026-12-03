@@ -1,4 +1,4 @@
-import type { RepeatRule, TaskStep } from "@atd/core";
+import { DueDay, RepeatSeries, TaskSteps, type RepeatRule, type TaskStep } from "@atd/core";
 import { ValidationError } from "./errors";
 import { ProviderLinks, type ProviderLinksRecord } from "./provider-links";
 
@@ -147,6 +147,10 @@ export class Task {
 		return this.props.dueDate;
 	}
 
+	get dueDay(): string | null {
+		return this.dueDate === null ? null : DueDay.fromIso(this.dueDate.toISOString());
+	}
+
 	get createdAt(): Date {
 		return this.props.createdAt;
 	}
@@ -209,6 +213,30 @@ export class Task {
 
 	setRepeat(repeat: RepeatRule | null): Task {
 		return new Task({ ...this.props, repeat });
+	}
+
+	nextOccurrence(today: string, createdAt: Date): Task | null {
+		const record = this.toRecord();
+		const next = RepeatSeries.next(
+			{ ...record, repeat: this.repeat, remindAt: record.remindAt ?? null, dueDay: this.dueDay },
+			today,
+		);
+		if (next === null) {
+			return null;
+		}
+		const { providers: _providers, ...copied } = record;
+		return Task.restore({
+			...copied,
+			id: next.id,
+			completed: false,
+			myDay: null,
+			myDayDismissed: null,
+			position: null,
+			steps: TaskSteps.reopened(this.steps),
+			dueDate: DueDay.toIso(next.dueDay),
+			remindAt: next.remindAt,
+			createdAt: createdAt.toISOString(),
+		});
 	}
 
 	link(providers: unknown): Task {

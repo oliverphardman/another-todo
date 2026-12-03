@@ -68,6 +68,28 @@ describe("McpServer", () => {
 		expect((await call(s, "get_task", { id })).isError).toBe(true);
 	});
 
+	it("creates the next occurrence of a repeating task completed through any tool", async () => {
+		const s = server();
+		const repeat = { frequency: "daily" };
+		const dueDate = "2099-05-01T00:00:00.000Z";
+		const json = async (name: string, args: unknown) =>
+			JSON.parse((await call(s, name, args)).content[0].text);
+		const first = await json("create_task", { title: "A", repeat, dueDate });
+		expect(await json("complete_task", { id: first.id })).toMatchObject({
+			completed: true,
+			repeat: null,
+		});
+		await json("create_task", { title: "B", repeat, dueDate, completed: true });
+		const third = await json("create_task", { title: "C", repeat, dueDate });
+		await json("update_task", { id: third.id, completed: true });
+		const tasks = await json("list_tasks", {});
+		const open = tasks.filter((task: { completed: boolean }) => !task.completed);
+		expect(open.map((task: { title: string }) => task.title).sort()).toEqual(["A", "B", "C"]);
+		expect(open.every((task: { dueDate: string }) => task.dueDate.startsWith("2099-05-02"))).toBe(
+			true,
+		);
+	});
+
 	it("manages lists and filters tasks by list", async () => {
 		const s = server();
 		const list = JSON.parse((await call(s, "create_list", { name: "Work" })).content[0].text);

@@ -68,9 +68,11 @@ export class CloudSyncService {
 		}
 		const hub = new CloudHub(ownerId, services);
 		try {
+			await hub.advanceRepeats();
 			for (const account of await accounts.list(ownerId)) {
 				if (account.active) {
 					await this.record(await this.mirror(hub, account));
+					await hub.advanceRepeats();
 				}
 			}
 		} finally {

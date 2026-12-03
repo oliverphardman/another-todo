@@ -39,6 +39,16 @@ export class CloudHub implements MirrorHub {
 		return this.written;
 	}
 
+	async advanceRepeats(): Promise<void> {
+		for (const task of [...(await this.loadedTasks()).values()]) {
+			const advance = await this.dependencies.taskService.advance(task);
+			if (advance !== null) {
+				this.keepTask(advance.completed);
+				this.keepTask(advance.next);
+			}
+		}
+	}
+
 	async lists(): Promise<readonly HubList[]> {
 		return [...(await this.loadedLists()).values()].map(CloudHub.toList);
 	}
@@ -165,7 +175,7 @@ export class CloudHub implements MirrorHub {
 			title: task.title,
 			completed: task.completed,
 			importance: task.importance,
-			dueDay: task.dueDate === null ? null : DueDay.fromIso(task.dueDate.toISOString()),
+			dueDay: task.dueDay,
 			note: task.note,
 			steps: task.steps.map(({ title, completed }) => ({ title, completed })),
 			links: task.providers.values,

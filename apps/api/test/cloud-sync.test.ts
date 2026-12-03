@@ -233,6 +233,39 @@ describe("syncing connected accounts", () => {
 		expect((await call("GET", "/tasks")).body.tasks).toEqual([]);
 	});
 
+	it("creates the next occurrence of a repeating task with no app open", async () => {
+		const { call, service } = await connected();
+		await call("POST", "/accounts/sync");
+		const [task] = (await call("GET", "/tasks")).body.tasks;
+		await call("PATCH", `/tasks/${task.id}`, {
+			repeat: { frequency: "daily" },
+			dueDate: "2099-05-01T00:00:00.000Z",
+		});
+		await call("POST", "/accounts/sync");
+		service.edit("t1", { checked: true });
+		await call("POST", "/accounts/sync");
+		const tasks = (await call("GET", "/tasks")).body.tasks;
+		expect(tasks).toHaveLength(2);
+		expect(tasks).toContainEqual(
+			expect.objectContaining({ id: task.id, completed: true, repeat: null }),
+		);
+		expect(tasks).toContainEqual(
+			expect.objectContaining({ completed: false, dueDate: "2099-05-02T00:00:00.000Z" }),
+		);
+		await call("POST", "/accounts/sync");
+		expect(service.titles()).toEqual(["Report", "Report"]);
+	});
+
+	it("advances a repeating task completed while no account was being synced", async () => {
+		const { call, service } = await connected();
+		await call("PATCH", "/accounts/a1", { receive: false, send: false });
+		await call("POST", "/tasks", { title: "A", completed: true, repeat: { frequency: "daily" } });
+		service.requests.length = 0;
+		await call("POST", "/accounts/sync");
+		expect((await call("GET", "/tasks")).body.tasks).toHaveLength(2);
+		expect(service.requests).toEqual([]);
+	});
+
 	it("keeps list names and deletions in step", async () => {
 		const { call, service } = await connected();
 		await call("POST", "/accounts/sync");

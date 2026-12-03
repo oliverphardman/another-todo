@@ -1,4 +1,4 @@
-import type { Clock, IdGenerator } from "@atd/core";
+import { DueDay, type Clock, type IdGenerator } from "@atd/core";
 import type { AttachmentPurger } from "./attachment-service";
 import { EntityId } from "../domain/entity-id";
 import { NotFoundError, ValidationError } from "../domain/errors";
@@ -7,6 +7,11 @@ import type { TaskRepository } from "../domain/task-repository";
 import type { TodoListRepository } from "../domain/todo-list-repository";
 import type { SharedAccess } from "./shared-access";
 import { TaskChanges, type TaskInput } from "./task-changes";
+
+export interface Advance {
+	readonly completed: Task;
+	readonly next: Task;
+}
 
 export class TaskService {
 	constructor(
@@ -68,6 +73,21 @@ export class TaskService {
 		const task = TaskChanges.apply(existing, input);
 		await this.repository.save(task);
 		return task;
+	}
+
+	async advance(task: Task): Promise<Advance | null> {
+		const now = this.clock.now();
+		const next = task.nextOccurrence(DueDay.fromDate(now), now);
+		if (next === null) {
+			return null;
+		}
+		const existing = await this.repository.findById(next.ownerId, next.id);
+		if (existing === null) {
+			await this.repository.save(next);
+		}
+		const completed = task.setRepeat(null);
+		await this.repository.save(completed);
+		return { completed, next: existing ?? next };
 	}
 
 	async delete(userId: string, id: string): Promise<void> {

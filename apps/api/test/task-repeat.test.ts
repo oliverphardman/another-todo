@@ -26,6 +26,51 @@ describe("repeating tasks", () => {
 		expect(Task.restore(legacy).repeat).toBeNull();
 	});
 
+	it("creates the next occurrence once, with a fresh state and no provider links", async () => {
+		const service = createService();
+		const task = await service.create("u", {
+			id: "water",
+			title: "Water",
+			repeat: { frequency: "daily" },
+			dueDate: "2099-05-01T00:00:00.000Z",
+			remindAt: "2099-05-01T09:00:00.000Z",
+			steps: [{ id: "s", title: "Fill", completed: true }],
+			myDay: "2099-05-01",
+			position: 4,
+			providers: { remote: "r1" },
+		});
+		expect(await service.advance(task)).toBeNull();
+		const done = await service.update("u", task.id, { completed: true });
+		const advance = (await service.advance(done))!;
+		expect(advance.completed.repeat).toBeNull();
+		expect(advance.next.toJSON()).toMatchObject({
+			id: "water-r20990502",
+			completed: false,
+			dueDate: "2099-05-02T00:00:00.000Z",
+			remindAt: "2099-05-02T09:00:00.000Z",
+			repeat: { frequency: "daily" },
+			steps: [{ id: "s", title: "Fill", completed: false }],
+			myDay: null,
+			position: null,
+		});
+		expect(advance.next.providers.values).toEqual({});
+		await service.update("u", advance.next.id, { title: "Renamed" });
+		expect((await service.advance(done))!.next.title).toBe("Renamed");
+		expect(await service.list("u")).toHaveLength(2);
+	});
+
+	it("starts from today for a task without a due date or reminder", async () => {
+		const service = createService();
+		const task = await service.create("u", {
+			title: "A",
+			completed: true,
+			repeat: { frequency: "daily" },
+		});
+		const { next } = (await service.advance(task))!;
+		expect(next.dueDay).not.toBeNull();
+		expect(next.remindAt).toBeNull();
+	});
+
 	it("refuses rules that make no sense", async () => {
 		const service = createService();
 		for (const repeat of [
