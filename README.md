@@ -80,12 +80,13 @@ Runs the ATD Server on an Amazon Lambda Web Function with DynamoDB, S3, Cognito,
    infra/deploy-web.sh
    ```
 
-By default Terraform serves everyone as the single `enforced_username` user, with Cloud Sync off. Set `enforced_username` to an empty string to require Cognito sign-in instead. To deploy automatically when a release is made, see `.github/workflows/deploy.yml`.
+By default Terraform serves everyone as the single `enforced_username` user, with Cloud Sync off. Set `enforced_username` to an empty string to require Cognito sign-in instead. Nobody can sign up unless `self_service_registration` is `true`: create users in the Cognito user pool, or list their Microsoft or Google addresses in `users`. On AWS that list creates no accounts, sets no passwords and offers no task accounts; it only lets those identities register. To deploy automatically when a release is made, see `.github/workflows/deploy.yml`.
 
 ## Features
 
 - Use it with no account at all, or link several task services
 - Sign in to your ATD Server with a custom login, or a Microsoft or Google account
+- Declare users on the server, or let people register themselves
 - Attach files to tasks
 - Reminders show as browser notifications on the web and as notifications on mobile
 - Works offline

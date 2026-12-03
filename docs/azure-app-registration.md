@@ -44,7 +44,7 @@ Restart the server container. A **Continue with Microsoft** button appears on th
 
 The app opens `/auth/microsoft/start` on your server, which sends the browser to Microsoft. Microsoft returns to `/auth/microsoft/callback` on your server, which exchanges the code using the client secret, then creates or finds the person's account (named `microsoft:<id>`, with their email address so lists can be shared with them) and returns them to the app signed in. The secret never leaves your server.
 
-The first time someone signs in an account is created for them automatically. Anyone who can complete a Microsoft sign-in for the tenant types you allowed can therefore use your server. Restrict **Supported account types**, or set `AZURE_TENANT_ID` to your own directory, if that is not what you want.
+A Microsoft sign-in only reaches an account that already exists, is listed in [`USERS`](self-hosting.md#configured-users), or may be created because `SELF_SERVICE_REGISTRATION` is `true`. With registration on, anyone who can complete a Microsoft sign-in for the account types you allowed can use your server.
 
 ## Returning to the app
 

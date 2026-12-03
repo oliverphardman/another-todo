@@ -94,6 +94,10 @@ The list was clipped after "Rearrange lists by dragging them around"; the remain
 - [ ] Google sign-in on the phone and desktop apps without a server
 - [x] The server signs in to Microsoft To Do and Google Tasks itself, so every app can add them
 - [x] Sign in to the server with Google
+- [x] Self-service registration, off by default
+- [x] Configure users and their connected accounts
+- [ ] Let people change their password
+- [ ] Create configured users on AWS
 - [ ] Try the server's account sign-in against the real Microsoft and Google services
 - [ ] Mirror groups, and moves between lists
 

@@ -30,7 +30,7 @@ No client is built in.
 
 ## Server registrations
 
-A server with Cloud Sync on can sign in to Microsoft To Do and Google Tasks itself, with an app registration you own. The secret and the sign-in stay on the server. The same registration can also let people [sign in to the server](self-hosting.md#settings) (`SIGN_IN_PROVIDERS`), but the two are separate: Google is not used to sign in unless you choose it.
+A server with Cloud Sync on can sign in to Microsoft To Do and Google Tasks itself, with an app registration you own. The secret and the sign-in stay on the server. The same registration also lets people [sign in to the server](self-hosting.md#accounts), unless `SIGN_IN_PROVIDERS` leaves it out.
 
 **Microsoft** — follow [azure-app-registration.md](azure-app-registration.md), allow personal accounts, add the delegated `Tasks.ReadWrite` permission and add the redirect URI `<PUBLIC_API_URL>/auth/accounts/microsoft/callback`. Only personal Microsoft accounts can be added.
 

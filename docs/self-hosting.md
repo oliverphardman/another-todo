@@ -39,7 +39,9 @@ Everything is an environment variable. Set them in your shell, in a `.env` file 
 | Server    | `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`                                                    | none                                                  | Your Microsoft app registration, for Sign in with Microsoft and for adding Microsoft To Do accounts to the server. See [azure-app-registration.md](azure-app-registration.md). |
 | Server    | `AZURE_TENANT_ID`                                                                           | `common`                                              | Which Microsoft accounts may sign in: `common`, `consumers`, `organizations` or a tenant id.                                                                                   |
 | Server    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                                  | none                                                  | Your Google OAuth client, for adding Google Tasks accounts to the server and, if chosen, Sign in with Google. See [accounts.md](accounts.md).                                  |
-| Server    | `SIGN_IN_PROVIDERS`                                                                         | `microsoft`                                           | Which of those registrations people may sign in to the server with: `microsoft`, `google`, both separated by a comma, or `none`.                                               |
+| Server    | `SIGN_IN_PROVIDERS`                                                                         | every one set up                                      | Which of those registrations people may sign in to the server with: `microsoft`, `google`, both separated by a comma, or `none`.                                               |
+| Server    | `SELF_SERVICE_REGISTRATION`                                                                 | `false`                                               | `true` lets anyone who can reach the server create an account, with a username and password or by signing in with Microsoft or Google.                                         |
+| Server    | `USERS`                                                                                     | none                                                  | Accounts to create, and the identities and task accounts connected to them, as JSON. See [Configured users](#configured-users).                                                |
 | Server    | `DEFAULT_SETTINGS`                                                                          | none                                                  | Settings apps start with until someone changes them. See below.                                                                                                                |
 | Server    | `MAX_UPLOAD_MB`                                                                             | `10`                                                  | Largest file that can be attached to a task, in megabytes. Photos are also limited to 5 MB.                                                                                    |
 | Server    | `MEDIA_PUBLIC_URL`                                                                          | `PUBLIC_API_URL`                                      | Another address of this server to upload and download files through, such as `https://files.example.com`.                                                                      |
@@ -84,7 +86,45 @@ The macOS and Windows apps ask which task style and menu style to use after the 
 
 ## Accounts
 
-The administrator creates other accounts with the API:
+Nobody can create their own account unless `SELF_SERVICE_REGISTRATION` is `true`. When it is, the sign-in screen offers **Create account**, and signing in with Microsoft or Google creates one the first time. People who already have an account keep it when you turn it off again. There is no limit on how often accounts can be created, so turn it on only where you are happy for anyone to join.
+
+### Configured users
+
+`USERS` declares accounts without turning registration on:
+
+```json
+[
+	{
+		"username": "sam",
+		"initialPassword": "choose-a-long-one",
+		"email": "sam@example.com",
+		"connectedAccounts": [
+			{ "provider": "google", "upn": "sam@gmail.com" },
+			{ "provider": "todoist", "upn": "sam@example.com" }
+		]
+	}
+]
+```
+
+In a `.env` file, write it on one line in single quotes.
+
+| Field               | What it does                                                                                                                                                                                                           |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `username`          | Required. 1 to 64 letters, digits or `. _ @ + -`.                                                                                                                                                                      |
+| `initialPassword`   | At least 8 characters. Used only when the account is first created; changing it later does nothing, and there is no way to change a password yet. Leave it out for someone who only signs in with Microsoft or Google. |
+| `email`             | The address lists are shared with. Defaults to the first `upn` that looks like one.                                                                                                                                    |
+| `connectedAccounts` | The accounts this person has elsewhere: `provider` (`microsoft`, `google` or `todoist`), `upn` (the address they sign in there with) and, optionally, `services`.                                                      |
+
+A provider can offer sign-in (`authentication`), tasks (`tasks`) or both: Microsoft and Google offer both, Todoist only tasks. Each connected account uses everything its provider offers unless `services` narrows it, for example `"services": ["tasks"]`.
+
+- **authentication:** signing in with that identity signs in as this user. The provider must be set up for sign-in, or the server does not start. Google addresses must be verified. Microsoft names are trusted for personal accounts, or when `AZURE_TENANT_ID` names your own directory: with `common` or `organizations`, a work account from another directory is not matched, because its owner's administrator can give it any name.
+- **tasks:** Settings offers the person **Add … for … to the server** until they have connected it. The server cannot connect it for them, as only they can consent.
+
+Removing someone from `USERS` does not delete their account or its password; it only stops their connected identities signing in as them. The server refuses to start if `USERS` contains anything else.
+
+### Creating accounts yourself
+
+The administrator can also create accounts with the API:
 
 ```sh
 TOKEN=$(curl -s -X POST http://localhost:3000/auth/login \

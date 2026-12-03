@@ -239,6 +239,14 @@ resource "aws_cognito_user_pool" "main" {
   username_attributes      = ["email"]
   auto_verified_attributes = ["email"]
 
+  admin_create_user_config {
+    allow_admin_create_user_only = !var.self_service_registration
+  }
+
+  lambda_config {
+    pre_sign_up = aws_lambda_function.sign_up.arn
+  }
+
   password_policy {
     minimum_length    = 12
     require_lowercase = true
@@ -470,6 +478,7 @@ locals {
     COGNITO_USER_POOL_ID         = aws_cognito_user_pool.main.id
     COGNITO_CLIENT_ID            = aws_cognito_user_pool_client.app.id
     COGNITO_AUTH_URL             = "https://${local.auth_domain}"
+    SELF_SERVICE_REGISTRATION    = tostring(var.self_service_registration)
     COGNITO_IDENTITY_PROVIDERS   = join(",", local.identity_providers)
     AZURE_CLIENT_ID              = local.microsoft_enabled ? local.microsoft_client_id : ""
     AZURE_CLIENT_SECRET          = local.microsoft_enabled ? local.microsoft_client_secret : ""
