@@ -17,6 +17,7 @@ import { ChangeNotifier } from "./application/change-notifier";
 import type { CloudHubDependencies } from "./application/cloud-hub";
 import { CloudSyncInterval } from "./application/cloud-sync-interval";
 import { CloudSyncService } from "./application/cloud-sync-service";
+import type { AccountRoster } from "./application/configured-users";
 import type { CredentialVault } from "./application/credential-vault";
 import { DefaultSettings, type DefaultSettingsData } from "./application/default-settings";
 import { GroupService } from "./application/group-service";
@@ -75,6 +76,7 @@ export interface CloudOptions {
 	readonly publicUrl: string;
 	readonly origins?: readonly string[];
 	readonly registrations?: OAuthRegistrations;
+	readonly roster?: AccountRoster;
 }
 
 export interface Services {
@@ -125,6 +127,7 @@ export function createApp(
 		new ConfigController({
 			authentication: identity.mode,
 			providers: identity.providers,
+			registration: identity.registration,
 			notice: config.notice,
 			realtimeUrl: realtime.endpoint,
 			signIn: identity.signIn,
@@ -237,7 +240,7 @@ export function createServices(
 
 function createCloudServices(
 	data: DataStore,
-	{ vault, providers, publicUrl, origins = [], registrations = {} }: CloudOptions,
+	{ vault, providers, publicUrl, origins = [], registrations = {}, roster }: CloudOptions,
 	notifier: ChangeNotifier,
 	hub: CloudHubDependencies,
 ): CloudServices {
@@ -264,6 +267,7 @@ function createCloudServices(
 			source,
 			hub.ids,
 			clock,
+			roster,
 		),
 		sync: new CloudSyncService({
 			accounts: data.accounts,
@@ -292,6 +296,7 @@ export function servicesFor(config: ApiConfig, platform: Platform): Services {
 					publicUrl: config.publicUrl,
 					origins: config.corsOrigins,
 					registrations: config.registrations,
+					roster: platform.identity.roster,
 				},
 	);
 }

@@ -1,3 +1,4 @@
+import { ConfiguredUsers } from "../../src/application/configured-users";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import type { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
@@ -93,6 +94,8 @@ export function createTestApi(
 	const identity: Identity = {
 		mode: "external",
 		providers: [],
+		registration: false,
+		roster: new ConfiguredUsers(),
 		authenticator: new TokenIsSubjectAuthenticator(),
 		directory,
 		issuer: TEST_ISSUER,

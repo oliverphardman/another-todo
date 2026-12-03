@@ -15,6 +15,7 @@ export class AccountAuthorizationController {
 						request.params.kind!,
 						AccountAuthorizationController.query(request, "redirect_uri"),
 						AccountAuthorizationController.query(request, "code_challenge"),
+						AccountAuthorizationController.query(request, "login_hint"),
 					),
 				);
 			}),

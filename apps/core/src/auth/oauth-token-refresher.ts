@@ -13,6 +13,7 @@ interface TokenResponse {
 	readonly access_token?: unknown;
 	readonly refresh_token?: unknown;
 	readonly expires_in?: unknown;
+	readonly id_token?: unknown;
 }
 
 const DEFAULT_LIFETIME_SECONDS = 3600;
@@ -23,6 +24,11 @@ export interface AuthorizationCode {
 	readonly redirectUri: string;
 }
 
+export interface RedeemedCode {
+	readonly tokens: OAuthTokens;
+	readonly idToken: string | null;
+}
+
 export class OAuthTokenRefresher implements TokenRefresher {
 	constructor(
 		private readonly client: OAuthClient,
@@ -30,16 +36,17 @@ export class OAuthTokenRefresher implements TokenRefresher {
 		private readonly fetcher: Fetcher = GLOBAL_FETCHER,
 	) {}
 
-	refresh(refreshToken: string): Promise<OAuthTokens> {
+	async refresh(refreshToken: string): Promise<OAuthTokens> {
 		const { scope } = this.client;
-		return this.request({
+		const { tokens } = await this.request({
 			grant_type: "refresh_token",
 			refresh_token: refreshToken,
 			...(scope !== undefined && { scope }),
 		});
+		return tokens;
 	}
 
-	redeem({ code, codeVerifier, redirectUri }: AuthorizationCode): Promise<OAuthTokens> {
+	redeem({ code, codeVerifier, redirectUri }: AuthorizationCode): Promise<RedeemedCode> {
 		return this.request({
 			grant_type: "authorization_code",
 			code,
@@ -48,7 +55,7 @@ export class OAuthTokenRefresher implements TokenRefresher {
 		});
 	}
 
-	private async request(grant: Record<string, string>): Promise<OAuthTokens> {
+	private async request(grant: Record<string, string>): Promise<RedeemedCode> {
 		const response = await this.post(grant);
 		if (response.status === 408 || response.status === 429 || response.status >= 500) {
 			throw new ProviderUnavailableError(`The sign-in service returned ${response.status}`);
@@ -60,9 +67,12 @@ export class OAuthTokenRefresher implements TokenRefresher {
 		const lifetime =
 			typeof body.expires_in === "number" ? body.expires_in : DEFAULT_LIFETIME_SECONDS;
 		return {
-			accessToken: body.access_token,
-			refreshToken: typeof body.refresh_token === "string" ? body.refresh_token : null,
-			expiresAt: this.clock.now().getTime() + lifetime * 1000,
+			tokens: {
+				accessToken: body.access_token,
+				refreshToken: typeof body.refresh_token === "string" ? body.refresh_token : null,
+				expiresAt: this.clock.now().getTime() + lifetime * 1000,
+			},
+			idToken: typeof body.id_token === "string" ? body.id_token : null,
 		};
 	}
 

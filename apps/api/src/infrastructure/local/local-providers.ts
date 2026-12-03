@@ -4,6 +4,7 @@ import { publicUrlOf } from "../../listen-address";
 import { RedirectPolicy } from "../../application/redirect-policy";
 import { Settings } from "../../composition/env";
 import { readRegistrations, readSignInKinds } from "../../composition/oauth-settings";
+import { readSelfRegistration, readUsers } from "../../composition/user-settings";
 import { MediaAddress } from "../../composition/media-address";
 import type { Env, Identity, Media, Realtime } from "../../composition/platform";
 import type { ProviderRegistry } from "../../composition/provider-registry";
@@ -79,7 +80,16 @@ function externalSignIns(env: Env, accounts: LocalAccounts): ExternalSignIn[] {
 function password(env: Env): Identity {
 	const settings = new Settings(env);
 	const users = new UserRepository(SqliteDatabase.in(directoryOf(env)).connection);
-	const accounts = new LocalAccounts(users, new PasswordHasher(), jwtOf(env), new SystemClock());
+	const configured = readUsers(settings);
+	const accounts = new LocalAccounts(
+		users,
+		new PasswordHasher(),
+		jwtOf(env),
+		new SystemClock(),
+		configured,
+		readSelfRegistration(settings),
+	);
+	accounts.ensureConfiguredUsers();
 	accounts.ensureAdmin(
 		settings.optional("ADMIN_USERNAME") ?? "admin",
 		settings.optional("ADMIN_PASSWORD"),
@@ -87,12 +97,20 @@ function password(env: Env): Identity {
 	);
 	const router = new AccountRoutes(accounts).router();
 	const external = externalSignIns(env, accounts);
+	const missing = configured.signInProviders.filter(
+		(kind) => !external.some((signIn) => signIn.name.toLowerCase() === kind),
+	);
+	if (missing.length > 0) {
+		throw new Error(`USERS signs people in with ${missing.join(", ")}, which is not set up`);
+	}
 	for (const signIn of external) {
 		router.use(signIn.router());
 	}
 	return {
 		mode: "password",
 		providers: external.map((signIn) => signIn.name),
+		registration: accounts.selfRegistration,
+		roster: configured,
 		authenticator: authenticatorFor(accounts),
 		directory: new LocalUserDirectory(users),
 		issuer: null,

@@ -1,4 +1,5 @@
 import type { Authenticator } from "../../http/authenticator";
+import { ConfiguredUsers } from "../../application/configured-users";
 import { Settings } from "../../composition/env";
 import type { Env, Identity } from "../../composition/platform";
 import type { UserDirectory } from "../../application/user-directory";
@@ -22,6 +23,8 @@ export function enforced(env: Env): Identity {
 	return {
 		mode: "none",
 		providers: [],
+		registration: false,
+		roster: new ConfiguredUsers(),
 		authenticator: new EnforcedAuthenticator(ENFORCED_USERNAME),
 		directory: new NoUserDirectory(),
 		issuer: null,

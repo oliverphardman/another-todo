@@ -166,6 +166,7 @@ describe("public configuration", () => {
 			providerLinks: true,
 			cloudSync: false,
 			accountSignIn: [],
+			registration: false,
 			defaultSettings: {},
 		});
 	});
@@ -200,6 +201,8 @@ describe("mounted provider routers", () => {
 		});
 		const identity: Identity = {
 			mode: "password",
+			registration: false,
+			roster: { expectedFor: () => [] },
 			providers: ["Microsoft"],
 			authenticator: new TokenIsSubjectAuthenticator(),
 			directory: new FakeUserDirectory(),
@@ -236,6 +239,7 @@ describe("mounted provider routers", () => {
 			providerLinks: true,
 			cloudSync: false,
 			accountSignIn: [],
+			registration: false,
 			defaultSettings: {},
 		});
 		const discovery = await (await fetch(`${base}/.well-known/oauth-protected-resource`)).json();

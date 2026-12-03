@@ -22,6 +22,7 @@ interface Project {
 
 export class FakeTodoistServer {
 	userId = "user-1";
+	email: string | undefined;
 	projects: Project[] = [{ id: "inbox", name: "Inbox", inbox_project: true }];
 	tasks: TodoistStoredTask[] = [];
 	completedWindow: { since: string; until: string } | null = null;
@@ -39,7 +40,7 @@ export class FakeTodoistServer {
 		body: Record<string, unknown>,
 	): unknown {
 		if (kind === "user") {
-			return { id: this.userId };
+			return { id: this.userId, email: this.email };
 		}
 		if (kind === "projects") {
 			return this.routeProjects(method, id, url, body);

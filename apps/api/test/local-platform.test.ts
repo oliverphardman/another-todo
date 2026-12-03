@@ -200,6 +200,7 @@ describe("enforced username", () => {
 			providerLinks: true,
 			cloudSync: true,
 			accountSignIn: [],
+			registration: false,
 			defaultSettings: {},
 		});
 		const login = await fetch(`${app.base}/auth/login`, {

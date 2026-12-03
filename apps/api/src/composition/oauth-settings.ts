@@ -10,8 +10,6 @@ const VARIABLES: Readonly<Record<OAuthKind, readonly [string, string]>> = {
 	google: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
 };
 
-const DEFAULT_SIGN_IN = ["microsoft"];
-
 export function readRegistrations(settings: Settings): OAuthRegistrations {
 	return Object.fromEntries(
 		OAUTH_KINDS.flatMap((kind) => {
@@ -23,7 +21,8 @@ export function readRegistrations(settings: Settings): OAuthRegistrations {
 
 export function readSignInKinds(settings: Settings): OAuthKind[] {
 	const named = settings.list("SIGN_IN_PROVIDERS").map((entry) => entry.toLowerCase());
-	const wanted = named.length === 0 ? DEFAULT_SIGN_IN : named.filter((entry) => entry !== "none");
+	const wanted: readonly string[] =
+		named.length === 0 ? OAUTH_KINDS : named.filter((entry) => entry !== "none");
 	const unknown = wanted.filter((entry) => !OAUTH_KINDS.some((kind) => kind === entry));
 	if (unknown.length > 0) {
 		throw new Error(`SIGN_IN_PROVIDERS does not know ${unknown.join(", ")}`);

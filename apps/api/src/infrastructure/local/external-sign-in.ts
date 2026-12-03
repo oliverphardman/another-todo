@@ -1,4 +1,5 @@
 import { OAUTH_ENDPOINTS, type Clock } from "@atd/core";
+import { IdToken, type IdentityClaims } from "../../application/id-token";
 import type { RedirectPolicy } from "../../application/redirect-policy";
 import { Router, type Response as ExpressResponse } from "express";
 import { ValidationError } from "../../domain/errors";
@@ -11,9 +12,11 @@ const STATE_SECONDS = 600;
 export interface IdentitySubject {
 	readonly subject: string;
 	readonly email: string | null;
+	readonly upn: string | null;
 }
 
-export type IdentityClaims = Readonly<Record<string, unknown>>;
+const SHARED_TENANTS = ["common", "organizations", "consumers"];
+const PERSONAL_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
 
 export interface IdentityService {
 	readonly name: string;
@@ -31,11 +34,14 @@ export class IdentityServices {
 			authorization: `${endpoint}/authorize`,
 			token: `${endpoint}/token`,
 			parameters: { response_mode: "query" },
-			read: (claims) =>
-				IdentityServices.subject(
+			read: (claims) => {
+				const trusted = claims.tid === PERSONAL_TENANT || !SHARED_TENANTS.includes(tenant);
+				return IdentityServices.subject(
 					claims.oid ?? claims.sub,
 					claims.email ?? claims.preferred_username,
-				),
+					trusted ? claims.preferred_username : null,
+				);
+			},
 		};
 	}
 
@@ -45,18 +51,16 @@ export class IdentityServices {
 			authorization: OAUTH_ENDPOINTS.google.authorization,
 			token: OAUTH_ENDPOINTS.google.token,
 			parameters: {},
-			read: (claims) =>
-				IdentityServices.subject(
-					claims.sub,
-					claims.email_verified === true ? claims.email : undefined,
-				),
+			read: (claims) => {
+				const verified = claims.email_verified === true ? claims.email : null;
+				return IdentityServices.subject(claims.sub, verified, verified);
+			},
 		};
 	}
 
-	private static subject(subject: unknown, email: unknown): IdentitySubject | null {
-		return typeof subject === "string"
-			? { subject, email: typeof email === "string" ? email : null }
-			: null;
+	private static subject(subject: unknown, email: unknown, upn: unknown): IdentitySubject | null {
+		const id = IdToken.text(subject);
+		return id === null ? null : { subject: id, email: IdToken.text(email), upn: IdToken.text(upn) };
 	}
 }
 
@@ -132,7 +136,11 @@ export class ExternalSignIn {
 			response.redirect(`${redirect}#error=sign_in_failed`);
 			return;
 		}
-		const grant = this.accounts.external(this.slug, identity.subject, identity.email);
+		const grant = this.accounts.external(this.slug, identity);
+		if (grant === null) {
+			response.redirect(`${redirect}#error=registration_closed`);
+			return;
+		}
 		response.redirect(
 			`${redirect}#access_token=${encodeURIComponent(grant.accessToken)}&expires_in=${grant.expiresIn}`,
 		);
@@ -152,9 +160,7 @@ export class ExternalSignIn {
 				}),
 			});
 			const body = (await reply.json()) as { id_token?: string };
-			const claims = JSON.parse(
-				Buffer.from(body.id_token!.split(".")[1]!, "base64url").toString(),
-			) as IdentityClaims;
+			const claims = IdToken.claims(body.id_token);
 			return reply.ok && claims.aud === this.config.clientId ? this.service.read(claims) : null;
 		} catch {
 			return null;

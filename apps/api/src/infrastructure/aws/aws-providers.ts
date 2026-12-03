@@ -1,7 +1,9 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { S3Client } from "@aws-sdk/client-s3";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
+import { ConfiguredUsers } from "../../application/configured-users";
 import { Settings } from "../../composition/env";
+import { readSelfRegistration } from "../../composition/user-settings";
 import { MediaAddress } from "../../composition/media-address";
 import type { Env, Identity, Media, Realtime } from "../../composition/platform";
 import type { ProviderRegistry } from "../../composition/provider-registry";
@@ -38,6 +40,8 @@ function cognito(env: Env): Identity {
 	return {
 		mode: "external",
 		providers: settings.list("COGNITO_IDENTITY_PROVIDERS"),
+		registration: readSelfRegistration(settings),
+		roster: new ConfiguredUsers(),
 		authenticator: new BearerAuthenticator(verifier),
 		directory: CognitoUserDirectory.forPool(COGNITO_USER_POOL_ID),
 		issuer: verifier.issuer,

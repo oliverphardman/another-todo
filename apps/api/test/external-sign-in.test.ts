@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bearer, startLocalApp } from "./support/local-app";
 
-const ENV = { AZURE_CLIENT_ID: "client-id", AZURE_CLIENT_SECRET: "secret" };
+const ENV = {
+	AZURE_CLIENT_ID: "client-id",
+	AZURE_CLIENT_SECRET: "secret",
+	SELF_SERVICE_REGISTRATION: "true",
+};
 const REAL_FETCH = globalThis.fetch;
 
 function idToken(claims: Record<string, unknown>): string {
@@ -171,7 +175,7 @@ describe("Google sign-in", () => {
 	const google = {
 		GOOGLE_CLIENT_ID: "google-id",
 		GOOGLE_CLIENT_SECRET: "google-secret",
-		SIGN_IN_PROVIDERS: "google",
+		SELF_SERVICE_REGISTRATION: "true",
 	};
 
 	async function signInWithGoogle(base: string, claims: Record<string, unknown>) {

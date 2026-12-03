@@ -8,6 +8,7 @@ export interface ProviderSource {
 
 export interface SignedIn {
 	readonly providerId: string;
+	readonly upn?: string;
 	readonly credentials: ProviderCredentials;
 }
 
@@ -18,6 +19,7 @@ export class ProviderSignIn {
 			current = renewed;
 		});
 		const providerId = await provider.identify();
-		return { providerId, credentials: current };
+		const upn = await provider.address?.();
+		return { providerId, ...(upn && { upn }), credentials: current };
 	}
 }

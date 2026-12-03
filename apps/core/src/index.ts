@@ -25,6 +25,7 @@ export * from "./providers/microsoft/microsoft-todo-provider";
 export * from "./providers/oauth-endpoints";
 export * from "./providers/provider-credentials";
 export * from "./providers/provider-factory";
+export * from "./providers/provider-services";
 export * from "./providers/provider-sign-in";
 export * from "./providers/todoist/todoist-client";
 export * from "./providers/todoist/todoist-provider";

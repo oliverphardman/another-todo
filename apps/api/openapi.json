@@ -657,7 +657,8 @@
 										"presetThemes",
 										"providerLinks",
 										"cloudSync",
-										"accountSignIn"
+										"accountSignIn",
+										"registration"
 									],
 									"properties": {
 										"authentication": {
@@ -732,6 +733,10 @@
 													"google"
 												]
 											}
+										},
+										"registration": {
+											"type": "boolean",
+											"description": "Whether people may create their own accounts"
 										}
 									}
 								}
@@ -1102,6 +1107,15 @@
 						"schema": {
 							"type": "string"
 						}
+					},
+					{
+						"name": "login_hint",
+						"in": "query",
+						"required": false,
+						"description": "The address to preselect",
+						"schema": {
+							"type": "string"
+						}
 					}
 				],
 				"responses": {
@@ -1160,6 +1174,74 @@
 					},
 					"400": {
 						"description": "The redirect is not allowed"
+					}
+				}
+			}
+		},
+		"/auth/register": {
+			"post": {
+				"operationId": "register",
+				"summary": "Create your own account (only where self-service registration is on)",
+				"security": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": [
+									"username",
+									"password"
+								],
+								"properties": {
+									"username": {
+										"type": "string",
+										"pattern": "^[A-Za-z0-9._-]{3,64}$"
+									},
+									"password": {
+										"type": "string",
+										"minLength": 8
+									}
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "Created and signed in",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": [
+										"tokenType",
+										"accessToken",
+										"expiresIn"
+									],
+									"properties": {
+										"tokenType": {
+											"type": "string",
+											"enum": [
+												"Bearer"
+											]
+										},
+										"accessToken": {
+											"type": "string"
+										},
+										"expiresIn": {
+											"type": "integer"
+										}
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The username is taken or not acceptable, or the password is too short"
+					},
+					"403": {
+						"description": "The server does not accept new accounts"
 					}
 				}
 			}
@@ -2289,19 +2371,31 @@
 					"providerId": {
 						"type": "string",
 						"description": "Identifies the account on its service, so apps can tell that they already hold it. Missing until the server has learned it"
+					},
+					"upn": {
+						"type": "string",
+						"description": "The address the account signs in with, where the provider tells it"
 					}
 				}
 			},
 			"AccountCollection": {
 				"type": "object",
 				"required": [
-					"accounts"
+					"accounts",
+					"expected"
 				],
 				"properties": {
 					"accounts": {
 						"type": "array",
 						"items": {
 							"$ref": "#/components/schemas/Account"
+						}
+					},
+					"expected": {
+						"type": "array",
+						"description": "Accounts the server's configuration lists for the caller that are not connected yet",
+						"items": {
+							"$ref": "#/components/schemas/ExpectedAccount"
 						}
 					}
 				}
@@ -2421,6 +2515,26 @@
 						"type": "string",
 						"pattern": "^[A-Za-z0-9._~-]{43,128}$",
 						"description": "The PKCE verifier of the challenge the sign-in was started with"
+					}
+				}
+			},
+			"ExpectedAccount": {
+				"type": "object",
+				"required": [
+					"kind",
+					"upn"
+				],
+				"properties": {
+					"kind": {
+						"type": "string",
+						"enum": [
+							"microsoft",
+							"todoist",
+							"google"
+						]
+					},
+					"upn": {
+						"type": "string"
 					}
 				}
 			}

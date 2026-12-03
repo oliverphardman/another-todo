@@ -5,6 +5,7 @@ import type { AuthenticationMode, SignIn } from "../composition/platform";
 export interface PublicConfig {
 	readonly authentication: AuthenticationMode;
 	readonly providers: readonly string[];
+	readonly registration: boolean;
 	readonly notice: string | null;
 	readonly realtimeUrl: string | null;
 	readonly signIn: SignIn | null;

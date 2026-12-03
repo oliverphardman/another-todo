@@ -176,12 +176,9 @@ describe("OAuth settings", () => {
 		});
 	});
 
-	it("signs people in with Microsoft unless told otherwise", () => {
-		expect(kinds(ENV)).toEqual(["microsoft"]);
-		expect(kinds({ ...ENV, SIGN_IN_PROVIDERS: "google, Microsoft" })).toEqual([
-			"microsoft",
-			"google",
-		]);
+	it("offers every registration for signing in unless told otherwise", () => {
+		expect(kinds(ENV)).toEqual(["microsoft", "google"]);
+		expect(kinds({ ...ENV, SIGN_IN_PROVIDERS: "Google" })).toEqual(["google"]);
 		expect(kinds({ ...ENV, SIGN_IN_PROVIDERS: "none" })).toEqual([]);
 		expect(kinds({ SIGN_IN_PROVIDERS: "google" })).toEqual([]);
 		expect(() => kinds({ SIGN_IN_PROVIDERS: "todoist" })).toThrow("does not know todoist");

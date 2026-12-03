@@ -53,4 +53,5 @@ export interface TodoProvider {
 	readonly tasks: TaskRepository;
 	readonly lists: ListRepository;
 	identify(): Promise<string>;
+	address?(): Promise<string | null>;
 }

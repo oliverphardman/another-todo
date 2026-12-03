@@ -135,12 +135,17 @@ describe("OAuthTokenRefresher redeeming a code", () => {
 			{ now: () => new Date(0) },
 			async (_url, init) => {
 				bodies.push(String(init?.body));
-				return new Response(JSON.stringify({ access_token: "a", refresh_token: "r" }));
+				return new Response(
+					JSON.stringify({ access_token: "a", refresh_token: "r", id_token: "who" }),
+				);
 			},
 		);
 		expect(
 			await refresher.redeem({ code: "c", codeVerifier: "v", redirectUri: "https://back.test" }),
-		).toEqual({ accessToken: "a", refreshToken: "r", expiresAt: 3_600_000 });
+		).toEqual({
+			tokens: { accessToken: "a", refreshToken: "r", expiresAt: 3_600_000 },
+			idToken: "who",
+		});
 		expect(Object.fromEntries(new URLSearchParams(bodies[0]))).toEqual({
 			grant_type: "authorization_code",
 			client_id: "id",

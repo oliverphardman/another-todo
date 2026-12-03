@@ -16,6 +16,7 @@ import { EntityId } from "../domain/entity-id";
 import { NotFoundError, UnavailableError, ValidationError } from "../domain/errors";
 import type { SyncStateRepository } from "../domain/sync-state-repository";
 import type { AccountAuthorization, AuthorizationGrant } from "./account-authorization";
+import { ConfiguredUsers, type AccountRoster, type ExpectedAccount } from "./configured-users";
 import type { CredentialVault } from "./credential-vault";
 
 export interface AccountInput extends AccountDirection {
@@ -55,6 +56,7 @@ export class AccountService {
 		private readonly providers: ProviderSource,
 		private readonly ids: IdGenerator,
 		private readonly clock: Clock,
+		private readonly roster: AccountRoster = new ConfiguredUsers(),
 	) {}
 
 	async list(ownerId: string): Promise<ConnectedAccount[]> {
@@ -63,9 +65,23 @@ export class AccountService {
 		);
 	}
 
+	expected(ownerId: string, connected: readonly ConnectedAccount[]): ExpectedAccount[] {
+		return this.roster
+			.expectedFor(ownerId)
+			.filter(
+				({ kind, upn }) =>
+					!connected.some(
+						(account) => account.kind === kind && account.upn?.toLowerCase() === upn.toLowerCase(),
+					),
+			);
+	}
+
 	async connect(ownerId: string, input: AccountInput): Promise<ConnectedAccount> {
 		const requested = input.id === undefined ? undefined : EntityId.parse(input.id);
-		const { providerId, credentials: verified } = await this.verify(await this.submitted(input));
+		const submitted = await this.submitted(input);
+		const signedIn = await this.verify(submitted.credentials);
+		const { providerId, credentials: verified } = signedIn;
+		const upn = signedIn.upn ?? submitted.upn ?? undefined;
 		const connected = await this.accounts.list(ownerId);
 		const existing = AccountService.reconnecting(connected, requested, verified.kind, providerId);
 		if (existing === undefined && connected.length >= MAX_ACCOUNTS) {
@@ -74,8 +90,8 @@ export class AccountService {
 		const id = existing?.id ?? requested ?? this.ids.next();
 		const secret = this.secrets.seal(ownerId, id, verified);
 		const account = (
-			existing?.reauthorize(secret, providerId) ??
-			ConnectedAccount.create(ownerId, id, verified.kind, secret, this.clock.now(), providerId)
+			existing?.reauthorize(secret, providerId, upn) ??
+			ConnectedAccount.create(ownerId, id, verified.kind, secret, this.clock.now(), providerId, upn)
 		).direct(input);
 		await this.accounts.save(account);
 		return account;
@@ -104,7 +120,7 @@ export class AccountService {
 	private async submitted({
 		credentials,
 		authorization,
-	}: AccountInput): Promise<ProviderCredentials> {
+	}: AccountInput): Promise<{ credentials: ProviderCredentials; upn?: string | null }> {
 		if ((credentials === undefined) === (authorization === undefined)) {
 			throw new ValidationError("Send either credentials or an authorization");
 		}
@@ -116,10 +132,10 @@ export class AccountService {
 			throw new ValidationError("credentials are incomplete");
 		}
 		if (read.kind === "todoist") {
-			return read;
+			return { credentials: read };
 		}
 		const { registered: _registered, ...unregistered } = read;
-		return unregistered;
+		return { credentials: unregistered };
 	}
 
 	private async verify(credentials: ProviderCredentials): Promise<SignedIn> {

@@ -41,6 +41,7 @@ describe("self-hosted server entry point", () => {
 			providerLinks: true,
 			cloudSync: true,
 			accountSignIn: [],
+			registration: false,
 			defaultSettings: {},
 		});
 		expect((await fetch(`${base}/tasks`)).status).toBe(401);

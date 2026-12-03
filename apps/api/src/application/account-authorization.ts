@@ -8,10 +8,26 @@ import {
 	type OAuthCredentials,
 } from "@atd/core";
 import { NotFoundError, UnavailableError, ValidationError } from "../domain/errors";
+import { IdToken } from "./id-token";
 import { OAUTH_KINDS, type OAuthKind, type OAuthRegistrations } from "./oauth-registrations";
 import type { RedirectPolicy } from "./redirect-policy";
 
 const CHALLENGE = /^[A-Za-z0-9_-]{43,128}$/;
+
+const IDENTITY_SCOPES: Readonly<Record<OAuthKind, readonly string[]>> = {
+	microsoft: ["email", "profile"],
+	google: ["openid", "email"],
+};
+
+const ADDRESS_CLAIMS: Readonly<Record<OAuthKind, string>> = {
+	microsoft: "preferred_username",
+	google: "email",
+};
+
+export interface RedeemedAccount {
+	readonly credentials: OAuthCredentials;
+	readonly upn: string | null;
+}
 
 export interface AuthorizationGrant {
 	readonly kind: string;
@@ -41,7 +57,7 @@ export class AccountAuthorization {
 			: credentials.clientSecret;
 	}
 
-	start(kind: string, redirect: string, challenge: string): string {
+	start(kind: string, redirect: string, challenge: string, loginHint = ""): string {
 		const { name, registration } = this.registered(kind);
 		this.requireAllowed(redirect);
 		if (!CHALLENGE.test(challenge)) {
@@ -50,10 +66,11 @@ export class AccountAuthorization {
 		const { authorization, scopes, parameters } = OAUTH_ENDPOINTS[name];
 		const query = new URLSearchParams({
 			...parameters,
+			...(loginHint !== "" && { login_hint: loginHint }),
 			client_id: registration.clientId,
 			response_type: "code",
 			redirect_uri: this.callbackUrl(name),
-			scope: scopes.join(" "),
+			scope: [...scopes, ...IDENTITY_SCOPES[name]].join(" "),
 			state: redirect,
 			code_challenge: challenge,
 			code_challenge_method: "S256",
@@ -68,7 +85,7 @@ export class AccountAuthorization {
 		return `${redirect}#${new URLSearchParams(result).toString()}`;
 	}
 
-	async redeem({ kind, code, codeVerifier }: AuthorizationGrant): Promise<OAuthCredentials> {
+	async redeem({ kind, code, codeVerifier }: AuthorizationGrant): Promise<RedeemedAccount> {
 		const { name, registration } = this.registered(kind);
 		const { clientId, clientSecret } = registration;
 		const endpoint = new OAuthTokenRefresher(
@@ -77,17 +94,20 @@ export class AccountAuthorization {
 			this.options.fetcher,
 		);
 		try {
-			const tokens = await endpoint.redeem({
+			const { tokens, idToken } = await endpoint.redeem({
 				code,
 				codeVerifier,
 				redirectUri: this.callbackUrl(name),
 			});
-			return CredentialsReader.read({
-				kind: name,
-				clientId,
-				registered: true,
-				tokens,
-			}) as OAuthCredentials;
+			return {
+				credentials: CredentialsReader.read({
+					kind: name,
+					clientId,
+					registered: true,
+					tokens,
+				}) as OAuthCredentials,
+				upn: IdToken.text(IdToken.claims(idToken)[ADDRESS_CLAIMS[name]]),
+			};
 		} catch (error) {
 			if (error instanceof ProviderUnavailableError) {
 				throw new UnavailableError("The provider could not be reached. Try again later.");

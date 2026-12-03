@@ -29,7 +29,14 @@ export class TodoistProvider implements TodoProvider {
 	}
 
 	async identify(): Promise<string> {
-		const user = await this.client.send<{ readonly id: string }>("GET", "/user");
-		return ProviderIds.derive("todoist", user.id);
+		return ProviderIds.derive("todoist", (await this.user()).id);
+	}
+
+	async address(): Promise<string | null> {
+		return (await this.user()).email ?? null;
+	}
+
+	private user(): Promise<{ readonly id: string; readonly email?: string | null }> {
+		return this.client.send("GET", "/user");
 	}
 }
