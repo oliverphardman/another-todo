@@ -1,6 +1,7 @@
+import { SystemClock } from "@atd/core";
 import { describe, expect, it, vi } from "vitest";
 import { AppConfigReader } from "../src/config/app-config";
-import { RandomIdGenerator, SystemClock } from "../src/domain/ports";
+import { RandomIdGenerator } from "../src/domain/ports";
 import { Observable } from "../src/state/observable";
 
 class Counter extends Observable<number> {

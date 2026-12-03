@@ -1,8 +1,8 @@
+import type { SyncDirection } from "@atd/core";
 import type { ProviderCredentials } from "@atd/core";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { Platform } from "react-native";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AccountDirection } from "../src/accounts/account-registry";
 import { ApiError, NetworkError } from "../src/api/errors";
 import { AuthorizedHttp } from "../src/api/authorized-http";
 import type { CloudAccount, CloudAccountGateway } from "../src/cloud/cloud-account-gateway";
@@ -234,7 +234,7 @@ describe("accounts kept by the server", () => {
 	it("keeps the chosen direction when connecting", async () => {
 		const gateway = new FakeCloudGateway();
 		const credentials: ProviderCredentials = { kind: "todoist", token: "t" };
-		const direction: AccountDirection = { receive: false, send: true };
+		const direction: SyncDirection = { receive: false, send: true };
 		const connect = vi.spyOn(gateway, "connect");
 		const app = await renderApp({ config: { cloudSync: true }, cloudGateway: gateway });
 		stop = app.stop;

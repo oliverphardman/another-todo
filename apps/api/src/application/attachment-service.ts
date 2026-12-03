@@ -1,9 +1,9 @@
+import type { Clock, IdGenerator } from "@atd/core";
 import { Attachment } from "../domain/attachment";
 import type { AttachmentRepository } from "../domain/attachment-repository";
 import { NotFoundError, ValidationError } from "../domain/errors";
 import type { TaskRepository } from "../domain/task-repository";
 import type { EncryptionGate } from "./encryption-service";
-import type { Clock, IdGenerator } from "./ports";
 import type { MediaStorage, MediaUpload } from "./media-storage";
 import { DEFAULT_MAX_UPLOAD_BYTES } from "./upload-limit";
 

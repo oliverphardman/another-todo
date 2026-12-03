@@ -1,4 +1,5 @@
 import {
+	type SyncDirection,
 	AuthRequiredError,
 	ProviderMirror,
 	type MirrorHub,
@@ -11,15 +12,11 @@ import type { Connectivity } from "../state/connectivity";
 import { Observable } from "../state/observable";
 import type { Account } from "./account";
 import type { AccountAuthorizers } from "./account-authorizer";
-import type { AccountDirection, AccountRegistry } from "./account-registry";
+import type { AccountRegistry } from "./account-registry";
 import type { LinkLedger } from "./link-ledger";
 
 export interface CloudDestination {
-	connect(
-		credentials: ProviderCredentials,
-		direction: AccountDirection,
-		id: string,
-	): Promise<boolean>;
+	connect(credentials: ProviderCredentials, direction: SyncDirection, id: string): Promise<boolean>;
 }
 
 export type AccountStatus = "idle" | "syncing" | "failed" | "signInRequired";

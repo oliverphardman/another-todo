@@ -1,17 +1,17 @@
-import { CredentialsReader, PROVIDER_KINDS, type ProviderCredentials } from "@atd/core";
-import type { IdGenerator } from "../domain/ports";
+import {
+	type SyncDirection,
+	CredentialsReader,
+	PROVIDER_KINDS,
+	type ProviderCredentials,
+	type IdGenerator,
+} from "@atd/core";
 import { AppSettings } from "../state/app-settings";
 import { Observable } from "../state/observable";
 import type { KeyValueStore } from "../storage/key-value-store";
 import type { Account } from "./account";
 import { ACCOUNTS_KEY, AccountKeys } from "./account-keys";
 
-export interface AccountDirection {
-	readonly receive: boolean;
-	readonly send: boolean;
-}
-
-export interface AccountPreferences extends AccountDirection {
+export interface AccountPreferences extends SyncDirection {
 	readonly intervalMinutes?: number;
 }
 
@@ -42,7 +42,7 @@ export class AccountRegistry extends Observable<readonly Account[]> {
 		}
 	}
 
-	async add(credentials: ProviderCredentials, direction: AccountDirection): Promise<Account> {
+	async add(credentials: ProviderCredentials, direction: SyncDirection): Promise<Account> {
 		const account = {
 			id: this.ids.next(),
 			kind: credentials.kind,

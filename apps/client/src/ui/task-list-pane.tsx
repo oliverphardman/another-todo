@@ -1,8 +1,8 @@
+import { DueDay } from "@atd/core";
 import { useI18n } from "../i18n/i18n-context";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { TextField } from "./text-field";
-import { DueDay } from "../domain/due-day";
 import type { Task } from "../domain/task";
 import { AddTaskBar } from "./add-task-bar";
 import { AppText } from "./app-text";

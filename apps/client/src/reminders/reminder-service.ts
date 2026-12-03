@@ -1,6 +1,6 @@
+import type { Clock } from "@atd/core";
 import type { Task } from "../domain/task";
 import { Observable } from "../state/observable";
-import type { Clock } from "../domain/ports";
 import type { NotificationPermission, ReminderNotifier } from "./reminder-notifier";
 
 export interface ReminderState {

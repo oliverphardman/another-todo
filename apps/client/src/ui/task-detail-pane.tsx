@@ -1,7 +1,7 @@
+import { DueDay } from "@atd/core";
 import { useI18n } from "../i18n/i18n-context";
 import { useEffect, useState } from "react";
 import { Linking, ScrollView, View } from "react-native";
-import { DueDay } from "../domain/due-day";
 import type { Task } from "../domain/task";
 import { AppText } from "./app-text";
 import { AttachmentRow } from "./attachment-row";

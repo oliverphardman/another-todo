@@ -1,14 +1,12 @@
+import type { ProviderKind } from "@atd/core";
 import { ValidationError } from "./errors";
-
-export const ACCOUNT_KINDS = ["microsoft", "todoist", "google"] as const;
-export type AccountKind = (typeof ACCOUNT_KINDS)[number];
 
 export type AccountStatus = "idle" | "failed" | "signInRequired";
 
 export interface ConnectedAccountRecord {
 	readonly ownerId: string;
 	readonly id: string;
-	readonly kind: AccountKind;
+	readonly kind: ProviderKind;
 	readonly receive: boolean;
 	readonly send: boolean;
 	readonly status: AccountStatus;
@@ -28,7 +26,7 @@ export class ConnectedAccount {
 	static create(
 		ownerId: string,
 		id: string,
-		kind: AccountKind,
+		kind: ProviderKind,
 		secret: string,
 		createdAt: Date,
 	): ConnectedAccount {
@@ -57,7 +55,7 @@ export class ConnectedAccount {
 		return this.record.id;
 	}
 
-	get kind(): AccountKind {
+	get kind(): ProviderKind {
 		return this.record.kind;
 	}
 

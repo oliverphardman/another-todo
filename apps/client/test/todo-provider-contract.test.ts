@@ -1,8 +1,7 @@
+import { DueDay, ProviderRejectedError } from "@atd/core";
 import { describe, expect, it } from "vitest";
 import { AuthorizedHttp } from "../src/api/authorized-http";
-import { DueDay } from "../src/domain/due-day";
 import { AnotherToDoProvider } from "../src/providers/another-todo/another-todo-provider";
-import { ProviderRejectedError } from "@atd/core";
 import type { CompleteTodoProvider } from "../src/providers/todo-provider";
 import { taskData } from "./support/fakes";
 import { FakeTodoServer } from "./support/fake-todo-server";

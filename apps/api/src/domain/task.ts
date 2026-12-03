@@ -1,7 +1,6 @@
+import type { RepeatRule, TaskStep } from "@atd/core";
 import { ValidationError } from "./errors";
 import { ProviderLinks, type ProviderLinksRecord } from "./provider-links";
-import type { Recurrence } from "./recurrence";
-import type { TaskStep } from "./task-step";
 
 export type Importance = "normal" | "high";
 
@@ -19,7 +18,7 @@ export interface TaskProps {
 	readonly position: number | null;
 	readonly dueDate: Date | null;
 	readonly remindAt: Date | null;
-	readonly repeat: Recurrence | null;
+	readonly repeat: RepeatRule | null;
 	readonly providers: ProviderLinks;
 	readonly createdAt: Date;
 }
@@ -38,7 +37,7 @@ export interface TaskRecord {
 	readonly position?: number | null;
 	readonly dueDate: string | null;
 	readonly remindAt?: string | null;
-	readonly repeat?: Recurrence | null;
+	readonly repeat?: RepeatRule | null;
 	readonly providers?: ProviderLinksRecord;
 	readonly createdAt: string;
 }
@@ -140,7 +139,7 @@ export class Task {
 		return this.props.remindAt;
 	}
 
-	get repeat(): Recurrence | null {
+	get repeat(): RepeatRule | null {
 		return this.props.repeat;
 	}
 
@@ -208,7 +207,7 @@ export class Task {
 		return new Task({ ...this.props, remindAt });
 	}
 
-	setRepeat(repeat: Recurrence | null): Task {
+	setRepeat(repeat: RepeatRule | null): Task {
 		return new Task({ ...this.props, repeat });
 	}
 

@@ -1,8 +1,8 @@
+import type { TaskStep } from "@atd/core";
 import { useI18n } from "../i18n/i18n-context";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { TextField } from "./text-field";
-import type { TaskStepData } from "../domain/task-step";
 import { CheckCircle } from "./check-circle";
 import { Icon } from "./icon";
 import { useContextMenuTrigger } from "./context-menu";
@@ -23,7 +23,7 @@ const INPUT_STYLE = {
 } as object;
 
 export interface StepRowProps {
-	readonly step: TaskStepData;
+	readonly step: TaskStep;
 	readonly onToggle: () => void;
 	readonly onRename: (title: string) => void;
 	readonly onPromote: () => void;

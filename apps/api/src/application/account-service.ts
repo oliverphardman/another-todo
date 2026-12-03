@@ -1,10 +1,12 @@
 import {
+	type Clock,
 	AuthRequiredError,
 	CredentialsReader,
 	ProviderUnavailableError,
 	type CredentialSink,
 	type ProviderCredentials,
 	type TodoProvider,
+	type IdGenerator,
 } from "@atd/core";
 import { ConnectedAccount, type AccountDirection } from "../domain/connected-account";
 import type { ConnectedAccountRepository } from "../domain/connected-account-repository";
@@ -13,7 +15,6 @@ import { NotFoundError, UnavailableError, ValidationError } from "../domain/erro
 import type { SyncStateRepository } from "../domain/sync-state-repository";
 import type { CredentialVault } from "./credential-vault";
 import type { EncryptionGate } from "./encryption-service";
-import type { Clock, IdGenerator } from "./ports";
 
 export interface ProviderSource {
 	create(credentials: ProviderCredentials, persist?: CredentialSink): TodoProvider;

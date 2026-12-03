@@ -1,4 +1,4 @@
-import { ProviderFactory, type Fetcher } from "@atd/core";
+import { SystemClock, ProviderFactory, type Fetcher } from "@atd/core";
 import { describe, expect, it, vi } from "vitest";
 import { AccountSecrets, MAX_ACCOUNTS } from "../src/application/account-service";
 import {
@@ -7,7 +7,6 @@ import {
 	LEASE_MS,
 } from "../src/application/cloud-sync-service";
 import { CloudSyncInterval } from "../src/application/cloud-sync-interval";
-import { SystemClock } from "../src/application/ports";
 import { createServices } from "../src/bootstrap";
 import { ConnectedAccount } from "../src/domain/connected-account";
 import { DynamoConnectedAccountRepository } from "../src/infrastructure/aws/dynamo-connected-account-repository";

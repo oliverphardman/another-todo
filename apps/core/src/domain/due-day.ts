@@ -6,7 +6,8 @@ export class DueDay {
 		if (!DAY_PATTERN.test(day)) {
 			return false;
 		}
-		return DueDay.fromDay(day).toISOString().startsWith(day);
+		const parsed = DueDay.fromDay(day);
+		return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(day);
 	}
 
 	static fromDate(date: Date): string {

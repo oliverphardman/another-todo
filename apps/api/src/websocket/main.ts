@@ -1,5 +1,5 @@
+import { SystemClock } from "@atd/core";
 import { vaultProviders } from "../infrastructure/shared/aes-credential-vault";
-import { SystemClock } from "../application/ports";
 import {
 	PlatformFactory,
 	ProviderDefaultsFor,

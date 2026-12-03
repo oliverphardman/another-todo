@@ -1,8 +1,6 @@
-import type { ProviderCredentials } from "@atd/core";
-import type { AccountDirection } from "../accounts/account-registry";
+import type { SyncDirection, ProviderCredentials, IdGenerator } from "@atd/core";
 import { ApiError } from "../api/errors";
 import type { AuthStatus } from "../auth/authentication-service";
-import type { IdGenerator } from "../domain/ports";
 import type { LocalizedText } from "../i18n/i18n";
 import { Observable } from "../state/observable";
 import type { CloudAccount, CloudAccountGateway } from "./cloud-account-gateway";
@@ -53,13 +51,13 @@ export class CloudAccounts extends Observable<CloudAccountsState> {
 
 	connect(
 		credentials: ProviderCredentials,
-		direction: AccountDirection,
+		direction: SyncDirection,
 		id: string = this.ids.next(),
 	): Promise<boolean> {
 		return this.attempt(() => this.gateway.connect(id, credentials, direction));
 	}
 
-	change(id: string, direction: Partial<AccountDirection>): Promise<boolean> {
+	change(id: string, direction: Partial<SyncDirection>): Promise<boolean> {
 		return this.attempt(() => this.gateway.change(id, direction));
 	}
 

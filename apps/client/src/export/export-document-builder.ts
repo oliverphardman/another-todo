@@ -1,5 +1,5 @@
+import type { Clock } from "@atd/core";
 import type { Group } from "../domain/group";
-import type { Clock } from "../domain/ports";
 import type { Task } from "../domain/task";
 import { CustomListView, DefaultListView, type TaskView } from "../domain/task-view";
 import type { TodoList } from "../domain/todo-list";

@@ -1,5 +1,5 @@
+import type { SyncDirection } from "@atd/core";
 import type { ProviderCredentials } from "@atd/core";
-import type { AccountDirection } from "../../src/accounts/account-registry";
 import type { CloudAccount, CloudAccountGateway } from "../../src/cloud/cloud-account-gateway";
 
 export class FakeCloudGateway implements CloudAccountGateway {
@@ -32,7 +32,7 @@ export class FakeCloudGateway implements CloudAccountGateway {
 	async connect(
 		id: string,
 		credentials: ProviderCredentials,
-		direction: AccountDirection,
+		direction: SyncDirection,
 	): Promise<void> {
 		this.guard(`connect:${id}`);
 		this.accounts.push(
@@ -43,7 +43,7 @@ export class FakeCloudGateway implements CloudAccountGateway {
 		);
 	}
 
-	async change(id: string, direction: Partial<AccountDirection>): Promise<void> {
+	async change(id: string, direction: Partial<SyncDirection>): Promise<void> {
 		this.guard(`change:${id}:${JSON.stringify(direction)}`);
 		this.accounts = this.accounts.map((account) =>
 			account.id === id ? { ...account, ...direction } : account,

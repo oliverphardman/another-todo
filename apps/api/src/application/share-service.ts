@@ -1,9 +1,9 @@
+import type { Clock } from "@atd/core";
 import { ForbiddenError, NotFoundError, ValidationError } from "../domain/errors";
 import { Share } from "../domain/share";
 import type { ShareRepository } from "../domain/share-repository";
 import type { TodoListRepository } from "../domain/todo-list-repository";
 import type { EncryptionGate } from "./encryption-service";
-import type { Clock } from "./ports";
 import type { SharedAccess } from "./shared-access";
 import type { UserDirectory } from "./user-directory";
 

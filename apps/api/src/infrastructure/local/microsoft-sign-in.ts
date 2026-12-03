@@ -1,5 +1,5 @@
+import type { Clock } from "@atd/core";
 import { Router, type Response as ExpressResponse } from "express";
-import type { Clock } from "../../application/ports";
 import { ValidationError } from "../../domain/errors";
 import { RouteSupport } from "../../http/route-support";
 import { Jwt } from "./jwt";

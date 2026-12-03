@@ -7,6 +7,7 @@ describe("DueDay", () => {
 		expect(DueDay.isValid("2026-02-30")).toBe(false);
 		expect(DueDay.isValid("2026-1-9")).toBe(false);
 		expect(DueDay.isValid("tomorrow")).toBe(false);
+		expect(DueDay.isValid("2026-13-01")).toBe(false);
 	});
 
 	it("converts between days and ISO timestamps", () => {
@@ -18,10 +19,15 @@ describe("DueDay", () => {
 		expect(DueDay.fromDate(new Date(2026, 0, 5))).toBe("2026-01-05");
 	});
 
+	it("reads a day as local midnight", () => {
+		expect(DueDay.toLocalDate("2026-01-05")).toEqual(new Date(2026, 0, 5));
+	});
+
 	it("does day arithmetic across month boundaries", () => {
 		expect(DueDay.add("2026-11-30", 1)).toBe("2026-12-01");
 		expect(DueDay.add("2026-03-01", -1)).toBe("2026-02-28");
 		expect(DueDay.daysBetween("2026-11-19", "2026-11-26")).toBe(7);
+		expect(DueDay.weekday("2026-11-19")).toBe(4);
 	});
 
 	it("detects overdue days", () => {

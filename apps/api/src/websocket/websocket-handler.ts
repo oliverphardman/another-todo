@@ -1,6 +1,6 @@
+import type { Clock } from "@atd/core";
 import { Connection } from "../domain/connection";
 import type { ConnectionRepository } from "../domain/connection-repository";
-import type { Clock } from "../application/ports";
 import type { Authenticator } from "../http/authenticator";
 
 export interface WebSocketEvent {

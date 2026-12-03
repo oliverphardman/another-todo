@@ -1,18 +1,5 @@
+import type { IdGenerator } from "@atd/core";
 import { SystemRandom, type RandomSource } from "./random";
-
-export interface Clock {
-	now(): Date;
-}
-
-export interface IdGenerator {
-	next(): string;
-}
-
-export class SystemClock implements Clock {
-	now(): Date {
-		return new Date();
-	}
-}
 
 export class RandomIdGenerator implements IdGenerator {
 	constructor(private readonly random: RandomSource = new SystemRandom()) {}

@@ -1,7 +1,7 @@
+import { DueDay } from "@atd/core";
 import { render } from "@testing-library/react";
 import { Platform } from "react-native";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DueDay } from "../src/domain/due-day";
 import { NativeDateInput } from "../src/ui/native-date-input";
 import { ThemeProvider } from "../src/ui/theme-context";
 

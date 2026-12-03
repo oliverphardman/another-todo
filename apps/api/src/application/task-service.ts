@@ -1,10 +1,10 @@
+import type { Clock, IdGenerator } from "@atd/core";
 import type { AttachmentPurger } from "./attachment-service";
 import { EntityId } from "../domain/entity-id";
 import { NotFoundError, ValidationError } from "../domain/errors";
 import { Task } from "../domain/task";
 import type { TaskRepository } from "../domain/task-repository";
 import type { TodoListRepository } from "../domain/todo-list-repository";
-import type { Clock, IdGenerator } from "./ports";
 import type { SharedAccess } from "./shared-access";
 import { TaskChanges, type TaskInput } from "./task-changes";
 

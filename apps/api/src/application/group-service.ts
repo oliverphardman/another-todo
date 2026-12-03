@@ -1,9 +1,9 @@
+import type { Clock, IdGenerator } from "@atd/core";
 import { EntityId } from "../domain/entity-id";
 import { NotFoundError, ValidationError } from "../domain/errors";
 import { Group } from "../domain/group";
 import type { GroupRepository } from "../domain/group-repository";
 import type { TodoListRepository } from "../domain/todo-list-repository";
-import type { Clock, IdGenerator } from "./ports";
 
 export interface GroupInput {
 	readonly id?: unknown;

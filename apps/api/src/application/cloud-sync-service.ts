@@ -1,11 +1,17 @@
-import { AuthRequiredError, ProviderMirror, type LinkStore, type Links, NO_LINKS } from "@atd/core";
+import {
+	type Clock,
+	AuthRequiredError,
+	ProviderMirror,
+	type LinkStore,
+	type Links,
+	NO_LINKS,
+} from "@atd/core";
 import type { ConnectedAccount } from "../domain/connected-account";
 import type { ConnectedAccountRepository } from "../domain/connected-account-repository";
 import type { SyncStateRepository } from "../domain/sync-state-repository";
 import type { AccountSecrets, ProviderSource } from "./account-service";
 import type { ChangeNotifier } from "./change-notifier";
 import { CloudHub, type CloudHubDependencies } from "./cloud-hub";
-import type { Clock } from "./ports";
 
 export const LEASE_MS = 5 * 60_000;
 

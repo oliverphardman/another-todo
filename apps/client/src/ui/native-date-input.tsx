@@ -1,7 +1,7 @@
+import { DueDay } from "@atd/core";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { createElement } from "react";
 import { Platform } from "react-native";
-import { DueDay } from "../domain/due-day";
 import { fontStyle } from "./typeface";
 import { useIsDark, useTheme } from "./theme-context";
 

@@ -1,6 +1,5 @@
-import type { OAuthTokens } from "@atd/core";
+import type { Clock, OAuthTokens } from "@atd/core";
 import { DesktopOAuthFlow, type DesktopOAuthDependencies } from "../auth/desktop-oauth-flow";
-import type { Clock } from "../domain/ports";
 import type { OAuthSignIn, OAuthSignInRequest } from "./oauth-sign-in";
 
 export class DesktopOAuthSignIn implements OAuthSignIn {

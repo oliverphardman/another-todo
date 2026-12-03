@@ -1,8 +1,8 @@
+import type { Clock } from "@atd/core";
 import { Readable } from "node:stream";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Router, type Request as ExpressRequest, type Response as ExpressResponse } from "express";
-import type { Clock } from "../../application/ports";
 import type { MediaStorage, MediaUpload } from "../../application/media-storage";
 import { Jwt } from "./jwt";
 

@@ -1,10 +1,10 @@
+import type { Clock } from "@atd/core";
 import type { AttachmentRepository } from "../domain/attachment-repository";
 import type { ConnectedAccountRepository } from "../domain/connected-account-repository";
 import { EncryptionProfile, PROFILE_ID } from "../domain/encryption-profile";
 import type { EncryptionRepository } from "../domain/encryption-repository";
 import { ConflictError } from "../domain/errors";
 import type { ShareRepository } from "../domain/share-repository";
-import type { Clock } from "./ports";
 
 export interface EncryptionState {
 	profile(ownerId: string): Promise<EncryptionProfile | null>;

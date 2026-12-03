@@ -1,3 +1,4 @@
+import type { Clock, IdGenerator } from "@atd/core";
 import { AttachmentService } from "../../src/application/attachment-service";
 import { InMemoryAttachmentRepository } from "../../src/infrastructure/memory/in-memory-attachment-repository";
 import { PhotoService } from "../../src/application/photo-service";
@@ -6,7 +7,6 @@ import { InMemoryPhotoRepository } from "../../src/infrastructure/memory/in-memo
 import { InMemoryViewSettingsRepository } from "../../src/infrastructure/memory/in-memory-view-settings-repository";
 import { FakeMediaStorage } from "./fake-media-storage";
 import { ListService } from "../../src/application/list-service";
-import type { Clock, IdGenerator } from "../../src/application/ports";
 import { TaskService } from "../../src/application/task-service";
 import { InMemoryTaskRepository } from "../../src/infrastructure/memory/in-memory-task-repository";
 import { EncryptionGate } from "../../src/application/encryption-service";

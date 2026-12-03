@@ -1,5 +1,4 @@
-import type { ProviderCredentials } from "@atd/core";
-import type { AccountDirection } from "../accounts/account-registry";
+import type { SyncDirection, ProviderCredentials } from "@atd/core";
 import type { AuthorizedHttp } from "../api/authorized-http";
 import type { components } from "../generated/api";
 import type { CloudAccount, CloudAccountGateway } from "./cloud-account-gateway";
@@ -16,12 +15,12 @@ export class HttpCloudAccountGateway implements CloudAccountGateway {
 	async connect(
 		id: string,
 		credentials: ProviderCredentials,
-		{ receive, send }: AccountDirection,
+		{ receive, send }: SyncDirection,
 	): Promise<void> {
 		await this.http.request("POST", "/accounts", { id, credentials, receive, send });
 	}
 
-	async change(id: string, direction: Partial<AccountDirection>): Promise<void> {
+	async change(id: string, direction: Partial<SyncDirection>): Promise<void> {
 		await this.http.request("PATCH", HttpCloudAccountGateway.path(id), direction);
 	}
 
