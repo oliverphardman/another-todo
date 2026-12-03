@@ -56,6 +56,11 @@ describe("ProviderMirror", () => {
 		});
 	});
 
+	it("tells which account it mirrored", async () => {
+		const { remote, mirror } = device();
+		expect(await mirror.run()).toBe(await remote.identify());
+	});
+
 	it("fills in what a provider does not store when importing", async () => {
 		const narrow = new InMemoryProvider();
 		narrow.taskFields = ["title", "completed"];

@@ -65,6 +65,7 @@ describe("connecting accounts", () => {
 			status: "idle",
 			lastSyncedAt: null,
 			createdAt: expect.any(String),
+			providerId: expect.any(String),
 		});
 		expect(JSON.stringify([...client.items.values()])).not.toContain("good");
 		expect((await call("GET", "/accounts")).body.accounts).toEqual([created.body]);
@@ -76,7 +77,7 @@ describe("connecting accounts", () => {
 		const first = await call("POST", "/accounts", { id: "a1", credentials: todoist });
 		const again = await call("POST", "/accounts", { id: "a1", credentials: todoist });
 		expect(again.body).toEqual(first.body);
-		await call("POST", "/accounts", { credentials: todoist });
+		await call("POST", "/accounts", { credentials: { kind: "todoist", token: "second" } });
 		expect((await call("GET", "/accounts")).body.accounts).toHaveLength(2);
 	});
 
@@ -110,6 +111,45 @@ describe("connecting accounts", () => {
 		expect((await call("GET", "/accounts")).body.accounts).toHaveLength(1);
 	});
 
+	it("connects an account once, however often it is signed in to", async () => {
+		const { call } = cloudApi();
+		const first = await call("POST", "/accounts", { id: "a1", credentials: todoist });
+		const again = await call("POST", "/accounts", { id: "a2", credentials: todoist });
+		const unnamed = await call("POST", "/accounts", { credentials: todoist });
+		expect([again.body.id, unnamed.body.id]).toEqual(["a1", "a1"]);
+		expect(again.body.providerId).toBe(first.body.providerId);
+		expect((await call("GET", "/accounts")).body.accounts).toHaveLength(1);
+	});
+
+	it("only signs the same account in again under its id", async () => {
+		const { call } = cloudApi();
+		const other = { kind: "todoist", token: "other" };
+		await call("POST", "/accounts", { id: "a1", credentials: todoist });
+		const swapped = await call("POST", "/accounts", { id: "a1", credentials: other });
+		expect(swapped.body.error).toBe("Sign in to the same account to reconnect it");
+		await call("POST", "/accounts", { id: "a2", credentials: other });
+		const taken = await call("POST", "/accounts", { id: "a1", credentials: other });
+		expect(taken.body.error).toBe("This account is already connected");
+	});
+
+	it("learns which account it holds when it was connected before that was recorded", async () => {
+		const data = new InMemoryDataStore();
+		const service = new FakeTodoistService();
+		const { cloud } = createServices(
+			data,
+			new FakeMediaStorage(),
+			{ deliver: async () => undefined },
+			new FakeUserDirectory(),
+			undefined,
+			{ vault, providers: new ProviderFactory(new SystemClock(), service.fetcher) },
+		);
+		const secret = new AccountSecrets(vault).seal("u", "old", { kind: "todoist", token: "good" });
+		await data.accounts.save(ConnectedAccount.create("u", "old", "todoist", secret, new Date()));
+		expect((await cloud!.accounts.list("u"))[0]!.providerId).toBeNull();
+		await cloud!.sync.syncOwner("u");
+		expect((await cloud!.accounts.list("u"))[0]!.providerId).not.toBeNull();
+	});
+
 	it.each([
 		[401, 400],
 		[403, 400],
@@ -125,11 +165,13 @@ describe("connecting accounts", () => {
 		expect((await call("POST", "/accounts", { credentials: { kind: "todoist" } })).status).toBe(
 			400,
 		);
+		const user = (index: number) => ({ kind: "todoist", token: `good${index}` });
 		for (let index = 0; index < MAX_ACCOUNTS; index += 1) {
-			await call("POST", "/accounts", { id: `a${index}`, credentials: todoist });
+			await call("POST", "/accounts", { id: `a${index}`, credentials: user(index) });
 		}
 		expect((await call("POST", "/accounts", { credentials: todoist })).status).toBe(400);
-		expect((await call("POST", "/accounts", { id: "a0", credentials: todoist })).status).toBe(201);
+		expect((await call("POST", "/accounts", { id: "a0", credentials: user(0) })).status).toBe(201);
+		expect((await call("POST", "/accounts", { credentials: user(1) })).status).toBe(201);
 	});
 
 	it("changes and disconnects only the caller's accounts", async () => {

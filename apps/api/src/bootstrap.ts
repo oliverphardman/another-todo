@@ -1,3 +1,4 @@
+import type { ProviderSource } from "@atd/core";
 import { SystemClock, ProviderFactory } from "@atd/core";
 import express, { type Express, type RequestHandler } from "express";
 import * as OpenApiValidator from "express-openapi-validator";
@@ -6,7 +7,7 @@ import spec from "../openapi.json";
 import type { ChangeChannel } from "./application/change-channel";
 import type { DataStore } from "./application/data-store";
 import type { MediaStorage } from "./application/media-storage";
-import { AccountSecrets, AccountService, type ProviderSource } from "./application/account-service";
+import { AccountSecrets, AccountService } from "./application/account-service";
 import { ChangeNotifier } from "./application/change-notifier";
 import type { CloudHubDependencies } from "./application/cloud-hub";
 import { CloudSyncInterval } from "./application/cloud-sync-interval";

@@ -1,12 +1,14 @@
 import {
-	type Clock,
 	AuthRequiredError,
 	CredentialsReader,
+	ProviderSignIn,
 	ProviderUnavailableError,
-	type CredentialSink,
-	type ProviderCredentials,
-	type TodoProvider,
+	type Clock,
 	type IdGenerator,
+	type ProviderCredentials,
+	type ProviderKind,
+	type ProviderSource,
+	type SignedIn,
 } from "@atd/core";
 import { ConnectedAccount, type AccountDirection } from "../domain/connected-account";
 import type { ConnectedAccountRepository } from "../domain/connected-account-repository";
@@ -15,10 +17,6 @@ import { NotFoundError, UnavailableError, ValidationError } from "../domain/erro
 import type { SyncStateRepository } from "../domain/sync-state-repository";
 import type { CredentialVault } from "./credential-vault";
 import type { EncryptionGate } from "./encryption-service";
-
-export interface ProviderSource {
-	create(credentials: ProviderCredentials, persist?: CredentialSink): TodoProvider;
-}
 
 export interface AccountInput extends AccountDirection {
 	readonly id?: unknown;
@@ -66,21 +64,22 @@ export class AccountService {
 
 	async connect(ownerId: string, input: AccountInput): Promise<ConnectedAccount> {
 		await this.encryption.refuse(ownerId, "Cloud Sync");
-		const id = input.id === undefined ? this.ids.next() : EntityId.parse(input.id);
-		const existing = await this.accounts.findById(ownerId, id);
+		const requested = input.id === undefined ? undefined : EntityId.parse(input.id);
 		const credentials = CredentialsReader.read(input.credentials);
 		if (credentials === null) {
 			throw new ValidationError("credentials are incomplete");
 		}
-		if (existing === null && (await this.accounts.list(ownerId)).length >= MAX_ACCOUNTS) {
+		const { providerId, credentials: verified } = await this.verify(credentials);
+		const connected = await this.accounts.list(ownerId);
+		const existing = AccountService.reconnecting(connected, requested, verified.kind, providerId);
+		if (existing === undefined && connected.length >= MAX_ACCOUNTS) {
 			throw new ValidationError(`At most ${MAX_ACCOUNTS} accounts can be connected`);
 		}
-		const verified = await this.verify(credentials);
+		const id = existing?.id ?? requested ?? this.ids.next();
 		const secret = this.secrets.seal(ownerId, id, verified);
 		const account = (
-			existing?.kind === verified.kind
-				? existing.reauthorize(secret)
-				: ConnectedAccount.create(ownerId, id, verified.kind, secret, this.clock.now())
+			existing?.reauthorize(secret, providerId) ??
+			ConnectedAccount.create(ownerId, id, verified.kind, secret, this.clock.now(), providerId)
 		).direct(input);
 		await this.accounts.save(account);
 		return account;
@@ -106,17 +105,13 @@ export class AccountService {
 		return account;
 	}
 
-	private async verify(credentials: ProviderCredentials): Promise<ProviderCredentials> {
-		let renewed =
+	private async verify(credentials: ProviderCredentials): Promise<SignedIn> {
+		const expired =
 			credentials.kind === "todoist"
 				? credentials
 				: { ...credentials, tokens: { ...credentials.tokens, expiresAt: 0 } };
 		try {
-			await this.providers
-				.create(renewed, async (next) => {
-					renewed = next;
-				})
-				.identify();
+			return await ProviderSignIn.verify(this.providers, expired);
 		} catch (error) {
 			if (error instanceof ProviderUnavailableError) {
 				throw new UnavailableError("The provider could not be reached. Try again later.");
@@ -127,6 +122,27 @@ export class AccountService {
 					: "The provider refused these credentials.",
 			);
 		}
-		return renewed;
+	}
+
+	private static reconnecting(
+		connected: readonly ConnectedAccount[],
+		requested: string | undefined,
+		kind: ProviderKind,
+		providerId: string,
+	): ConnectedAccount | undefined {
+		const named = connected.find((account) => account.id === requested);
+		const same = connected.find(
+			(account) => account.kind === kind && account.providerId === providerId,
+		);
+		if (named?.kind !== kind) {
+			return same;
+		}
+		if (same !== undefined && same.id !== named.id) {
+			throw new ValidationError("This account is already connected");
+		}
+		if (named.providerId !== null && named.providerId !== providerId) {
+			throw new ValidationError("Sign in to the same account to reconnect it");
+		}
+		return named;
 	}
 }

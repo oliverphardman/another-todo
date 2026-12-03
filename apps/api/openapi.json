@@ -962,6 +962,7 @@
 			"post": {
 				"operationId": "connectAccount",
 				"summary": "Connect an account, or sign an existing one in again",
+				"description": "An account is connected once. Credentials for an account that is already connected renew that connection, which keeps its id",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -2244,6 +2245,10 @@
 					"createdAt": {
 						"type": "string",
 						"format": "date-time"
+					},
+					"providerId": {
+						"type": "string",
+						"description": "Identifies the account on its service, so apps can tell that they already hold it. Missing until the server has learned it"
 					}
 				}
 			},

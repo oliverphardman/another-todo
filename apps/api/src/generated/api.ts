@@ -369,7 +369,10 @@ export interface paths {
         /** List the accounts the server keeps in step (Cloud Sync) */
         get: operations["listAccounts"];
         put?: never;
-        /** Connect an account, or sign an existing one in again */
+        /**
+         * Connect an account, or sign an existing one in again
+         * @description An account is connected once. Credentials for an account that is already connected renew that connection, which keeps its id
+         */
         post: operations["connectAccount"];
         delete?: never;
         options?: never;
@@ -741,6 +744,8 @@ export interface components {
             lastSyncedAt: string | null;
             /** Format: date-time */
             createdAt: string;
+            /** @description Identifies the account on its service, so apps can tell that they already hold it. Missing until the server has learned it */
+            providerId?: string;
         };
         AccountCollection: {
             accounts: components["schemas"]["Account"][];

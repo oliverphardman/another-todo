@@ -1,7 +1,7 @@
-import type { ProviderKind } from "@atd/core";
+import type { MirrorFailure, ProviderKind } from "@atd/core";
 import { ValidationError } from "./errors";
 
-export type AccountStatus = "idle" | "failed" | "signInRequired";
+export type AccountStatus = "idle" | MirrorFailure;
 
 export interface ConnectedAccountRecord {
 	readonly ownerId: string;
@@ -9,6 +9,7 @@ export interface ConnectedAccountRecord {
 	readonly kind: ProviderKind;
 	readonly receive: boolean;
 	readonly send: boolean;
+	readonly providerId?: string;
 	readonly status: AccountStatus;
 	readonly lastSyncedAt: string | null;
 	readonly createdAt: string;
@@ -29,11 +30,13 @@ export class ConnectedAccount {
 		kind: ProviderKind,
 		secret: string,
 		createdAt: Date,
+		providerId?: string,
 	): ConnectedAccount {
 		return new ConnectedAccount({
 			ownerId,
 			id,
 			kind,
+			...(providerId !== undefined && { providerId }),
 			receive: true,
 			send: true,
 			status: "idle",
@@ -57,6 +60,10 @@ export class ConnectedAccount {
 
 	get kind(): ProviderKind {
 		return this.record.kind;
+	}
+
+	get providerId(): string | null {
+		return this.record.providerId ?? null;
 	}
 
 	get receive(): boolean {
@@ -91,19 +98,20 @@ export class ConnectedAccount {
 		return new ConnectedAccount({ ...this.record, secret });
 	}
 
-	reauthorize(secret: string): ConnectedAccount {
-		return new ConnectedAccount({ ...this.record, secret, status: "idle" });
+	reauthorize(secret: string, providerId: string): ConnectedAccount {
+		return new ConnectedAccount({ ...this.record, secret, providerId, status: "idle" });
 	}
 
-	synced(at: Date): ConnectedAccount {
+	synced(at: Date, providerId: string): ConnectedAccount {
 		return new ConnectedAccount({
 			...this.record,
+			providerId,
 			status: "idle",
 			lastSyncedAt: at.toISOString(),
 		});
 	}
 
-	failed(status: Exclude<AccountStatus, "idle">): ConnectedAccount {
+	failed(status: MirrorFailure): ConnectedAccount {
 		return new ConnectedAccount({ ...this.record, status });
 	}
 
