@@ -1,5 +1,5 @@
 @startuml multi-provider
-title Accounts on a device
+title Accounts, without and with a server
 
 skinparam componentStyle rectangle
 
@@ -12,8 +12,10 @@ package "Local hub" {
 
 package "Sync" {
   component "SyncEngine\n(ATD Server, if any)" as Engine
-  component "AccountLinking\none connection per account" as Linking
-  component "AccountSync\nschedule and status" as Accounts
+  component "AccountLinking\nsign in, then keep" as Linking
+  interface "AccountHome" as Home
+  component "AccountSync\nwithout a server:\nschedule and status" as Accounts
+  component "ServerAccountHome\nwith a server:\nhands accounts over" as Hosted
   component "AccountRegistry\nreceive and send per account" as Registry
   component "ProviderMirror\none per account" as Mirror
   database "LinkLedger\none per account" as Ledger
@@ -26,8 +28,11 @@ cloud "Google Tasks" as Google
 
 Ui --> Store
 Ui --> Linking
-Linking --> Accounts
-Linking --> Server : accounts it already syncs
+Linking --> Home
+Home <|.. Accounts
+Home <|.. Hosted
+Hosted --> Registry
+Hosted --> Server : move accounts to it
 Store --> Db
 Engine --> Db
 Engine --> Server
@@ -39,4 +44,8 @@ Mirror --> Ledger
 Mirror --> Microsoft
 Mirror --> Todoist
 Mirror --> Google
+note bottom of Server
+  A connected server alone mirrors
+  the providers (see cloud-sync.puml)
+end note
 @enduml

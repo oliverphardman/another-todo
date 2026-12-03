@@ -88,6 +88,7 @@ The list was clipped after "Rearrange lists by dragging them around"; the remain
 - [x] Cloud Sync: the server keeps accounts in step for every device
 - [x] The server creates the next occurrence of repeating tasks while no app is open
 - [x] Sign expired accounts in again, and hold each account only once
+- [x] Leave all account syncing to the server when one is connected, moving a device's accounts to it
 - [x] End-to-end encryption for Cloud Store
 - [ ] Try Todoist and Google Tasks against the real services
 - [ ] Google sign-in on the phone and desktop apps

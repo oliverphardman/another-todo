@@ -16,7 +16,7 @@ You do not need a server. The apps keep your tasks on the device and bring in yo
 An optional **ATD Server** adds:
 
 - **Cloud Store:** your tasks on all your devices, optionally end-to-end encrypted
-- **Cloud Sync:** the server keeps your accounts in step, so each device signs in once
+- **Cloud Sync:** the server takes over your accounts and keeps them in step, so you sign in to them only once
 - Sharing, attachments, photo themes, live updates and MCP
 
 See [docs/architecture.md](docs/architecture.md).

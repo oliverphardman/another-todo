@@ -81,7 +81,7 @@ Copies can still happen if two devices send the same new item before either has 
 
 ## One connection for each account
 
-`identify()` names the account behind a sign-in, so it is held once. The ATD Server renews a connected account instead of adding it again, an app refuses to sign a device in to what its server already syncs, and adding an account to the server removes the device's copy.
+`identify()` names the account behind a sign-in, so it is held once. The ATD Server renews a connected account instead of adding it again. An app connected to a server never mirrors a provider: it adds accounts to the server, and moves there any it still holds, or drops them if the server already has them.
 
 ## Errors
 
