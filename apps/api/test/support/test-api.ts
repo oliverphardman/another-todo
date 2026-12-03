@@ -46,7 +46,6 @@ export const TEST_TABLES = {
 	shares: "shares",
 	accounts: "accounts",
 	syncState: "sync",
-	encryption: "encryption",
 };
 
 export class TokenIsSubjectAuthenticator implements Authenticator {

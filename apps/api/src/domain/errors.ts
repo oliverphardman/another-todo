@@ -14,7 +14,3 @@ export class UnauthorizedError extends DomainError {}
 export class ForbiddenError extends DomainError {}
 
 export class UnavailableError extends DomainError {}
-
-export class ConflictError extends DomainError {}
-
-export class LockedError extends DomainError {}

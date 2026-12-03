@@ -16,7 +16,6 @@ import { EntityId } from "../domain/entity-id";
 import { NotFoundError, UnavailableError, ValidationError } from "../domain/errors";
 import type { SyncStateRepository } from "../domain/sync-state-repository";
 import type { CredentialVault } from "./credential-vault";
-import type { EncryptionGate } from "./encryption-service";
 
 export interface AccountInput extends AccountDirection {
 	readonly id?: unknown;
@@ -53,7 +52,6 @@ export class AccountService {
 		private readonly providers: ProviderSource,
 		private readonly ids: IdGenerator,
 		private readonly clock: Clock,
-		private readonly encryption: EncryptionGate,
 	) {}
 
 	async list(ownerId: string): Promise<ConnectedAccount[]> {
@@ -63,7 +61,6 @@ export class AccountService {
 	}
 
 	async connect(ownerId: string, input: AccountInput): Promise<ConnectedAccount> {
-		await this.encryption.refuse(ownerId, "Cloud Sync");
 		const requested = input.id === undefined ? undefined : EntityId.parse(input.id);
 		const credentials = CredentialsReader.read(input.credentials);
 		if (credentials === null) {

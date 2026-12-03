@@ -9,7 +9,6 @@ import { FakeMediaStorage } from "./fake-media-storage";
 import { ListService } from "../../src/application/list-service";
 import { TaskService } from "../../src/application/task-service";
 import { InMemoryTaskRepository } from "../../src/infrastructure/memory/in-memory-task-repository";
-import { EncryptionGate } from "../../src/application/encryption-service";
 import { SharedAccess } from "../../src/application/shared-access";
 import { ShareService } from "../../src/application/share-service";
 import { InMemoryShareRepository } from "../../src/infrastructure/memory/in-memory-share-repository";
@@ -53,8 +52,6 @@ export interface TestServices {
 	readonly listRepository: InMemoryTodoListRepository;
 }
 
-export const OPEN_GATE = new EncryptionGate({ profile: async () => null });
-
 export function createServices(clock = new FixedClock()): TestServices {
 	const tasks = new InMemoryTaskRepository();
 	const lists = new InMemoryTodoListRepository();
@@ -72,7 +69,6 @@ export function createServices(clock = new FixedClock()): TestServices {
 		storage,
 		ids,
 		clock,
-		OPEN_GATE,
 	);
 	return {
 		tasks: new TaskService(tasks, lists, access, ids, clock, attachments),
@@ -86,7 +82,7 @@ export function createServices(clock = new FixedClock()): TestServices {
 			clock,
 			attachments,
 		),
-		shares: new ShareService(shareRepository, lists, access, directory, clock, OPEN_GATE),
+		shares: new ShareService(shareRepository, lists, access, directory, clock),
 		directory,
 		groups: new GroupService(groupRepository, lists, ids, clock),
 		settings: new ViewSettingsService(settings, photos, clock),

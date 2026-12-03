@@ -495,7 +495,6 @@ describe("Cloud Sync entry point", () => {
 		SHARES_TABLE_NAME: "sh",
 		ACCOUNTS_TABLE_NAME: "ac",
 		SYNC_TABLE_NAME: "sy",
-		ENCRYPTION_TABLE_NAME: "en",
 		PHOTOS_BUCKET: "bucket",
 		CONNECTIONS_TABLE_NAME: "c",
 		WEBSOCKET_MANAGEMENT_URL: "https://ws.example.com/prod",

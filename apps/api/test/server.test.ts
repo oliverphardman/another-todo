@@ -39,7 +39,6 @@ describe("self-hosted server entry point", () => {
 			maxUploadBytes: 10485760,
 			presetThemes: true,
 			providerLinks: true,
-			encryption: true,
 			cloudSync: true,
 			defaultSettings: {},
 		});

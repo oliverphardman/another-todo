@@ -6,7 +6,6 @@ import type { DataStore } from "../src/application/data-store";
 import { Group } from "../src/domain/group";
 import { Attachment } from "../src/domain/attachment";
 import { ConnectedAccount } from "../src/domain/connected-account";
-import { EncryptionProfile } from "../src/domain/encryption-profile";
 import { Photo } from "../src/domain/photo";
 import { Share } from "../src/domain/share";
 import { Task } from "../src/domain/task";
@@ -150,19 +149,4 @@ for (const [provider, create] of Object.entries(stores)) {
 			expect(await syncState.lease("u", at(61), at(121))).toBe(true);
 		});
 	});
-}
-
-for (const [provider, create] of Object.entries(stores)) {
-	describeRepositoryContract(
-		`${provider} encryption profiles`,
-		() => create().encryption,
-		(owner, id) =>
-			EncryptionProfile.restore({
-				ownerId: owner,
-				id,
-				keyId: "k",
-				check: "atd1.k.abc",
-				createdAt: NOW.toISOString(),
-			}),
-	);
 }

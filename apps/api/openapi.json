@@ -656,8 +656,7 @@
 										"defaultSettings",
 										"presetThemes",
 										"providerLinks",
-										"cloudSync",
-										"encryption"
+										"cloudSync"
 									],
 									"properties": {
 										"authentication": {
@@ -720,10 +719,6 @@
 										"cloudSync": {
 											"type": "boolean",
 											"description": "Whether the server can keep provider accounts in step on the clients' behalf"
-										},
-										"encryption": {
-											"type": "boolean",
-											"description": "Whether the server supports end-to-end encryption"
 										}
 									}
 								}
@@ -1058,68 +1053,6 @@
 					}
 				}
 			}
-		},
-		"/encryption": {
-			"get": {
-				"operationId": "getEncryption",
-				"summary": "Whether the caller's tasks are end-to-end encrypted",
-				"responses": {
-					"200": {
-						"description": "The caller's encryption",
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/Encryption"
-								}
-							}
-						}
-					},
-					"default": {
-						"$ref": "#/components/responses/Error"
-					}
-				}
-			},
-			"put": {
-				"operationId": "enableEncryption",
-				"summary": "Turn on end-to-end encryption; the key never reaches the server",
-				"requestBody": {
-					"required": true,
-					"content": {
-						"application/json": {
-							"schema": {
-								"$ref": "#/components/schemas/EnableEncryption"
-							}
-						}
-					}
-				},
-				"responses": {
-					"200": {
-						"description": "The caller's encryption",
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/Encryption"
-								}
-							}
-						}
-					},
-					"default": {
-						"$ref": "#/components/responses/Error"
-					}
-				}
-			},
-			"delete": {
-				"operationId": "disableEncryption",
-				"summary": "Turn off end-to-end encryption",
-				"responses": {
-					"204": {
-						"description": "Off"
-					},
-					"default": {
-						"$ref": "#/components/responses/Error"
-					}
-				}
-			}
 		}
 	},
 	"components": {
@@ -1236,8 +1169,7 @@
 						"type": "string"
 					},
 					"title": {
-						"type": "string",
-						"description": "Plain text, or an atd1 envelope for an end-to-end encrypted account"
+						"type": "string"
 					},
 					"completed": {
 						"type": "boolean"
@@ -1279,7 +1211,7 @@
 					},
 					"note": {
 						"type": "string",
-						"maxLength": 80000
+						"maxLength": 10000
 					},
 					"position": {
 						"type": "number",
@@ -1328,8 +1260,7 @@
 					},
 					"title": {
 						"type": "string",
-						"minLength": 1,
-						"description": "Plain text, or an atd1 envelope for an end-to-end encrypted account"
+						"minLength": 1
 					},
 					"completed": {
 						"type": "boolean"
@@ -1368,7 +1299,7 @@
 					},
 					"note": {
 						"type": "string",
-						"maxLength": 80000
+						"maxLength": 10000
 					},
 					"position": {
 						"type": "number",
@@ -1395,8 +1326,7 @@
 				"properties": {
 					"title": {
 						"type": "string",
-						"minLength": 1,
-						"description": "Plain text, or an atd1 envelope for an end-to-end encrypted account"
+						"minLength": 1
 					},
 					"completed": {
 						"type": "boolean"
@@ -1435,7 +1365,7 @@
 					},
 					"note": {
 						"type": "string",
-						"maxLength": 80000
+						"maxLength": 10000
 					},
 					"position": {
 						"type": "number",
@@ -1606,7 +1536,7 @@
 					"title": {
 						"type": "string",
 						"minLength": 1,
-						"maxLength": 2048
+						"maxLength": 256
 					},
 					"completed": {
 						"type": "boolean"
@@ -2352,46 +2282,6 @@
 					},
 					"send": {
 						"type": "boolean"
-					}
-				}
-			},
-			"Encryption": {
-				"type": "object",
-				"required": [
-					"enabled",
-					"keyId",
-					"check"
-				],
-				"properties": {
-					"enabled": {
-						"type": "boolean"
-					},
-					"keyId": {
-						"type": "string",
-						"nullable": true
-					},
-					"check": {
-						"type": "string",
-						"nullable": true,
-						"description": "Known text sealed with the key, so an app can tell whether it has the right one"
-					}
-				}
-			},
-			"EnableEncryption": {
-				"type": "object",
-				"required": [
-					"keyId",
-					"check"
-				],
-				"additionalProperties": false,
-				"properties": {
-					"keyId": {
-						"type": "string",
-						"pattern": "^[A-Za-z0-9_-]{1,64}$"
-					},
-					"check": {
-						"type": "string",
-						"maxLength": 512
 					}
 				}
 			}

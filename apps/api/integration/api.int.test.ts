@@ -2,7 +2,6 @@ import { CreateTableCommand, DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, PutCommand } from "@aws-sdk/lib-dynamodb";
 import { beforeAll, describe, expect, it } from "vitest";
 import { ConnectedAccount } from "../src/domain/connected-account";
-import { EncryptionProfile } from "../src/domain/encryption-profile";
 import { Task } from "../src/domain/task";
 import { DynamoDataStore } from "../src/infrastructure/aws/dynamo-data-store";
 import { DynamoTaskRepository } from "../src/infrastructure/aws/dynamo-task-repository";
@@ -50,7 +49,6 @@ describe("API against DynamoDB Local", () => {
 		await createTable("shares");
 		await createTable("accounts");
 		await createTable("sync");
-		await createTable("encryption");
 		await createTable("connections");
 	});
 
@@ -159,7 +157,7 @@ describe("API against DynamoDB Local", () => {
 	});
 });
 
-describe("Cloud Sync and encryption records against DynamoDB Local", () => {
+describe("Cloud Sync records against DynamoDB Local", () => {
 	const store = new DynamoDataStore(documentClient, TEST_TABLES);
 	const at = (seconds: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, seconds));
 
@@ -194,13 +192,5 @@ describe("Cloud Sync and encryption records against DynamoDB Local", () => {
 			await store.accounts.save(ConnectedAccount.create(owner, "a", "todoist", "s", at(0)));
 		}
 		expect(await store.accounts.owners()).toEqual(["first", "second"]);
-	});
-
-	it("remembers encryption", async () => {
-		const profile = EncryptionProfile.create("locked", "k", "atd1.k.abc", at(0));
-		await store.encryption.save(profile);
-		expect((await store.encryption.findById("locked", profile.id))?.toRecord()).toEqual(
-			profile.toRecord(),
-		);
 	});
 });
