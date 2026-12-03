@@ -17,6 +17,8 @@ import {
 	useAccountSettings,
 	type AccountOffer,
 	type LinkedAccount,
+	type ServerSettingsState,
+	type WaitingAccount,
 } from "./settings-state";
 import { TextField } from "./text-field";
 import { fontStyle } from "./typeface";
@@ -160,16 +162,33 @@ function Failure({ text }: { text: string }) {
 	);
 }
 
-export function AccountsSection() {
+function WaitingEntry({ account }: { account: WaitingAccount }) {
 	const { t } = useI18n();
-	const { accounts, offers, server, failure } = useAccountSettings();
 	return (
-		<SettingsSection title={t("settings.accounts")}>
-			<Note text={t("accounts.intro")} />
-			<AccountList accounts={accounts} offers={offers} />
+		<View accessibilityLabel={account.name} style={{ marginTop: 12 }}>
+			<AppText size={14} weight="600">
+				{account.name}
+			</AppText>
+			<Note text={account.note} />
+			{account.move === null ? null : (
+				<SettingsButton label={account.move.label} onPress={account.move.run} />
+			)}
+			<SettingsButton
+				label={t("accounts.remove", { name: account.name })}
+				onPress={account.remove}
+			/>
+		</View>
+	);
+}
+
+function ServerAccounts({ state }: { state: ServerSettingsState }) {
+	const { t } = useI18n();
+	const { intro, server, waiting } = state;
+	return (
+		<>
+			<Note text={intro} />
 			{server === null ? null : (
-				<View style={{ marginTop: 16 }}>
-					<Note text={t("cloud.intro")} />
+				<>
 					{server.accounts.map((account) => (
 						<AccountEntry key={account.id} account={account} />
 					))}
@@ -177,10 +196,31 @@ export function AccountsSection() {
 						<SettingsButton label={t("cloud.syncNow")} onPress={server.syncNow} />
 					)}
 					<Offers offers={server.offers} />
+					{server.note === null ? null : <Note text={server.note} />}
 					{server.error === null ? null : <Failure text={server.error} />}
-				</View>
+				</>
 			)}
-			{failure === null ? null : <Failure text={failure} />}
+			{waiting.map((account) => (
+				<WaitingEntry key={account.id} account={account} />
+			))}
+		</>
+	);
+}
+
+export function AccountsSection() {
+	const { t } = useI18n();
+	const state = useAccountSettings();
+	return (
+		<SettingsSection title={t("settings.accounts")}>
+			{state.home === "device" ? (
+				<>
+					<Note text={t("accounts.intro")} />
+					<AccountList accounts={state.accounts} offers={state.offers} />
+				</>
+			) : (
+				<ServerAccounts state={state} />
+			)}
+			{state.failure === null ? null : <Failure text={state.failure} />}
 		</SettingsSection>
 	);
 }

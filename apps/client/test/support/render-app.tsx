@@ -92,7 +92,7 @@ export async function renderApp(options: RenderOptions = {}) {
 		stop: () => {
 			test.container.sync.stop();
 			unwatchOffer();
-			test.container.accounts.stop();
+			test.container.accountHome.stop();
 		},
 	} as ReturnType<typeof render> & TestContainer & { stop: () => void };
 }

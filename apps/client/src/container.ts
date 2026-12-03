@@ -14,7 +14,10 @@ import {
 } from "./accounts/account-authorizer";
 import { AccountKeys } from "./accounts/account-keys";
 import { AccountRegistry } from "./accounts/account-registry";
+import type { AccountHome } from "./accounts/account-home";
 import { AccountLinking } from "./accounts/account-linking";
+import { AccountSignIn } from "./accounts/account-sign-in";
+import { ServerAccountHome } from "./accounts/server-account-home";
 import { AccountSync } from "./accounts/account-sync";
 import { ExpoOAuthSignIn } from "./accounts/expo-oauth-sign-in";
 import { LEGACY_ACCOUNT_ID, LegacyMicrosoftAccount } from "./accounts/legacy-microsoft-account";
@@ -106,6 +109,8 @@ export interface Container {
 	readonly cloud: CloudAccounts;
 	readonly encryption: EncryptionService;
 	readonly accounts: AccountSync;
+	readonly serverAccounts: ServerAccountHome;
+	readonly accountHome: AccountHome;
 	readonly microsoftOffer: MicrosoftOffer;
 	readonly linking: AccountLinking;
 	readonly motion: Motion;
@@ -260,12 +265,6 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 	);
 	const accounts = new AccountSync({
 		registry,
-		authorizers: createAuthorizers(
-			config,
-			overrides.platform,
-			factory,
-			overrides.oauthSignIn ?? new ExpoOAuthSignIn(config.scheme, clock),
-		),
 		factory,
 		hub: new TodoStoreHub(store, ids, clock),
 		ledger: (id) =>
@@ -286,7 +285,26 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		() => sync.syncNow(),
 		config.cloudSync,
 	);
-	const linking = new AccountLinking({ accounts, registry, cloud, settings });
+	const serverAccounts = new ServerAccountHome({
+		platform: overrides.platform,
+		registry,
+		forget: (id) => accounts.disconnect(id),
+		cloud,
+		encryption,
+		settings,
+		auth,
+		connectivity,
+		sync,
+		database,
+	});
+	const accountHome = config.hosted ? serverAccounts : accounts;
+	const authorizers = createAuthorizers(
+		config,
+		overrides.platform,
+		factory,
+		overrides.oauthSignIn ?? new ExpoOAuthSignIn(config.scheme, clock),
+	);
+	const linking = new AccountLinking(new AccountSignIn(authorizers, factory), accountHome);
 	return {
 		platform: overrides.platform,
 		linking,
@@ -298,9 +316,11 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		store,
 		registry,
 		accounts,
+		serverAccounts,
+		accountHome,
 		encryption,
 		cloud,
-		microsoftOffer: new MicrosoftOffer(auth, registry, linking, dataStore),
+		microsoftOffer: new MicrosoftOffer(auth, linking, dataStore),
 		sync,
 		photos,
 		presetPhotos: config.presetThemes ? PRESET_PHOTOS : [],

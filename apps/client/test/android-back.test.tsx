@@ -33,8 +33,8 @@ function back(): boolean {
 	return handled;
 }
 
-async function start(width: number) {
-	const app = await renderApp({ width });
+async function start(width: number, config: Parameters<typeof renderApp>[0] = {}) {
+	const app = await renderApp({ width, ...config });
 	stop = app.stop;
 	act(() => {
 		app.container.store.select("tasks");
@@ -56,7 +56,7 @@ describe("Android back", () => {
 	});
 
 	it("closes the token prompt before the settings behind it", async () => {
-		await start(1280);
+		await start(1280, { config: { hosted: false } });
 		const press = async (label: string) => {
 			await act(async () => {
 				fireEvent.click(screen.getByLabelText(label, { selector: "[role=button]" }));

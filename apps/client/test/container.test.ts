@@ -86,8 +86,11 @@ describe("createContainer", () => {
 
 	it("offers each account only where its sign-in can return to the app", () => {
 		const available = (overrides: Partial<AppConfig>, platform: string) => {
-			const { accounts } = createContainer({ ...TEST_CONFIG, ...overrides }, { platform });
-			return PROVIDER_KINDS.filter((kind) => accounts.available(kind));
+			const { linking } = createContainer(
+				{ ...TEST_CONFIG, hosted: false, ...overrides },
+				{ platform },
+			);
+			return PROVIDER_KINDS.filter((kind) => linking.available(kind));
 		};
 		expect(available({}, "web")).toEqual(["microsoft", "todoist", "google"]);
 		expect(available({ authentication: "password", googleClientId: "" }, "web")).toEqual([
@@ -104,7 +107,13 @@ describe("createContainer", () => {
 	});
 
 	it("carries earlier Microsoft links into the account that replaced them", async () => {
-		const { container, dataStore, tokenStore, services } = createTestContainer();
+		const { container, dataStore, tokenStore, services } = createTestContainer(
+			undefined,
+			undefined,
+			{
+				hosted: false,
+			},
+		);
 		await dataStore.set("atd.msPrefs", "enabled");
 		await dataStore.set(
 			"atd.msLinks",
@@ -116,7 +125,7 @@ describe("createContainer", () => {
 		);
 		await container.registry.load();
 		await container.accounts.syncNow();
-		await container.linking.link({ kind: "todoist", place: "device" }, "token");
+		await container.linking.link({ kind: "todoist" }, "token");
 		await container.accounts.syncNow();
 		expect(await dataStore.get("atd.links.microsoft")).toContain("providerId");
 		expect(services.requests.some((call) => call.includes("graph.microsoft.com"))).toBe(true);

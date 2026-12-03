@@ -347,11 +347,12 @@ export const EN_US = {
 	"accounts.signInElsewhere":
 		"Sign-in has expired. Sign in to it again from an app that can add it.",
 	"accounts.reconnect": "Sign in to {name} again",
-	"accounts.alreadyOnServer":
-		"The server already syncs this {name} account, so this device does not need to sign in to it.",
 	"accounts.otherAccount":
 		"That is a different {name} account. Sign in to the one you are reconnecting.",
-	"accounts.alsoOnServer": "The server also syncs this account, so this device does not need it.",
+	"accounts.waiting": "Not syncing until it is moved to the server.",
+	"accounts.waitingElsewhere":
+		"Not syncing. Add this account to the server from a mobile or desktop app.",
+	"accounts.unsynced": "Not syncing, because this server cannot sync accounts.",
 	"accounts.tokenHelp":
 		"Paste your API token from Todoist. You can find it in Settings, Integrations, Developer.",
 	"accounts.tokenLabel": "API token",
@@ -359,6 +360,9 @@ export const EN_US = {
 	"accounts.cancel": "Close without adding",
 	"cloud.intro":
 		"The server can keep accounts in step for all your devices, so you sign in to them only once.",
+	"cloud.unavailable":
+		"This server cannot sync accounts, and apps connected to a server do not sync them either.",
+	"cloud.microsoftElsewhere": "Add Microsoft To Do to the server from a mobile or desktop app.",
 	"cloud.add": "Add {name} to the server",
 	"cloud.move": "Move {name} to the server",
 	"cloud.name": "{name} on the server",

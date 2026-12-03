@@ -1,7 +1,6 @@
 import type { AuthenticationService } from "../auth/authentication-service";
 import { Observable } from "../state/observable";
 import type { KeyValueStore } from "../storage/key-value-store";
-import type { AccountRegistry } from "./account-registry";
 import type { AccountLinking } from "./account-linking";
 import { MicrosoftIdentity } from "./microsoft-identity";
 
@@ -10,7 +9,6 @@ const DECISION_KEY = "atd.msPrefs";
 export class MicrosoftOffer extends Observable<boolean> {
 	constructor(
 		private readonly auth: AuthenticationService,
-		private readonly registry: AccountRegistry,
 		private readonly linking: AccountLinking,
 		private readonly data: KeyValueStore,
 	) {
@@ -24,7 +22,7 @@ export class MicrosoftOffer extends Observable<boolean> {
 
 	async accept(): Promise<void> {
 		this.set(false);
-		if ((await this.linking.link({ kind: "microsoft", place: "device" })) === "done") {
+		if ((await this.linking.link({ kind: "microsoft" })) === "done") {
 			await this.data.set(DECISION_KEY, "enabled");
 		}
 	}
@@ -42,10 +40,9 @@ export class MicrosoftOffer extends Observable<boolean> {
 		return (
 			this.auth.get() === "signedIn" &&
 			this.linking.available("microsoft") &&
-			!this.registry.get().some((account) => account.kind === "microsoft") &&
 			(await this.data.get(DECISION_KEY)) === null &&
 			MicrosoftIdentity.isMicrosoftAccount(await this.auth.getAccessToken()) &&
-			!(await this.linking.serverHolds("microsoft"))
+			!(await this.linking.holds("microsoft"))
 		);
 	}
 }

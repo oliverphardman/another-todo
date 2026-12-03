@@ -1,7 +1,8 @@
 import type { ProviderKind } from "@atd/core";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { View } from "react-native";
-import type { AccountLinking, LinkOutcome, LinkRequest } from "../accounts/account-linking";
+import type { LinkOutcome } from "../accounts/account-home";
+import type { AccountLinking, LinkRequest } from "../accounts/account-linking";
 import { Observable } from "../state/observable";
 import { useContainer } from "./container-context";
 import { useObservable } from "./hooks";

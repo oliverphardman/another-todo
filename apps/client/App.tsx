@@ -42,7 +42,7 @@ function Application({ config, session }: { config: AppConfig; session: ServerSe
 			.then(() => container.auth.restore())
 			.then(() => {
 				if (active) {
-					container.accounts.start();
+					container.accountHome.start();
 					unwatchOffer = container.microsoftOffer.watch();
 				}
 			});
@@ -61,7 +61,7 @@ function Application({ config, session }: { config: AppConfig; session: ServerSe
 			container.realtime.stop();
 			container.reminders.stop();
 			unwatchOffer();
-			container.accounts.stop();
+			container.accountHome.stop();
 		};
 	}, [container]);
 	return (

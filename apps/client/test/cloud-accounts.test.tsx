@@ -3,7 +3,7 @@ import type { ProviderCredentials } from "@atd/core";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { Platform } from "react-native";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, NetworkError } from "../src/api/errors";
+import { NetworkError } from "../src/api/errors";
 import { AuthorizedHttp } from "../src/api/authorized-http";
 import type { CloudAccount, CloudAccountGateway } from "../src/cloud/cloud-account-gateway";
 import { HttpCloudAccountGateway } from "../src/cloud/http-cloud-account-gateway";
@@ -67,11 +67,6 @@ describe("HttpCloudAccountGateway", () => {
 	});
 });
 
-async function addAccount(settings: ReturnType<typeof within>, name: string) {
-	await press(settings.getByLabelText("Add an account"));
-	await press(settings.getByLabelText(`Add ${name}`, { selector: "[role=menuitem]" }));
-}
-
 describe("accounts kept by the server", () => {
 	it("are listed with their state, steered and removed", async () => {
 		const { gateway } = await start();
@@ -113,23 +108,6 @@ describe("accounts kept by the server", () => {
 		await vi.waitFor(() => settings.getByText("Google Tasks could not be connected. Try again."));
 	});
 
-	it("takes over an account from the device", async () => {
-		const { app, gateway } = await start();
-		const settings = await openSettings();
-		await addAccount(settings, "Google Tasks");
-		await vi.waitFor(() => settings.getByLabelText("Move Google Tasks to the server"));
-		const { id } = app.container.registry.get()[0]!;
-		gateway.failure = new ApiError(400, "The provider refused these credentials.");
-		await press(settings.getByLabelText("Move Google Tasks to the server"));
-		await vi.waitFor(() => settings.getByText("The provider refused these credentials."));
-		expect(app.container.registry.get()).toHaveLength(1);
-		gateway.failure = null;
-		await press(settings.getByLabelText("Move Google Tasks to the server"));
-		await vi.waitFor(() => expect(app.container.registry.get()).toEqual([]));
-		expect(gateway.accounts.map((account) => account.id)).toEqual([id]);
-		expect(await app.container.accounts.move("gone", app.container.cloud)).toBe(false);
-	});
-
 	it("says when the server cannot be reached", async () => {
 		const { gateway } = await start();
 		gateway.failure = new NetworkError();
@@ -138,27 +116,30 @@ describe("accounts kept by the server", () => {
 		await press(screen.getByLabelText("Close settings"));
 	});
 
-	it("do not offer Microsoft To Do from a browser", async () => {
+	it("do not offer Microsoft To Do from a browser, and say where to add it", async () => {
 		await start();
 		const settings = await openSettings();
 		expect(settings.queryByLabelText("Add Microsoft To Do to the server")).toBeNull();
-		await press(settings.getByLabelText("Add an account"));
-		expect(settings.getByLabelText("Add Microsoft To Do")).toBeTruthy();
+		settings.getByText("Add Microsoft To Do to the server from a mobile or desktop app.");
 	});
 
 	it("do offer Microsoft To Do from an app", async () => {
 		await start({ platform: "android" });
 		const settings = await openSettings();
 		expect(settings.getByLabelText("Add Microsoft To Do to the server")).toBeTruthy();
+		expect(
+			settings.queryByText("Add Microsoft To Do to the server from a mobile or desktop app."),
+		).toBeNull();
 	});
 
-	it("are left out where the server cannot keep them", async () => {
+	it("are left out where the server cannot keep them, and nothing else syncs them", async () => {
 		const { app, gateway } = await start({ config: { cloudSync: false } });
 		app.container.cloud.start();
 		const settings = await openSettings();
-		await addAccount(settings, "Google Tasks");
-		await vi.waitFor(() => settings.getByLabelText("Google Tasks"));
-		expect(settings.queryByLabelText("Move Google Tasks to the server")).toBeNull();
+		settings.getByText(
+			"This server cannot sync accounts, and apps connected to a server do not sync them either.",
+		);
+		expect(settings.queryByLabelText("Add an account")).toBeNull();
 		expect(settings.queryByLabelText("Add Google Tasks to the server")).toBeNull();
 		expect(gateway.calls).toEqual([]);
 		app.container.cloud.stop();
@@ -199,17 +180,12 @@ describe("accounts kept by the server", () => {
 			await act(async () => change({ key, value: "" }));
 		};
 		const { app, gateway } = await start();
-		const device = () =>
-			models
-				.at(-1)!
-				.sections.find((section) => section.key === "accounts")!
-				.rows.find((row) => row.key === "accounts")!.accounts!;
-		await send("accounts.add.google");
-		await vi.waitFor(() => expect(device()[0]?.moveLabel).toBe("Move Google Tasks to the server"));
-		await send(`accounts.move.${device()[0]!.id}`);
+		await send("cloud.add.google");
 		await vi.waitFor(() => expect(keys()).toContain("cloud.sync"));
 		await send("cloud.add.google");
 		await vi.waitFor(() => expect(gateway.accounts).toHaveLength(2));
+		expect(keys()).toContain("cloud.note");
+		expect(keys()).not.toContain("accounts");
 		await send("cloud.sync");
 		const hosted = gateway.accounts[0]!.id;
 		gateway.accounts[0] = { ...gateway.accounts[0]!, status: "failed" };

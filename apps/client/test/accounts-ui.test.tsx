@@ -1,6 +1,9 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { Platform } from "react-native";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { NativeSettings, type NativeSettingsModel } from "../src/ui/native-settings";
 import { microsoftAccessToken } from "./support/fake-accounts";
+import { FakeCloudGateway } from "./support/fake-cloud-gateway";
 import { renderApp } from "./support/render-app";
 
 let stop: (() => void) | undefined;
@@ -12,7 +15,7 @@ afterEach(() => {
 });
 
 async function start(options: Parameters<typeof renderApp>[0] = {}) {
-	const app = await renderApp(options);
+	const app = await renderApp({ ...options, config: { hosted: false, ...options.config } });
 	stop = app.stop;
 	return app;
 }
@@ -249,11 +252,47 @@ describe("accounts in settings", () => {
 	});
 
 	it("turns syncing with the server on and off in each direction", async () => {
-		const app = await start();
+		const app = await start({ config: { hosted: true } });
 		const settings = await openSettings();
 		await press(settings.getByLabelText("Receive tasks and updates from the server"));
 		await press(settings.getByLabelText("Send tasks and updates to the server"));
 		expect(app.container.settings.get().server).toEqual({ receive: false, send: false });
+	});
+
+	it("steers accounts from the macOS settings window", async () => {
+		const original = { bridge: NativeSettings.bridge, platform: Platform.OS };
+		const models: NativeSettingsModel[] = [];
+		let change!: (value: { key: string; value: string }) => void;
+		Platform.OS = "macos";
+		NativeSettings.bridge = {
+			isAvailable: () => true,
+			show: (model) => void models.push(model),
+			nextChange: () => new Promise((resolve) => (change = resolve)),
+		};
+		const send = async (key: string, value = "") => {
+			await act(async () => change({ key, value }));
+		};
+		const app = await start();
+		const device = () =>
+			models
+				.at(-1)!
+				.sections.find((section) => section.key === "accounts")!
+				.rows.find((row) => row.key === "accounts")!.accounts!;
+		await send("accounts.add.google");
+		await vi.waitFor(() => expect(device()).toHaveLength(1));
+		const { id } = device()[0]!;
+		app.services.status = 401;
+		await act(() => app.container.accounts.syncNow());
+		await vi.waitFor(() =>
+			expect(device()[0]!.reconnectLabel).toBe("Sign in to Google Tasks again"),
+		);
+		app.services.status = 200;
+		await send(`accounts.reconnect.${id}`);
+		await vi.waitFor(() => expect(device()[0]!.reconnectLabel).toBeNull());
+		await send(`accounts.send.${id}`, "false");
+		await vi.waitFor(() => expect(device()[0]!.send).toBe(false));
+		NativeSettings.bridge = original.bridge;
+		Platform.OS = original.platform;
 	});
 
 	it("accepts the token with Enter outside the field", async () => {
@@ -269,17 +308,23 @@ describe("accounts in settings", () => {
 });
 
 describe("the Microsoft To Do offer", () => {
-	const microsoft = { accessToken: microsoftAccessToken() };
+	const microsoft = {
+		accessToken: microsoftAccessToken(),
+		platform: "android",
+		config: { hosted: true, cloudSync: true },
+	};
 
-	it("connects when accepted", async () => {
-		const app = await start(microsoft);
+	it("adds the account to the server when accepted", async () => {
+		const gateway = new FakeCloudGateway();
+		const app = await start({ ...microsoft, cloudGateway: gateway });
 		await vi.waitFor(() => screen.getByLabelText("Sync"));
 		await press(screen.getByLabelText("Sync"));
-		await vi.waitFor(() => expect(app.container.registry.get()).toHaveLength(1));
+		await vi.waitFor(() => expect(gateway.accounts.map(({ kind }) => kind)).toEqual(["microsoft"]));
+		expect(app.container.registry.get()).toEqual([]);
 	});
 
 	it("is not repeated once declined", async () => {
-		const app = await start(microsoft);
+		const app = await start({ ...microsoft, cloudGateway: new FakeCloudGateway() });
 		await vi.waitFor(() => screen.getByLabelText("Not now"));
 		await press(screen.getByLabelText("Not now"));
 		expect(app.container.registry.get()).toEqual([]);

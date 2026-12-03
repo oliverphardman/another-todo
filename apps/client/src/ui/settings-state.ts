@@ -2,7 +2,6 @@ import { PROVIDER_KINDS, type ProviderKind } from "@atd/core";
 import { useEffect } from "react";
 import type { AccountStatus } from "../accounts/account-sync";
 import type { MessageKey } from "../i18n/en-us";
-import type { AccountPlace } from "../accounts/account-linking";
 import { useAccountController, type AccountFailure } from "./account-host";
 import { useConfirm } from "./confirm";
 import { useContainer } from "./container-context";
@@ -26,7 +25,6 @@ export interface LinkedAccount {
 	readonly setDirection: (key: SyncDirectionKey, on: boolean) => void;
 	readonly remove: () => void;
 	readonly reconnect: AccountAction | null;
-	readonly move: AccountAction | null;
 }
 
 export interface DeviceAccount extends LinkedAccount {
@@ -46,21 +44,39 @@ export interface AccountOffer {
 export interface ServerAccountsState {
 	readonly accounts: readonly LinkedAccount[];
 	readonly offers: readonly AccountOffer[];
+	readonly note: string | null;
 	readonly error: string | null;
 	readonly busy: boolean;
 	readonly syncNow: () => void;
 }
 
-export interface AccountSettingsState {
+export interface WaitingAccount {
+	readonly id: string;
+	readonly name: string;
+	readonly note: string;
+	readonly move: AccountAction | null;
+	readonly remove: () => void;
+}
+
+export interface DeviceSettingsState {
+	readonly home: "device";
 	readonly accounts: readonly DeviceAccount[];
 	readonly offers: readonly AccountOffer[];
-	readonly server: ServerAccountsState | null;
 	readonly failure: string | null;
 }
 
+export interface ServerSettingsState {
+	readonly home: "server";
+	readonly intro: string;
+	readonly server: ServerAccountsState | null;
+	readonly waiting: readonly WaitingAccount[];
+	readonly failure: string | null;
+}
+
+export type AccountSettingsState = DeviceSettingsState | ServerSettingsState;
+
 const FAILURES: Readonly<Record<AccountFailure["outcome"], MessageKey>> = {
 	failed: "accounts.failed",
-	onServer: "accounts.alreadyOnServer",
 	otherAccount: "accounts.otherAccount",
 };
 
@@ -72,8 +88,17 @@ const STATUS_NOTES: Readonly<Record<AccountStatus, MessageKey | null>> = {
 };
 
 export function useAccountSettings(): AccountSettingsState {
-	const { settings, registry, accounts, cloud, platform, encryption } = useContainer();
-	const serverSyncs = useObservable(encryption).phase !== "on" && cloud.available;
+	const {
+		config,
+		settings,
+		registry,
+		accounts,
+		serverAccounts,
+		linking,
+		cloud,
+		platform,
+		encryption,
+	} = useContainer();
 	const i18n = useI18n();
 	const { t } = i18n;
 	const confirm = useConfirm();
@@ -81,6 +106,7 @@ export function useAccountSettings(): AccountSettingsState {
 	const linked = useObservable(registry);
 	const statuses = useObservable(accounts);
 	const hosted = useObservable(cloud);
+	useObservable(encryption);
 	const { failure } = useObservable(controller);
 	const defaultMinutes = useObservable(settings).sync.intervalMinutes;
 	useEffect(() => {
@@ -104,14 +130,12 @@ export function useAccountSettings(): AccountSettingsState {
 		status: AccountStatus,
 		name: string,
 		kind: ProviderKind,
-		place: AccountPlace,
 		accountId: string,
-		possible: boolean,
 	): AccountAction | null =>
-		status === "signInRequired" && possible
+		status === "signInRequired" && linking.available(kind)
 			? {
 					label: t("accounts.reconnect", { name }),
-					run: () => controller.begin({ kind, place, accountId }),
+					run: () => controller.begin({ kind, accountId }),
 				}
 			: null;
 	const confirmRemoval = async (name: string, remove: () => Promise<unknown>) => {
@@ -124,76 +148,59 @@ export function useAccountSettings(): AccountSettingsState {
 			await remove();
 		}
 	};
-	const offers = (
-		label: "accounts.add" | "cloud.add",
-		place: AccountPlace,
-		possible: (kind: ProviderKind) => boolean,
-	): AccountOffer[] =>
+	const offers = (label: "accounts.add" | "cloud.add"): AccountOffer[] =>
 		PROVIDER_KINDS.map((kind) => {
 			const name = t(`provider.${kind}`);
-			const available = possible(kind);
+			const available = linking.available(kind);
 			return {
 				kind,
 				label: t(label, { name }),
 				note: available ? null : t("accounts.unavailable", { name }),
-				add: available ? () => controller.begin({ kind, place }) : null,
+				add: available ? () => controller.begin({ kind }) : null,
 			};
 		});
-	const onServer = (kind: ProviderKind) =>
-		accounts.available(kind) && !(kind === "microsoft" && platform === "web");
-	const alsoHosted = (providerId: string | undefined) =>
-		serverSyncs &&
-		providerId !== undefined &&
-		hosted.accounts.some((account) => account.providerId === providerId);
+	const failed =
+		failure === null ? null : t(FAILURES[failure.outcome], { name: t(`provider.${failure.kind}`) });
+	if (!config.hosted) {
+		return {
+			home: "device",
+			accounts: linked.map((account) => {
+				const name = nameOf(account, linked);
+				const status = statuses[account.id] ?? "idle";
+				const reconnect = reconnecting(status, name, account.kind, account.id);
+				return {
+					id: account.id,
+					name,
+					note: note(status, name, reconnect !== null),
+					reconnect,
+					receive: account.receive,
+					send: account.send,
+					setDirection: (key, on) => void registry.change(account.id, { [key]: on }),
+					intervalMinutes: account.intervalMinutes ?? defaultMinutes,
+					syncing: status === "syncing",
+					setInterval: (minutes) => void registry.change(account.id, { intervalMinutes: minutes }),
+					syncNow: () => void accounts.syncNow(account.id),
+					remove: () => void confirmRemoval(name, () => accounts.disconnect(account.id)),
+				};
+			}),
+			offers: offers("accounts.add"),
+			failure: failed,
+		};
+	}
+	const waitingNote = (kind: ProviderKind): MessageKey => {
+		if (!serverAccounts.syncs) {
+			return "accounts.unsynced";
+		}
+		return serverAccounts.accepts(kind) ? "accounts.waiting" : "accounts.waitingElsewhere";
+	};
 	return {
-		accounts: linked.map((account) => {
-			const name = nameOf(account, linked);
-			const status = statuses[account.id] ?? "idle";
-			const reconnect = reconnecting(
-				status,
-				name,
-				account.kind,
-				"device",
-				account.id,
-				accounts.available(account.kind),
-			);
-			return {
-				id: account.id,
-				name,
-				note:
-					note(status, name, reconnect !== null) ??
-					(alsoHosted(account.providerId) ? t("accounts.alsoOnServer") : null),
-				reconnect,
-				receive: account.receive,
-				send: account.send,
-				setDirection: (key, on) => void registry.change(account.id, { [key]: on }),
-				intervalMinutes: account.intervalMinutes ?? defaultMinutes,
-				syncing: status === "syncing",
-				setInterval: (minutes) => void registry.change(account.id, { intervalMinutes: minutes }),
-				syncNow: () => void accounts.syncNow(account.id),
-				remove: () => void confirmRemoval(name, () => accounts.disconnect(account.id)),
-				move:
-					serverSyncs && onServer(account.kind)
-						? {
-								label: t("cloud.move", { name }),
-								run: () => void accounts.move(account.id, cloud),
-							}
-						: null,
-			};
-		}),
-		offers: offers("accounts.add", "device", (kind) => accounts.available(kind)),
-		server: serverSyncs
+		home: "server",
+		intro: t(serverAccounts.syncs ? "cloud.intro" : "cloud.unavailable"),
+		server: serverAccounts.syncs
 			? {
 					accounts: hosted.accounts.map((account) => {
 						const name = t("cloud.name", { name: nameOf(account, hosted.accounts) });
-						const reconnect = reconnecting(
-							account.status,
-							name,
-							account.kind,
-							"server",
-							account.id,
-							onServer(account.kind),
-						);
+						const reconnect = reconnecting(account.status, name, account.kind, account.id);
 						return {
 							id: account.id,
 							name,
@@ -203,19 +210,31 @@ export function useAccountSettings(): AccountSettingsState {
 							send: account.send,
 							setDirection: (key, on) => void cloud.change(account.id, { [key]: on }),
 							remove: () => void confirmRemoval(name, () => cloud.disconnect(account.id)),
-							move: null,
 						};
 					}),
-					offers: offers("cloud.add", "server", onServer).filter((offer) => offer.add !== null),
+					offers: offers("cloud.add").filter((offer) => offer.add !== null),
+					note: platform === "web" ? t("cloud.microsoftElsewhere") : null,
 					error: hosted.error === null ? null : i18n.text(hosted.error),
 					busy: hosted.busy,
 					syncNow: () => void cloud.syncNow(),
 				}
 			: null,
-		failure:
-			failure === null
-				? null
-				: t(FAILURES[failure.outcome], { name: t(`provider.${failure.kind}`) }),
+		waiting: linked.map((account) => {
+			const name = nameOf(account, linked);
+			return {
+				id: account.id,
+				name,
+				note: t(waitingNote(account.kind)),
+				move: serverAccounts.accepts(account.kind)
+					? {
+							label: t("cloud.move", { name }),
+							run: () => void serverAccounts.move(account.id),
+						}
+					: null,
+				remove: () => void confirmRemoval(name, () => accounts.disconnect(account.id)),
+			};
+		}),
+		failure: failed,
 	};
 }
 
