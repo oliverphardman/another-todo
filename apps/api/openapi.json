@@ -2,7 +2,7 @@
 	"openapi": "3.0.3",
 	"info": {
 		"title": "ATD Server API",
-		"version": "2.1.0",
+		"version": "2.2.0",
 		"description": "REST and MCP API of the ATD Server, the optional headless sync server of Another To Do. Discovery and configuration need no sign-in; everything else takes a bearer access token."
 	},
 	"security": [

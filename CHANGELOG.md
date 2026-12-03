@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.2.0](https://github.com/oliverphardman/another-todo/compare/v2.1.0...v2.2.0) (2026-12-03)
+
+
+### Features
+
+* **core:** store the task id on Microsoft To Do tasks as a backup identity ([42c468b](https://github.com/oliverphardman/another-todo/commit/42c468b7364f92817af09dc83342fc7bbfd7cf6c))
+
+
+### Fixes
+
+* stop large syncs exhausting memory and remember what was sent when a run fails ([a88ca35](https://github.com/oliverphardman/another-todo/commit/a88ca35a3cd2512d46574853890304a21e632130))
+
 ## [2.1.0](https://github.com/oliverphardman/another-todo/compare/v2.0.0...v2.1.0) (2026-12-02)
 
 
