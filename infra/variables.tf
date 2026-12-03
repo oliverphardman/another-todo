@@ -39,6 +39,22 @@ variable "microsoft_issuer" {
   default = ""
 }
 
+variable "google_client_id" {
+  type    = string
+  default = ""
+}
+
+variable "google_client_secret" {
+  type      = string
+  default   = ""
+  sensitive = true
+}
+
+variable "google_sign_in_enabled" {
+  type    = bool
+  default = false
+}
+
 variable "timeout_seconds" {
   type    = number
   default = 30

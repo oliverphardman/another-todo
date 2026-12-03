@@ -85,7 +85,7 @@ By default Terraform serves everyone as the single `enforced_username` user, wit
 ## Features
 
 - Use it with no account at all, or link several task services
-- Sign in to your ATD Server with a custom login or a Microsoft account
+- Sign in to your ATD Server with a custom login, or a Microsoft or Google account
 - Attach files to tasks
 - Reminders show as browser notifications on the web and as notifications on mobile
 - Works offline

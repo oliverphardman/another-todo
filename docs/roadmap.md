@@ -91,8 +91,10 @@ The list was clipped after "Rearrange lists by dragging them around"; the remain
 - [x] Sign expired accounts in again, and hold each account only once
 - [x] Leave all account syncing to the server when one is connected, moving a device's accounts to it
 - [ ] Try Todoist and Google Tasks against the real services
-- [ ] Google sign-in on the phone and desktop apps
-- [ ] Add Microsoft accounts to Cloud Sync from the web app
+- [ ] Google sign-in on the phone and desktop apps without a server
+- [x] The server signs in to Microsoft To Do and Google Tasks itself, so every app can add them
+- [x] Sign in to the server with Google
+- [ ] Try the server's account sign-in against the real Microsoft and Google services
 - [ ] Mirror groups, and moves between lists
 
 ## Dependencies

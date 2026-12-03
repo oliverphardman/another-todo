@@ -1,6 +1,6 @@
 # Sign in with Microsoft: app registration
 
-Your server can let people sign in with a Microsoft account. It needs a Microsoft Entra app registration that you own. Leaving `AZURE_CLIENT_ID` or `AZURE_CLIENT_SECRET` blank turns the feature off, and the sign-in screen then shows only the username and password form.
+Your server can let people sign in with a Microsoft account, and add Microsoft To Do accounts to it from any app. Both use one Microsoft Entra app registration that you own. Leaving `AZURE_CLIENT_ID` or `AZURE_CLIENT_SECRET` blank turns both off.
 
 ## 1. Register the app
 
@@ -17,6 +17,8 @@ Your server can let people sign in with a Microsoft account. It needs a Microsof
    ```
 
    It is your `PUBLIC_API_URL` followed by `/auth/microsoft/callback`. For a trial on your own machine use `http://localhost:3000/auth/microsoft/callback`.
+
+   To add Microsoft To Do accounts, also add the redirect URI `https://todo.example.com/auth/accounts/microsoft/callback` (under **Authentication** after registering), allow personal accounts, and add the delegated Microsoft Graph permission `Tasks.ReadWrite` under **API permissions**.
 
 5. Select **Register**.
 
@@ -48,4 +50,6 @@ The first time someone signs in an account is created for them automatically. An
 
 After signing in the server redirects to the app. It only redirects to addresses it knows: `anothertodo://auth/callback` for the iOS, Android, macOS and Windows apps, and `<origin>/auth/callback` for the web app, for the server's own origin and every origin in `CORS_ORIGINS`. Include your web app's address there.
 
-This registration is only for signing in to your ATD Server. Adding Microsoft To Do accounts is described in [accounts.md](accounts.md).
+## Adding Microsoft To Do accounts
+
+With Cloud Sync on, the apps connected to your server add Microsoft To Do accounts through this registration: the server asks Microsoft for access to tasks, and keeps the sign-in itself. If the extra redirect URI is missing, Microsoft refuses that sign-in. To use the registration for this only, set `SIGN_IN_PROVIDERS=none`.

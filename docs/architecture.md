@@ -56,4 +56,4 @@ A connected ATD Server is the primary store: changes are queued on the device, s
 - A lease per user stops two syncs of the same person overlapping.
 - A completed repeating task gets its next occurrence during the sync, so it reaches your services without an app. The server counts days in its own time zone (UTC unless `TZ` says otherwise).
 - An account is connected once. If its sign-in expires, an app that can add it signs in to it again.
-- Microsoft accounts must be added from a mobile or desktop app: a sign-in made in a browser cannot be renewed by a server.
+- With an app registration of its own, the server signs in to Microsoft To Do and Google Tasks itself, so every app, the web app included, can add them. The app starts the sign-in with a PKCE challenge and only it, signed in to the ATD Server, can finish it. The client secret is added when renewing and is never stored with an account. Without a registration, Microsoft accounts must be added from a mobile or desktop app.

@@ -51,10 +51,12 @@ locals {
   microsoft_client_secret = var.manage_azure_app ? azuread_application_password.cognito[0].value : var.microsoft_client_secret
   microsoft_issuer        = var.manage_azure_app ? local.azure_issuer : var.microsoft_issuer
   microsoft_enabled       = var.manage_azure_app || (var.microsoft_client_id != "" && var.microsoft_client_secret != "")
-  supported_providers = concat(
-    ["COGNITO"],
+  google_enabled          = var.google_client_id != "" && var.google_client_secret != ""
+  identity_providers = concat(
     local.microsoft_enabled ? ["Microsoft"] : [],
+    local.google_enabled && var.google_sign_in_enabled ? ["Google"] : [],
   )
+  supported_providers = concat(["COGNITO"], local.identity_providers)
 }
 
 resource "aws_dynamodb_table" "tasks" {
@@ -284,6 +286,25 @@ resource "aws_cognito_identity_provider" "microsoft" {
   }
 }
 
+resource "aws_cognito_identity_provider" "google" {
+  count         = local.google_enabled && var.google_sign_in_enabled ? 1 : 0
+  user_pool_id  = aws_cognito_user_pool.main.id
+  provider_name = "Google"
+  provider_type = "Google"
+
+  provider_details = {
+    client_id        = var.google_client_id
+    client_secret    = var.google_client_secret
+    authorize_scopes = "openid email profile"
+  }
+
+  attribute_mapping = {
+    email    = "email"
+    name     = "name"
+    username = "sub"
+  }
+}
+
 resource "aws_cognito_user_pool_client" "app" {
   name                                 = "${local.name}-app"
   user_pool_id                         = aws_cognito_user_pool.main.id
@@ -299,6 +320,7 @@ resource "aws_cognito_user_pool_client" "app" {
   explicit_auth_flows                  = ["ALLOW_USER_SRP_AUTH", "ALLOW_USER_PASSWORD_AUTH", "ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_ADMIN_USER_PASSWORD_AUTH"]
 
   depends_on = [
+    aws_cognito_identity_provider.google,
     aws_cognito_identity_provider.microsoft,
   ]
 }
@@ -448,6 +470,11 @@ locals {
     COGNITO_USER_POOL_ID         = aws_cognito_user_pool.main.id
     COGNITO_CLIENT_ID            = aws_cognito_user_pool_client.app.id
     COGNITO_AUTH_URL             = "https://${local.auth_domain}"
+    COGNITO_IDENTITY_PROVIDERS   = join(",", local.identity_providers)
+    AZURE_CLIENT_ID              = local.microsoft_enabled ? local.microsoft_client_id : ""
+    AZURE_CLIENT_SECRET          = local.microsoft_enabled ? local.microsoft_client_secret : ""
+    GOOGLE_CLIENT_ID             = var.google_client_id
+    GOOGLE_CLIENT_SECRET         = var.google_client_secret
     CORS_ORIGINS                 = join(",", local.cors_origins)
     PUBLIC_API_URL               = "https://${local.api_domain}"
     ENFORCED_USERNAME            = var.enforced_username
