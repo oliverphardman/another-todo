@@ -515,18 +515,6 @@ export class TodoStore extends Observable<TodoState> {
 		return task.id;
 	}
 
-	rewriteContent(): void {
-		for (const group of this.get().groups) {
-			this.renameGroup(group.id, group.name);
-		}
-		for (const list of this.get().lists) {
-			this.renameList(list.id, list.name);
-		}
-		for (const task of this.get().tasks) {
-			this.updateTask(task.id, { title: task.title, note: task.note, steps: task.steps });
-		}
-	}
-
 	rollRepeats(): void {
 		const now = this.clock.now().toISOString();
 		for (const task of this.get().tasks) {

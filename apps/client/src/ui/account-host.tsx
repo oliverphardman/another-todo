@@ -69,7 +69,6 @@ export function AccountHost({ children }: { children: ReactNode }) {
 						label={t("accounts.tokenLabel")}
 						confirmLabel={t("accounts.tokenConnect")}
 						cancelLabel={t("accounts.cancel")}
-						secure
 						onSubmit={(token) => void controller.finish(asking, token)}
 						onClose={() => controller.cancel()}
 					/>

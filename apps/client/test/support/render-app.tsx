@@ -6,8 +6,6 @@ import { ContainerProvider } from "../../src/ui/container-context";
 import { ThemeProvider } from "../../src/ui/theme-context";
 import { createTestContainer, type TestContainer } from "./test-container";
 import type { AppConfig } from "../../src/config/app-config";
-import type { EncryptionGateway } from "../../src/encryption/encryption-gateway";
-import type { RandomSource } from "../../src/domain/random";
 import type { CloudAccountGateway } from "../../src/cloud/cloud-account-gateway";
 import type { ServerControls } from "../../src/config/server-session";
 import type { IdentityProvider } from "../../src/auth/authorization-server";
@@ -36,8 +34,6 @@ export interface RenderOptions {
 	readonly accessToken?: string;
 	readonly config?: Partial<AppConfig>;
 	readonly cloudGateway?: CloudAccountGateway;
-	readonly encryptionGateway?: EncryptionGateway;
-	readonly secureRandom?: RandomSource | null;
 	readonly server?: ServerControls;
 	readonly saved?: Readonly<Record<string, string>>;
 	readonly providers?: readonly IdentityProvider[];
@@ -53,7 +49,6 @@ export async function renderApp(options: RenderOptions = {}) {
 		options.server,
 		options.platform,
 		options.cloudGateway,
-		options,
 	);
 	for (const [key, value] of Object.entries(options.saved ?? {})) {
 		await test.dataStore.set(key, value);

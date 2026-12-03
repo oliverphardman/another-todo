@@ -5,13 +5,12 @@ import {
 	ProviderUnavailableError,
 	type SyncDirection,
 } from "@atd/core";
-import { EncryptionLockedError } from "../encryption/encryption-errors";
 import type { CompleteTodoProvider } from "../providers/todo-provider";
 import type { LocalDatabase } from "../storage/local-database";
 import type { Operation } from "./operation";
 import { Outbox } from "./outbox";
 
-export type SyncOutcome = "synced" | "offline" | "unauthorized" | "locked";
+export type SyncOutcome = "synced" | "offline" | "unauthorized";
 
 export interface SyncReport {
 	readonly outcome: SyncOutcome;
@@ -58,7 +57,6 @@ export class SyncEngine implements Synchronizer {
 		const counter = { rejected: 0 };
 		try {
 			await this.releaseStaleClaims();
-			await this.provider.prepare?.();
 			const { receive, send } = this.direction();
 			if (send) {
 				await this.push(counter);
@@ -73,9 +71,6 @@ export class SyncEngine implements Synchronizer {
 	}
 
 	private static outcomeOf(error: unknown): SyncOutcome {
-		if (error instanceof EncryptionLockedError) {
-			return "locked";
-		}
 		if (error instanceof AuthRequiredError) {
 			return "unauthorized";
 		}

@@ -11,7 +11,6 @@ import {
 	AccountSection,
 	AccountsSection,
 	AppearanceSection,
-	EncryptionSection,
 	ExportSection,
 	GeneralSection,
 	ListsSection,
@@ -88,7 +87,6 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 				<AppearanceSection />
 				<AccountsSection />
 				<ServerSection />
-				<EncryptionSection />
 				<ListsSection />
 				<MyDaySection />
 				<ExportSection />

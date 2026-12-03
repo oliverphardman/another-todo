@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../src/api/errors";
 import { NativeSettings, type NativeSettingsModel } from "../src/ui/native-settings";
 import { microsoftAccessToken } from "./support/fake-accounts";
-import { FakeEncryptionGateway } from "./support/fake-encryption-gateway";
 import { FakeCloudGateway } from "./support/fake-cloud-gateway";
 import { renderApp } from "./support/render-app";
 
@@ -186,22 +185,6 @@ describe("accounts left on a device that connects to a server", () => {
 		await press(settings.getByLabelText("Remove Google Tasks"));
 		await press(screen.getByLabelText("Remove account"));
 		await vi.waitFor(() => expect(held()).toEqual([]));
-	});
-
-	it("are not synced by anyone while end-to-end encryption is on", async () => {
-		const encryption = new FakeEncryptionGateway();
-		const { app, gateway, home, watch, add } = await start({
-			config: { encryption: true },
-			encryptionGateway: encryption,
-		});
-		await act(() => app.container.encryption.enable());
-		expect(app.container.encryption.get().phase).toBe("on");
-		await add(google);
-		await watch();
-		await act(() => home.handOver());
-		expect(home.syncs).toBe(false);
-		expect(gateway.accounts).toEqual([]);
-		expect(app.services.requests).toEqual([]);
 	});
 
 	it("cannot hand over a Microsoft sign-in made in a browser", async () => {

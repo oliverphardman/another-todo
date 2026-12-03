@@ -88,17 +88,8 @@ const STATUS_NOTES: Readonly<Record<AccountStatus, MessageKey | null>> = {
 };
 
 export function useAccountSettings(): AccountSettingsState {
-	const {
-		config,
-		settings,
-		registry,
-		accounts,
-		serverAccounts,
-		linking,
-		cloud,
-		platform,
-		encryption,
-	} = useContainer();
+	const { config, settings, registry, accounts, serverAccounts, linking, cloud, platform } =
+		useContainer();
 	const i18n = useI18n();
 	const { t } = i18n;
 	const confirm = useConfirm();
@@ -106,7 +97,6 @@ export function useAccountSettings(): AccountSettingsState {
 	const linked = useObservable(registry);
 	const statuses = useObservable(accounts);
 	const hosted = useObservable(cloud);
-	useObservable(encryption);
 	const { failure } = useObservable(controller);
 	const defaultMinutes = useObservable(settings).sync.intervalMinutes;
 	useEffect(() => {

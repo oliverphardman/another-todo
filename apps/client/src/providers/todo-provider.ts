@@ -38,5 +38,4 @@ export interface CompleteTodoProvider {
 	readonly lists: ListRepository;
 	readonly groups: GroupRepository;
 	readonly viewSettings: ViewSettingsRepository;
-	prepare?(): Promise<void>;
 }

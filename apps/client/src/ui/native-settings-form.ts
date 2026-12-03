@@ -6,7 +6,6 @@ import {
 	type AppSettings,
 	type LayoutStyle,
 } from "../state/app-settings";
-import type { EncryptionSettingsState } from "./encryption-state";
 import type { NativeSettingsModel, NativeSettingsRow } from "./native-settings";
 import { STYLE_LABELS } from "./layout-labels";
 import { menuMetrics } from "./menu-metrics";
@@ -26,7 +25,6 @@ export interface NativeSettingsContext {
 	readonly serverUrl: string;
 	readonly connectServer: (() => void) | null;
 	readonly accounts: AccountSettingsState;
-	readonly encryption: EncryptionSettingsState | null;
 	readonly account: AccountAction | null;
 	readonly exportLists: (() => void) | null;
 }
@@ -52,7 +50,6 @@ export class NativeSettingsForm {
 			NativeSettingsForm.appearance(context),
 			NativeSettingsForm.accounts(context),
 			NativeSettingsForm.server(context),
-			...NativeSettingsForm.encryption(context),
 			NativeSettingsForm.lists(context),
 			NativeSettingsForm.myDay(context),
 			...NativeSettingsForm.export(context),
@@ -380,27 +377,6 @@ export class NativeSettingsForm {
 				),
 			],
 		};
-	}
-
-	private static encryption({ i18n, encryption }: NativeSettingsContext): FieldSection[] {
-		if (encryption === null) {
-			return [];
-		}
-		const note = (key: string, label: string): Field => ({ row: { kind: "note", key, label } });
-		return [
-			{
-				key: "encryption",
-				title: i18n.t("encryption.title"),
-				fields: [
-					note("encryption.note", encryption.note),
-					...encryption.actions.map((action): Field => ({
-						row: { kind: "action", key: `encryption.${action.key}`, label: action.label },
-						apply: () => action.run(),
-					})),
-					...(encryption.error === null ? [] : [note("encryption.error", encryption.error)]),
-				],
-			},
-		];
 	}
 
 	private static lists({ settings, i18n }: NativeSettingsContext): FieldSection {

@@ -1,7 +1,6 @@
 import type { ProviderKind, SignedIn } from "@atd/core";
 import type { AuthStatus } from "../auth/authentication-service";
 import type { CloudAccounts } from "../cloud/cloud-accounts";
-import type { EncryptionService } from "../encryption/encryption-service";
 import type { AppSettings } from "../state/app-settings";
 import type { Connectivity } from "../state/connectivity";
 import type { Observable } from "../state/observable";
@@ -15,7 +14,6 @@ export interface ServerHomeDependencies {
 	readonly registry: Pick<AccountRegistry, "get" | "holding" | "credentials">;
 	readonly forget: (accountId: string) => Promise<void>;
 	readonly cloud: Pick<CloudAccounts, "available" | "get" | "refresh" | "connect">;
-	readonly encryption: Pick<EncryptionService, "get" | "subscribe">;
 	readonly settings: Pick<AppSettings, "get">;
 	readonly auth: Observable<AuthStatus>;
 	readonly connectivity: Connectivity;
@@ -31,9 +29,7 @@ export class ServerAccountHome implements AccountHome {
 	constructor(private readonly dependencies: ServerHomeDependencies) {}
 
 	get syncs(): boolean {
-		const { cloud, encryption } = this.dependencies;
-		const { phase } = encryption.get();
-		return cloud.available && phase !== "on" && phase !== "locked";
+		return this.dependencies.cloud.available;
 	}
 
 	accepts(kind: ProviderKind): boolean {
@@ -75,18 +71,13 @@ export class ServerAccountHome implements AccountHome {
 
 	start(): void {
 		this.stop();
-		const { auth, connectivity, encryption, sync } = this.dependencies;
+		const { auth, connectivity, sync } = this.dependencies;
 		const resume = () => void this.handOver();
 		const retry = () => {
 			this.attempted.clear();
 			resume();
 		};
-		this.unwatch = [
-			auth.subscribe(retry),
-			connectivity.subscribe(retry),
-			encryption.subscribe(resume),
-			sync.subscribe(resume),
-		];
+		this.unwatch = [auth.subscribe(retry), connectivity.subscribe(retry), sync.subscribe(resume)];
 		retry();
 	}
 

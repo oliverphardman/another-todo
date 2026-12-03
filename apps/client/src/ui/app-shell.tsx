@@ -10,7 +10,6 @@ import { useLayoutMode, useObservable } from "./hooks";
 import { Layout } from "./theme";
 import { ConfirmHost, useConfirm } from "./confirm";
 import { ContextMenuHost } from "./context-menu";
-import { EncryptionHost } from "./encryption-host";
 import { ExportHost } from "./export-host";
 import { MenuBarSync } from "./menu-bar-sync";
 import { NativeSettingsSync } from "./native-settings-sync";
@@ -64,19 +63,17 @@ export function AppShell({ providers }: AppShellProps) {
 		<ConfirmHost>
 			<ContextMenuHost>
 				<ExportHost>
-					<EncryptionHost>
-						<AccountHost>
-							<SettingsHost>
-								<MenuBarSync />
-								<NativeSettingsSync />
-								<KeyboardSafe>
-									<NoticeBanner>
-										<MainLayout />
-									</NoticeBanner>
-								</KeyboardSafe>
-							</SettingsHost>
-						</AccountHost>
-					</EncryptionHost>
+					<AccountHost>
+						<SettingsHost>
+							<MenuBarSync />
+							<NativeSettingsSync />
+							<KeyboardSafe>
+								<NoticeBanner>
+									<MainLayout />
+								</NoticeBanner>
+							</KeyboardSafe>
+						</SettingsHost>
+					</AccountHost>
 				</ExportHost>
 			</ContextMenuHost>
 		</ConfirmHost>

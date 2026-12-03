@@ -11,7 +11,6 @@ import { PressableSurface } from "./pressable-surface";
 import { RowPreview } from "./row-preview";
 import { AccountList } from "./account-list";
 import { Checkbox, Choice, SettingsSection } from "./settings-controls";
-import { useEncryptionSettings } from "./encryption-state";
 import {
 	useAccountAction,
 	useAccountSettings,
@@ -275,23 +274,6 @@ export function ServerSection() {
 				checked={server.send}
 				onChange={(send) => settings.changeServer({ send })}
 			/>
-		</SettingsSection>
-	);
-}
-
-export function EncryptionSection() {
-	const { t } = useI18n();
-	const encryption = useEncryptionSettings();
-	if (encryption === null) {
-		return null;
-	}
-	return (
-		<SettingsSection title={t("encryption.title")}>
-			<Note text={encryption.note} />
-			{encryption.actions.map((action) => (
-				<SettingsButton key={action.key} label={action.label} onPress={action.run} />
-			))}
-			{encryption.error === null ? null : <Failure text={encryption.error} />}
 		</SettingsSection>
 	);
 }
