@@ -12,7 +12,14 @@ type Change = Operation extends infer Each
 
 const UPLOAD = "upload-";
 
-const DATA_KEYS = ["atd.snapshot", "atd.paneWidths", "atd.msLinks", "atd.msPrefs", ACCOUNTS_KEY];
+const DATA_KEYS = [
+	"atd.snapshot",
+	"atd.paneWidths",
+	"atd.msLinks",
+	"atd.msPrefs",
+	"atd.googlePrefs",
+	ACCOUNTS_KEY,
+];
 const TOKEN_KEYS = ["atd.tokens", "atd.msTokens"];
 
 export class LocalData {

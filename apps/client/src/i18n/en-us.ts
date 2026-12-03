@@ -231,11 +231,11 @@ export const EN_US = {
 	"group.menu": "Group actions",
 	"group.header": "Group {name}",
 	"group.name": "Group name",
-	"ms.consentTitle": "Sync with Microsoft To Do?",
-	"ms.consentBody":
-		"You signed in with a Microsoft account. Allow Another To Do to read and update your Microsoft To Do lists and tasks so both stay in step?",
-	"ms.consentConfirm": "Sync",
-	"ms.consentDecline": "Not now",
+	"offer.title": "Sync with {name}?",
+	"offer.body":
+		"Allow Another To Do to read and update the lists and tasks in {name} for the account you signed in with, so both stay in step?",
+	"offer.confirm": "Sync",
+	"offer.decline": "Not now",
 	"ctx.shareList": "Share List",
 	"ctx.leaveList": "Leave List",
 	"share.title": "Share list",
@@ -350,6 +350,7 @@ export const EN_US = {
 	"accounts.otherAccount":
 		"That is a different {name} account. Sign in to the one you are reconnecting.",
 	"accounts.waiting": "Not syncing until it is moved to the server.",
+	"accounts.waitingSignIn": "Not syncing. Add this account to the server again below.",
 	"accounts.waitingElsewhere":
 		"Not syncing. Add this account to the server from a mobile or desktop app.",
 	"accounts.unsynced": "Not syncing, because this server cannot sync accounts.",

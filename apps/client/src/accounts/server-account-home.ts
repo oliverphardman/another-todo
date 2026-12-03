@@ -8,12 +8,13 @@ import type { LocalDatabase } from "../storage/local-database";
 import type { SyncCoordinator } from "../sync/sync-coordinator";
 import type { AccountHome, LinkOutcome } from "./account-home";
 import type { AccountRegistry } from "./account-registry";
+import type { ServerAuthorization } from "./server-sign-in";
 
 export interface ServerHomeDependencies {
 	readonly platform: string;
 	readonly registry: Pick<AccountRegistry, "get" | "holding" | "credentials">;
 	readonly forget: (accountId: string) => Promise<void>;
-	readonly cloud: Pick<CloudAccounts, "available" | "get" | "refresh" | "connect">;
+	readonly cloud: Pick<CloudAccounts, "available" | "get" | "refresh" | "connect" | "authorize">;
 	readonly settings: Pick<AppSettings, "get">;
 	readonly auth: Observable<AuthStatus>;
 	readonly connectivity: Connectivity;
@@ -43,15 +44,27 @@ export class ServerAccountHome implements AccountHome {
 	}
 
 	async keep({ credentials, providerId }: SignedIn, accountId?: string): Promise<LinkOutcome> {
-		const { registry, cloud, settings, forget } = this.dependencies;
+		const { cloud, settings } = this.dependencies;
 		const existing = cloud.get().accounts.find((account) => account.id === accountId);
 		if (!(await cloud.connect(credentials, existing ?? settings.get().sync, existing?.id))) {
 			return "failed";
 		}
-		const local = registry.holding(providerId);
-		if (local !== undefined) {
-			await forget(local.id);
+		await this.release(providerId);
+		return "done";
+	}
+
+	async adopt(authorization: ServerAuthorization, accountId?: string): Promise<LinkOutcome> {
+		const { cloud, settings } = this.dependencies;
+		const existing = cloud.get().accounts.find((account) => account.id === accountId);
+		const account = await cloud.authorize(
+			authorization,
+			existing ?? settings.get().sync,
+			existing?.id,
+		);
+		if (account === null) {
+			return "failed";
 		}
+		await this.release(account.providerId);
 		return "done";
 	}
 
@@ -105,6 +118,14 @@ export class ServerAccountHome implements AccountHome {
 			lastSyncedAt !== null &&
 			database.get().outbox.length === 0
 		);
+	}
+
+	private async release(providerId: string | undefined): Promise<void> {
+		const { registry, forget } = this.dependencies;
+		const local = providerId === undefined ? undefined : registry.holding(providerId);
+		if (local !== undefined) {
+			await forget(local.id);
+		}
 	}
 
 	private async deliver(): Promise<void> {

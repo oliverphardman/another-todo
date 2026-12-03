@@ -30,6 +30,7 @@ describe("ServerInfoLoader", () => {
 			presetThemes: false,
 			providerLinks: false,
 			cloudSync: false,
+			accountSignIn: [],
 		});
 		expect(urls).toEqual(["https://todo.example.com/config"]);
 	});
@@ -77,9 +78,15 @@ describe("ServerInfoLoader", () => {
 
 	it("keeps only the identity providers it knows", async () => {
 		const loader = new ServerInfoLoader(async () =>
-			reply({ authentication: "password", providers: ["Microsoft", "Facebook"] }),
+			reply({
+				authentication: "password",
+				providers: ["Microsoft", "Facebook", "Google"],
+				accountSignIn: ["google", "todoist", "microsoft"],
+			}),
 		);
-		expect((await loader.load("https://x")).providers).toEqual(["Microsoft"]);
+		const info = await loader.load("https://x");
+		expect(info.providers).toEqual(["Microsoft", "Google"]);
+		expect(info.accountSignIn).toEqual(["google", "microsoft"]);
 	});
 
 	it("treats missing optional fields as absent", async () => {
@@ -95,6 +102,7 @@ describe("ServerInfoLoader", () => {
 			presetThemes: false,
 			providerLinks: false,
 			cloudSync: false,
+			accountSignIn: [],
 		});
 	});
 

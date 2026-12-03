@@ -6,6 +6,7 @@ import { ContainerProvider } from "../../src/ui/container-context";
 import { ThemeProvider } from "../../src/ui/theme-context";
 import { createTestContainer, type TestContainer } from "./test-container";
 import type { AppConfig } from "../../src/config/app-config";
+import type { BrowserSession } from "../../src/auth/browser-session";
 import type { CloudAccountGateway } from "../../src/cloud/cloud-account-gateway";
 import type { ServerControls } from "../../src/config/server-session";
 import type { IdentityProvider } from "../../src/auth/authorization-server";
@@ -35,6 +36,7 @@ export interface RenderOptions {
 	readonly config?: Partial<AppConfig>;
 	readonly cloudGateway?: CloudAccountGateway;
 	readonly server?: ServerControls;
+	readonly browser?: BrowserSession;
 	readonly saved?: Readonly<Record<string, string>>;
 	readonly providers?: readonly IdentityProvider[];
 	readonly respond?: (method: string, url: string, body: unknown) => Response | Promise<Response>;
@@ -49,6 +51,7 @@ export async function renderApp(options: RenderOptions = {}) {
 		options.server,
 		options.platform,
 		options.cloudGateway,
+		options.browser,
 	);
 	for (const [key, value] of Object.entries(options.saved ?? {})) {
 		await test.dataStore.set(key, value);
@@ -63,7 +66,7 @@ export async function renderApp(options: RenderOptions = {}) {
 			expiresAt: Date.now() + 3_600_000,
 		};
 	}
-	const unwatchOffer = test.container.microsoftOffer.watch();
+	const unwatchOffer = test.container.accountOffer.watch();
 	if (options.signedIn !== false) {
 		await test.container.auth.signIn();
 	} else if (options.restore !== false) {

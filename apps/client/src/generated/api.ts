@@ -417,20 +417,38 @@ export interface paths {
         patch: operations["changeAccount"];
         trace?: never;
     };
-    "/encryption": {
+    "/auth/accounts/{kind}/start": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Whether the caller's tasks are end-to-end encrypted */
-        get: operations["getEncryption"];
-        /** Turn on end-to-end encryption; the key never reaches the server */
-        put: operations["enableEncryption"];
+        /** Start signing in to an account with the server's own app registration */
+        get: operations["startAccountSignIn"];
+        put?: never;
         post?: never;
-        /** Turn off end-to-end encryption */
-        delete: operations["disableEncryption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/accounts/{kind}/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Return the provider's authorization code to the app
+         * @description The app then sends the code and its PKCE verifier to POST /accounts
+         */
+        get: operations["finishAccountSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -455,7 +473,6 @@ export interface components {
             /** @description Whether any file is attached to the task */
             hasAttachments: boolean;
             id: string;
-            /** @description Plain text, or an atd1 envelope for an end-to-end encrypted account */
             title: string;
             completed: boolean;
             importance: components["schemas"]["Importance"];
@@ -486,7 +503,6 @@ export interface components {
         CreateTask: {
             /** @description Optional client generated id that makes creation idempotent */
             id?: string;
-            /** @description Plain text, or an atd1 envelope for an end-to-end encrypted account */
             title: string;
             completed?: boolean;
             importance?: components["schemas"]["Importance"];
@@ -510,7 +526,6 @@ export interface components {
             providers?: components["schemas"]["ProviderLinks"];
         };
         UpdateTask: {
-            /** @description Plain text, or an atd1 envelope for an end-to-end encrypted account */
             title?: string;
             completed?: boolean;
             importance?: components["schemas"]["Importance"];
@@ -764,26 +779,25 @@ export interface components {
                 expiresAt: number;
             };
         };
+        /** @description Either the credentials an app holds, or the authorization code of a sign-in the server started */
         ConnectAccount: {
             /** @description Optional client generated id that makes connecting idempotent */
             id?: string;
             receive?: boolean;
             send?: boolean;
-            credentials: components["schemas"]["ProviderCredentials"];
+            credentials?: components["schemas"]["ProviderCredentials"];
+            authorization?: components["schemas"]["AccountAuthorization"];
         };
         ChangeAccount: {
             receive?: boolean;
             send?: boolean;
         };
-        Encryption: {
-            enabled: boolean;
-            keyId: string | null;
-            /** @description Known text sealed with the key, so an app can tell whether it has the right one */
-            check: string | null;
-        };
-        EnableEncryption: {
-            keyId: string;
-            check: string;
+        AccountAuthorization: {
+            /** @enum {string} */
+            kind: "microsoft" | "google";
+            code: string;
+            /** @description The PKCE verifier of the challenge the sign-in was started with */
+            codeVerifier: string;
         };
     };
     responses: {
@@ -1417,7 +1431,7 @@ export interface operations {
                     "application/json": {
                         /** @enum {string} */
                         authentication: "none" | "password" | "external";
-                        providers: "Microsoft"[];
+                        providers: ("Microsoft" | "Google")[];
                         notice: string | null;
                         realtimeUrl: string | null;
                         defaultSettings: components["schemas"]["DefaultSettings"];
@@ -1434,8 +1448,8 @@ export interface operations {
                         providerLinks: boolean;
                         /** @description Whether the server can keep provider accounts in step on the clients' behalf */
                         cloudSync: boolean;
-                        /** @description Whether the server supports end-to-end encryption */
-                        encryption: boolean;
+                        /** @description The accounts the server signs in to itself, as a confidential client */
+                        accountSignIn: ("microsoft" | "google")[];
                     };
                 };
             };
@@ -1705,69 +1719,74 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    getEncryption: {
+    startAccountSignIn: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description Where the app receives the result: anothertodo://auth/callback, or /auth/callback on an allowed origin */
+                redirect_uri: string;
+                /** @description S256 PKCE challenge. Only the app holding its verifier can finish the sign-in */
+                code_challenge: string;
+            };
             header?: never;
-            path?: never;
+            path: {
+                kind: "microsoft" | "google";
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The caller's encryption */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Encryption"];
-                };
-            };
-            default: components["responses"]["Error"];
-        };
-    };
-    enableEncryption: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EnableEncryption"];
-            };
-        };
-        responses: {
-            /** @description The caller's encryption */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Encryption"];
-                };
-            };
-            default: components["responses"]["Error"];
-        };
-    };
-    disableEncryption: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Off */
-            204: {
+            /** @description To the provider's sign-in page */
+            302: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            default: components["responses"]["Error"];
+            /** @description The redirect or challenge is not acceptable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The server cannot sign in to this provider */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    finishAccountSignIn: {
+        parameters: {
+            query: {
+                /** @description The redirect the sign-in was started with */
+                state: string;
+                code?: string;
+            };
+            header?: never;
+            path: {
+                kind: "microsoft" | "google";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To the app, with code or error in the fragment */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The redirect is not allowed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
 }

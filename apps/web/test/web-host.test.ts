@@ -73,18 +73,15 @@ describe("WebHost", () => {
 });
 
 describe("RuntimeConfig", () => {
-	it("leaves the server open to choice and passes sign-in clients that are set", () => {
+	it("leaves the server open to choice unless one is enforced, and passes nothing else on", () => {
 		expect(RuntimeConfig.from({ ENFORCED_SERVER_URL: " " }).script()).toBe(
 			'window.__ATD_CONFIG__ = {"serverUrl":"","enforced":false};',
 		);
 		expect(
 			RuntimeConfig.from({
-				GOOGLE_CLIENT_ID: "g",
-				GOOGLE_CLIENT_SECRET: "s",
+				ENFORCED_SERVER_URL: "https://todo.example.com",
 				SECRET_KEY: "never",
 			}).script(),
-		).toBe(
-			'window.__ATD_CONFIG__ = {"serverUrl":"","enforced":false,"googleClientId":"g","googleClientSecret":"s"};',
-		);
+		).toBe('window.__ATD_CONFIG__ = {"serverUrl":"https://todo.example.com","enforced":true};');
 	});
 });

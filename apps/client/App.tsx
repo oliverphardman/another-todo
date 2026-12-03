@@ -43,7 +43,7 @@ function Application({ config, session }: { config: AppConfig; session: ServerSe
 			.then(() => {
 				if (active) {
 					container.accountHome.start();
-					unwatchOffer = container.microsoftOffer.watch();
+					unwatchOffer = container.accountOffer.watch();
 				}
 			});
 		container.sync.start();

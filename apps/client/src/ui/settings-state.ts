@@ -181,7 +181,10 @@ export function useAccountSettings(): AccountSettingsState {
 		if (!serverAccounts.syncs) {
 			return "accounts.unsynced";
 		}
-		return serverAccounts.accepts(kind) ? "accounts.waiting" : "accounts.waitingElsewhere";
+		if (serverAccounts.accepts(kind)) {
+			return "accounts.waiting";
+		}
+		return linking.available(kind) ? "accounts.waitingSignIn" : "accounts.waitingElsewhere";
 	};
 	return {
 		home: "server",
@@ -203,7 +206,10 @@ export function useAccountSettings(): AccountSettingsState {
 						};
 					}),
 					offers: offers("cloud.add").filter((offer) => offer.add !== null),
-					note: platform === "web" ? t("cloud.microsoftElsewhere") : null,
+					note:
+						platform === "web" && !linking.available("microsoft")
+							? t("cloud.microsoftElsewhere")
+							: null,
 					error: hosted.error === null ? null : i18n.text(hosted.error),
 					busy: hosted.busy,
 					syncNow: () => void cloud.syncNow(),

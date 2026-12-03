@@ -1,4 +1,5 @@
 import type { SyncDirection, ProviderCredentials, IdGenerator } from "@atd/core";
+import type { ServerAuthorization } from "../accounts/server-sign-in";
 import { ApiError } from "../api/errors";
 import type { AuthStatus } from "../auth/authentication-service";
 import type { LocalizedText } from "../i18n/i18n";
@@ -55,6 +56,18 @@ export class CloudAccounts extends Observable<CloudAccountsState> {
 		id: string = this.ids.next(),
 	): Promise<boolean> {
 		return this.attempt(() => this.gateway.connect(id, credentials, direction));
+	}
+
+	async authorize(
+		authorization: ServerAuthorization,
+		direction: SyncDirection,
+		id: string = this.ids.next(),
+	): Promise<CloudAccount | null> {
+		const connected: CloudAccount[] = [];
+		await this.attempt(async () => {
+			connected.push(await this.gateway.authorize(id, authorization, direction));
+		});
+		return connected[0] ?? null;
 	}
 
 	change(id: string, direction: Partial<SyncDirection>): Promise<boolean> {

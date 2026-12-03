@@ -1,3 +1,4 @@
+import type { OAuthKind } from "../accounts/oauth-kind";
 import type { IdentityProvider } from "../auth/authorization-server";
 
 export type Authentication = "none" | "password" | "external";
@@ -23,6 +24,7 @@ export interface AppConfig {
 	readonly presetThemes: boolean;
 	readonly providerLinks: boolean;
 	readonly cloudSync: boolean;
+	readonly accountSignIn: readonly OAuthKind[];
 }
 
 export interface BuildConfig {
@@ -50,13 +52,12 @@ export interface ServerInfo {
 	readonly presetThemes: boolean;
 	readonly providerLinks: boolean;
 	readonly cloudSync: boolean;
+	readonly accountSignIn: readonly OAuthKind[];
 }
 
 export interface RuntimeConfig {
 	readonly serverUrl: string;
 	readonly enforced: boolean;
-	readonly googleClientId?: string;
-	readonly googleClientSecret?: string;
 }
 
 const MICROSOFT_CLIENT_ID = "dbb91251-9be4-4765-8e99-f20806a78f1a";
@@ -72,8 +73,8 @@ export class AppConfigReader {
 		return {
 			standalone: platform !== "web",
 			microsoftClientId: env.EXPO_PUBLIC_MICROSOFT_CLIENT_ID || MICROSOFT_CLIENT_ID,
-			googleClientId: runtime?.googleClientId || env.EXPO_PUBLIC_GOOGLE_CLIENT_ID || "",
-			googleClientSecret: runtime?.googleClientSecret || env.EXPO_PUBLIC_GOOGLE_CLIENT_SECRET || "",
+			googleClientId: env.EXPO_PUBLIC_GOOGLE_CLIENT_ID || "",
+			googleClientSecret: env.EXPO_PUBLIC_GOOGLE_CLIENT_SECRET || "",
 			scheme: "anothertodo",
 			enforcedServerUrl: AppConfigReader.enforced(env, runtime, origin),
 		};
@@ -93,13 +94,14 @@ export class AppConfigReader {
 			googleClientSecret: build.googleClientSecret,
 			scheme: build.scheme,
 			authentication: info.authentication,
-			providers: info.authentication === "external" ? ["Microsoft"] : info.providers,
+			providers: AppConfigReader.providers(info),
 			notice: info.notice,
 			maxUploadBytes: info.maxUploadBytes,
 			defaultSettings: info.defaultSettings,
 			presetThemes: info.presetThemes,
 			providerLinks: info.providerLinks,
 			cloudSync: info.cloudSync,
+			accountSignIn: info.accountSignIn,
 		};
 	}
 
@@ -116,9 +118,16 @@ export class AppConfigReader {
 				presetThemes: true,
 				providerLinks: false,
 				cloudSync: false,
+				accountSignIn: [],
 			}),
 			hosted: false,
 		};
+	}
+
+	private static providers(info: ServerInfo): readonly IdentityProvider[] {
+		return info.authentication === "external" && info.providers.length === 0
+			? ["Microsoft"]
+			: info.providers;
 	}
 
 	private static enforced(

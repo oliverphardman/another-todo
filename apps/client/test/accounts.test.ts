@@ -27,8 +27,9 @@ import { ExpoOAuthSignIn as WindowsSignIn } from "../src/accounts/expo-oauth-sig
 import { LegacyMicrosoftAccount } from "../src/accounts/legacy-microsoft-account";
 import { LegacyMicrosoftLinks } from "../src/accounts/legacy-microsoft-links";
 import { LinkLedger } from "../src/accounts/link-ledger";
-import { MicrosoftIdentity } from "../src/accounts/microsoft-identity";
-import { MicrosoftOffer } from "../src/accounts/microsoft-offer";
+import { IdentityAccount } from "../src/accounts/identity-account";
+import { DeviceLinker } from "../src/accounts/account-linker";
+import { AccountOffer } from "../src/accounts/account-offer";
 import { TodoStoreHub } from "../src/accounts/todo-store-hub";
 import { AuthenticationService } from "../src/auth/authentication-service";
 import { TokenRepository } from "../src/auth/token-repository";
@@ -98,7 +99,7 @@ function setup() {
 		}),
 		factory,
 	);
-	const linking = new AccountLinking(signIns, accounts);
+	const linking = new AccountLinking([new DeviceLinker(signIns, accounts)], accounts);
 	return {
 		signIns,
 		linking,
@@ -708,24 +709,26 @@ describe("offering Microsoft To Do", () => {
 		const server = new FakeAuthorizationServer();
 		server.authorizeResult = { accessToken: token, refreshToken: "r", expiresAt: 9e12 };
 		const auth = new AuthenticationService(server, new TokenRepository(parts.tokens), parts.clock);
-		const offer = new MicrosoftOffer(auth, parts.linking, parts.data);
+		const offer = new AccountOffer(auth, parts.linking, parts.data);
 		return { ...parts, auth, offer };
 	}
 
-	it("recognizes Microsoft accounts of both Cognito and self-hosted servers", () => {
-		expect(MicrosoftIdentity.isMicrosoftAccount(microsoftAccessToken())).toBe(true);
-		const self = `x.${btoa(JSON.stringify({ sub: "Microsoft:1" }))}.y`;
-		expect(MicrosoftIdentity.isMicrosoftAccount(self)).toBe(true);
-		expect(MicrosoftIdentity.isMicrosoftAccount(microsoftAccessToken("someone"))).toBe(false);
+	it("recognizes Microsoft and Google sign-ins of both Cognito and self-hosted servers", () => {
+		const self = (sub: string) => `x.${btoa(JSON.stringify({ sub }))}.y`;
+		expect(IdentityAccount.kindOf(microsoftAccessToken())).toBe("microsoft");
+		expect(IdentityAccount.kindOf(self("Microsoft:1"))).toBe("microsoft");
+		expect(IdentityAccount.kindOf(self("google:1"))).toBe("google");
+		expect(IdentityAccount.kindOf(microsoftAccessToken("Google_42"))).toBe("google");
+		expect(IdentityAccount.kindOf(microsoftAccessToken("someone"))).toBeNull();
 	});
 
 	it("asks a Microsoft sign-in once, and connects when accepted", async () => {
 		const { offer, auth, registry, data } = offering();
 		const unwatch = offer.watch();
-		expect(offer.get()).toBe(false);
+		expect(offer.get()).toBeNull();
 		await auth.signIn();
-		await vi.waitFor(() => expect(offer.get()).toBe(true));
-		await offer.accept();
+		await vi.waitFor(() => expect(offer.get()).toBe("microsoft"));
+		await offer.accept("microsoft");
 		expect(registry.get().map((account) => account.kind)).toEqual(["microsoft"]);
 		expect(await data.get("atd.msPrefs")).toBe("enabled");
 		unwatch();
@@ -735,12 +738,12 @@ describe("offering Microsoft To Do", () => {
 		const { offer, auth, oauth, data } = offering();
 		await auth.signIn();
 		oauth.result = null;
-		await offer.accept();
+		await offer.accept("microsoft");
 		expect(await data.get("atd.msPrefs")).toBeNull();
-		await offer.decline();
+		await offer.decline("microsoft");
 		offer.watch();
 		await Promise.resolve();
-		expect(offer.get()).toBe(false);
+		expect(offer.get()).toBeNull();
 	});
 
 	it("does not ask other accounts or ones already connected", async () => {
@@ -752,6 +755,6 @@ describe("offering Microsoft To Do", () => {
 		await connected.auth.signIn();
 		connected.offer.watch();
 		await new Promise((resolve) => setTimeout(resolve));
-		expect([other.offer.get(), connected.offer.get()]).toEqual([false, false]);
+		expect([other.offer.get(), connected.offer.get()]).toEqual([null, null]);
 	});
 });

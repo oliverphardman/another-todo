@@ -265,7 +265,7 @@ describe("signing in while connected to a server", () => {
 		stop = app.stop;
 		await vi.waitFor(() => expect(gateway.calls).toContain("list"));
 		await act(() => new Promise((resolve) => setTimeout(resolve)));
-		expect(app.container.microsoftOffer.get()).toBe(false);
+		expect(app.container.accountOffer.get()).toBeNull();
 	});
 
 	it.each([

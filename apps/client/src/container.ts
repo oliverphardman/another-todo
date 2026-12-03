@@ -23,7 +23,9 @@ import { ExpoOAuthSignIn } from "./accounts/expo-oauth-sign-in";
 import { LEGACY_ACCOUNT_ID, LegacyMicrosoftAccount } from "./accounts/legacy-microsoft-account";
 import { LegacyMicrosoftLinks } from "./accounts/legacy-microsoft-links";
 import { LinkLedger } from "./accounts/link-ledger";
-import { MicrosoftOffer } from "./accounts/microsoft-offer";
+import { AccountOffer } from "./accounts/account-offer";
+import { DeviceLinker, ServerLinker } from "./accounts/account-linker";
+import { ServerSignIn } from "./accounts/server-sign-in";
 import type { OAuthSignIn } from "./accounts/oauth-sign-in";
 import { TodoStoreHub } from "./accounts/todo-store-hub";
 import { AuthorizedHttp, type Fetcher } from "./api/authorized-http";
@@ -78,6 +80,7 @@ import { createTokenStore } from "./storage/token-store";
 import { RealtimeClient, type SocketFactory, type SocketLike } from "./sync/realtime-client";
 import { SyncCoordinator } from "./sync/sync-coordinator";
 import { SyncEngine } from "./sync/sync-engine";
+import { SystemRandom } from "./domain/random";
 import { LocalSyncEngine } from "./sync/local-sync-engine";
 import { AlwaysOnlineConnectivity } from "./state/always-online-connectivity";
 
@@ -104,7 +107,7 @@ export interface Container {
 	readonly accounts: AccountSync;
 	readonly serverAccounts: ServerAccountHome;
 	readonly accountHome: AccountHome;
-	readonly microsoftOffer: MicrosoftOffer;
+	readonly accountOffer: AccountOffer;
 	readonly linking: AccountLinking;
 	readonly motion: Motion;
 	readonly realtime: RealtimeClient;
@@ -145,11 +148,12 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 	const dataStore = overrides.dataStore ?? new AsyncStorageKeyValueStore();
 	const tokenStore = overrides.tokenStore ?? createTokenStore(overrides.platform);
 	const now = () => clock.now().getTime();
+	const browser = overrides.browserSession ?? new ExpoBrowserSession(config.scheme);
 	const authorizationServer = createAuthorizationServer(
 		config,
 		now,
 		overrides.authFetcher,
-		overrides.browserSession,
+		browser,
 	);
 	const auth = new AuthenticationService(
 		overrides.authorizationServer ?? authorizationServer,
@@ -275,7 +279,19 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		factory,
 		overrides.oauthSignIn ?? new ExpoOAuthSignIn(config.scheme, clock),
 	);
-	const linking = new AccountLinking(new AccountSignIn(authorizers, factory), accountHome);
+	const serverSignIn = new ServerSignIn({
+		apiUrl: config.apiUrl,
+		kinds: config.accountSignIn,
+		browser,
+		random: new SystemRandom(),
+	});
+	const linking = new AccountLinking(
+		[
+			new ServerLinker(serverSignIn, serverAccounts),
+			new DeviceLinker(new AccountSignIn(authorizers, factory), accountHome),
+		],
+		accountHome,
+	);
 	return {
 		platform: overrides.platform,
 		linking,
@@ -290,7 +306,7 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		serverAccounts,
 		accountHome,
 		cloud,
-		microsoftOffer: new MicrosoftOffer(auth, linking, dataStore),
+		accountOffer: new AccountOffer(auth, linking, dataStore),
 		sync,
 		photos,
 		presetPhotos: config.presetThemes ? PRESET_PHOTOS : [],
@@ -348,7 +364,7 @@ function createAuthorizationServer(
 	config: AppConfig,
 	now: () => number,
 	fetcher: Fetcher | undefined,
-	browser: BrowserSession | undefined,
+	browser: BrowserSession,
 ): AuthorizationServer {
 	switch (config.authentication) {
 		case "none":
@@ -358,7 +374,7 @@ function createAuthorizationServer(
 				apiUrl: config.apiUrl,
 				now,
 				fetcher,
-				browser: browser ?? new ExpoBrowserSession(config.scheme),
+				browser,
 			});
 		case "external":
 			return new ExpoAuthorizationServer({

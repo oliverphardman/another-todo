@@ -111,17 +111,6 @@ describe("AppConfigReader", () => {
 		});
 	});
 
-	it("prefers the sign-in client a hosted web app is configured with", () => {
-		expect(
-			AppConfigReader.read({ EXPO_PUBLIC_GOOGLE_CLIENT_ID: "built" }, "web", {
-				serverUrl: "",
-				enforced: false,
-				googleClientId: "run-google",
-				googleClientSecret: "run-secret",
-			}),
-		).toMatchObject({ googleClientId: "run-google", googleClientSecret: "run-secret" });
-	});
-
 	it("lets the runtime configuration of a hosted web app enforce its server", () => {
 		const env = { EXPO_PUBLIC_ENFORCED_SERVER_URL: "https://built.example.com" };
 		expect(
@@ -159,6 +148,7 @@ describe("AppConfigReader", () => {
 			presetThemes: true,
 			providerLinks: true,
 			cloudSync: false,
+			accountSignIn: [],
 		} as const;
 		expect(
 			AppConfigReader.compose(build, "https://x", {
@@ -191,6 +181,7 @@ describe("AppConfigReader", () => {
 				presetThemes: true,
 				providerLinks: true,
 				cloudSync: false,
+				accountSignIn: [],
 			},
 		);
 		expect(config).toMatchObject({ authUrl: "https://auth.example.com", clientId: "app" });
@@ -208,6 +199,7 @@ describe("AppConfigReader", () => {
 			presetThemes: true,
 			providerLinks: true,
 			cloudSync: false,
+			accountSignIn: [],
 		} as const;
 		expect(
 			AppConfigReader.compose(build, "https://todo.example.com/", { ...base, realtimeUrl: null }),
