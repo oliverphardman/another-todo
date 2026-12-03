@@ -17,6 +17,12 @@ interface TokenResponse {
 
 const DEFAULT_LIFETIME_SECONDS = 3600;
 
+export interface AuthorizationCode {
+	readonly code: string;
+	readonly codeVerifier: string;
+	readonly redirectUri: string;
+}
+
 export class OAuthTokenRefresher implements TokenRefresher {
 	constructor(
 		private readonly client: OAuthClient,
@@ -24,8 +30,26 @@ export class OAuthTokenRefresher implements TokenRefresher {
 		private readonly fetcher: Fetcher = GLOBAL_FETCHER,
 	) {}
 
-	async refresh(refreshToken: string): Promise<OAuthTokens> {
-		const response = await this.post(refreshToken);
+	refresh(refreshToken: string): Promise<OAuthTokens> {
+		const { scope } = this.client;
+		return this.request({
+			grant_type: "refresh_token",
+			refresh_token: refreshToken,
+			...(scope !== undefined && { scope }),
+		});
+	}
+
+	redeem({ code, codeVerifier, redirectUri }: AuthorizationCode): Promise<OAuthTokens> {
+		return this.request({
+			grant_type: "authorization_code",
+			code,
+			code_verifier: codeVerifier,
+			redirect_uri: redirectUri,
+		});
+	}
+
+	private async request(grant: Record<string, string>): Promise<OAuthTokens> {
+		const response = await this.post(grant);
 		if (response.status === 408 || response.status === 429 || response.status >= 500) {
 			throw new ProviderUnavailableError(`The sign-in service returned ${response.status}`);
 		}
@@ -42,14 +66,12 @@ export class OAuthTokenRefresher implements TokenRefresher {
 		};
 	}
 
-	private async post(refreshToken: string): Promise<Response> {
-		const { tokenUrl, clientId, clientSecret, scope } = this.client;
+	private async post(grant: Record<string, string>): Promise<Response> {
+		const { tokenUrl, clientId, clientSecret } = this.client;
 		const form = new URLSearchParams({
-			grant_type: "refresh_token",
 			client_id: clientId,
-			refresh_token: refreshToken,
 			...(clientSecret !== undefined && { client_secret: clientSecret }),
-			...(scope !== undefined && { scope }),
+			...grant,
 		});
 		try {
 			return await this.fetcher(tokenUrl, {

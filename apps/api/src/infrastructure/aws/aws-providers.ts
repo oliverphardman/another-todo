@@ -37,7 +37,7 @@ function cognito(env: Env): Identity {
 	const verifier = new CognitoTokenVerifier(COGNITO_USER_POOL_ID, COGNITO_CLIENT_ID);
 	return {
 		mode: "external",
-		providers: [],
+		providers: settings.list("COGNITO_IDENTITY_PROVIDERS"),
 		authenticator: new BearerAuthenticator(verifier),
 		directory: CognitoUserDirectory.forPool(COGNITO_USER_POOL_ID),
 		issuer: verifier.issuer,

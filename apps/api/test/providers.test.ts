@@ -165,6 +165,7 @@ describe("public configuration", () => {
 			presetThemes: true,
 			providerLinks: true,
 			cloudSync: false,
+			accountSignIn: [],
 			defaultSettings: {},
 		});
 	});
@@ -234,6 +235,7 @@ describe("mounted provider routers", () => {
 			presetThemes: true,
 			providerLinks: true,
 			cloudSync: false,
+			accountSignIn: [],
 			defaultSettings: {},
 		});
 		const discovery = await (await fetch(`${base}/.well-known/oauth-protected-resource`)).json();

@@ -1,5 +1,5 @@
 import type { ProviderSource } from "@atd/core";
-import { SystemClock, ProviderFactory } from "@atd/core";
+import { GLOBAL_FETCHER, SystemClock, ProviderFactory } from "@atd/core";
 import express, { type Express, type RequestHandler } from "express";
 import * as OpenApiValidator from "express-openapi-validator";
 import type { OpenAPIV3 } from "express-openapi-validator/dist/framework/types";
@@ -7,7 +7,12 @@ import spec from "../openapi.json";
 import type { ChangeChannel } from "./application/change-channel";
 import type { DataStore } from "./application/data-store";
 import type { MediaStorage } from "./application/media-storage";
+import { AccountAuthorization } from "./application/account-authorization";
 import { AccountSecrets, AccountService } from "./application/account-service";
+import type { OAuthRegistrations } from "./application/oauth-registrations";
+import { RedirectPolicy } from "./application/redirect-policy";
+import { readRegistrations } from "./composition/oauth-settings";
+import { AccountAuthorizationController } from "./http/account-authorization-controller";
 import { ChangeNotifier } from "./application/change-notifier";
 import type { CloudHubDependencies } from "./application/cloud-hub";
 import { CloudSyncInterval } from "./application/cloud-sync-interval";
@@ -55,9 +60,11 @@ export interface ApiConfig {
 	readonly maxUploadBytes: number;
 	readonly defaultSettings: DefaultSettingsData;
 	readonly cloudSyncMinutes: number;
+	readonly registrations: OAuthRegistrations;
 }
 
 export interface CloudServices {
+	readonly authorization: AccountAuthorization;
 	readonly accounts: AccountService;
 	readonly sync: CloudSyncService;
 }
@@ -65,6 +72,9 @@ export interface CloudServices {
 export interface CloudOptions {
 	readonly vault: CredentialVault;
 	readonly providers?: ProviderSource;
+	readonly publicUrl: string;
+	readonly origins?: readonly string[];
+	readonly registrations?: OAuthRegistrations;
 }
 
 export interface Services {
@@ -93,6 +103,7 @@ export function readConfig(env: Env, fallbackUrl?: string): ApiConfig {
 		maxUploadBytes: UploadLimit.parse(settings.optional("MAX_UPLOAD_MB")),
 		defaultSettings: DefaultSettings.parse(settings.optional("DEFAULT_SETTINGS")),
 		cloudSyncMinutes: CloudSyncInterval.parse(settings.optional("CLOUD_SYNC_INTERVAL_MINUTES")),
+		registrations: readRegistrations(settings),
 	};
 }
 
@@ -120,8 +131,12 @@ export function createApp(
 			maxUploadBytes: config.maxUploadBytes,
 			defaultSettings: config.defaultSettings,
 			cloudSync: services.cloud !== null,
+			accountSignIn: services.cloud?.authorization.kinds ?? [],
 		}).router(),
 	);
+	if (services.cloud !== null) {
+		app.use(new AccountAuthorizationController(services.cloud.authorization).router());
+	}
 	if (identity.router !== null) {
 		app.use(identity.router);
 	}
@@ -222,15 +237,34 @@ export function createServices(
 
 function createCloudServices(
 	data: DataStore,
-	{ vault, providers }: CloudOptions,
+	{ vault, providers, publicUrl, origins = [], registrations = {} }: CloudOptions,
 	notifier: ChangeNotifier,
 	hub: CloudHubDependencies,
 ): CloudServices {
 	const clock = new SystemClock();
 	const secrets = new AccountSecrets(vault);
-	const source = providers ?? new ProviderFactory(clock);
+	const authorization = new AccountAuthorization({
+		registrations,
+		publicUrl,
+		redirects: new RedirectPolicy(publicUrl, origins),
+		clock,
+	});
+	const source =
+		providers ??
+		new ProviderFactory(clock, GLOBAL_FETCHER, (credentials) =>
+			authorization.secretFor(credentials),
+		);
 	return {
-		accounts: new AccountService(data.accounts, data.syncState, secrets, source, hub.ids, clock),
+		authorization,
+		accounts: new AccountService(
+			authorization,
+			data.accounts,
+			data.syncState,
+			secrets,
+			source,
+			hub.ids,
+			clock,
+		),
 		sync: new CloudSyncService({
 			accounts: data.accounts,
 			state: data.syncState,
@@ -251,7 +285,14 @@ export function servicesFor(config: ApiConfig, platform: Platform): Services {
 		platform.realtime.channel,
 		platform.identity.directory,
 		config.maxUploadBytes,
-		config.cloudSyncMinutes === 0 || platform.vault === null ? null : { vault: platform.vault },
+		config.cloudSyncMinutes === 0 || platform.vault === null
+			? null
+			: {
+					vault: platform.vault,
+					publicUrl: config.publicUrl,
+					origins: config.corsOrigins,
+					registrations: config.registrations,
+				},
 	);
 }
 

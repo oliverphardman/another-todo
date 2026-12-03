@@ -41,6 +41,7 @@ function cloudApi() {
 	const pusher = new RecordingPusher();
 	const api = createTestApi(client, pusher, new FakeUserDirectory(), {
 		vault,
+		publicUrl: "https://api.example.com",
 		providers: new ProviderFactory(new SystemClock(), service.fetcher),
 	});
 	const call = (method: string, path: string, body?: unknown, user?: string) =>
@@ -141,7 +142,11 @@ describe("connecting accounts", () => {
 			{ deliver: async () => undefined },
 			new FakeUserDirectory(),
 			undefined,
-			{ vault, providers: new ProviderFactory(new SystemClock(), service.fetcher) },
+			{
+				publicUrl: "https://api.example.com",
+				vault,
+				providers: new ProviderFactory(new SystemClock(), service.fetcher),
+			},
 		);
 		const secret = new AccountSecrets(vault).seal("u", "old", { kind: "todoist", token: "good" });
 		await data.accounts.save(ConnectedAccount.create("u", "old", "todoist", secret, new Date()));
@@ -205,7 +210,7 @@ describe("listing and changing accounts", () => {
 			{ deliver: async () => undefined },
 			new FakeUserDirectory(),
 			undefined,
-			{ vault },
+			{ publicUrl: "https://api.example.com", vault },
 		);
 		expect((await cloud!.accounts.list("u")).map((account) => account.id)).toEqual(["a", "b"]);
 	});
@@ -363,7 +368,11 @@ describe("CloudSyncService", () => {
 			channel,
 			new FakeUserDirectory(),
 			undefined,
-			{ vault, providers: new ProviderFactory(new SystemClock(), fetcher) },
+			{
+				publicUrl: "https://api.example.com",
+				vault,
+				providers: new ProviderFactory(new SystemClock(), fetcher),
+			},
 		);
 		return { data, channel, cloud: built.cloud! };
 	}

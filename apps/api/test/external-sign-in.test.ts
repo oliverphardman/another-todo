@@ -166,3 +166,49 @@ describe("Microsoft sign-in", () => {
 		expect((await REAL_FETCH(`${app.base}/auth/microsoft/callback?code=abc`)).status).toBe(400);
 	});
 });
+
+describe("Google sign-in", () => {
+	const google = {
+		GOOGLE_CLIENT_ID: "google-id",
+		GOOGLE_CLIENT_SECRET: "google-secret",
+		SIGN_IN_PROVIDERS: "google",
+	};
+
+	async function signInWithGoogle(base: string, claims: Record<string, unknown>) {
+		vi.stubGlobal("fetch", (input: string, init?: RequestInit) =>
+			String(input).startsWith("https://oauth2.googleapis.com/")
+				? Promise.resolve(new Response(JSON.stringify({ id_token: idToken(claims) })))
+				: REAL_FETCH(input, init),
+		);
+		const begun = await REAL_FETCH(
+			`${base}/auth/google/start?redirect_uri=${encodeURIComponent(CALLBACK)}`,
+			{ redirect: "manual" },
+		);
+		const url = new URL(begun.headers.get("location")!);
+		expect(url.host).toBe("accounts.google.com");
+		const state = url.searchParams.get("state")!;
+		return REAL_FETCH(`${base}/auth/google/callback?code=c&state=${encodeURIComponent(state)}`, {
+			redirect: "manual",
+		});
+	}
+
+	it("signs people in once it is chosen, trusting only verified addresses", async () => {
+		const app = await startLocalApp(google);
+		expect(
+			((await (await fetch(`${app.base}/config`)).json()) as { providers: string[] }).providers,
+		).toEqual(["Google"]);
+		const done = await signInWithGoogle(app.base, {
+			aud: "google-id",
+			sub: "42",
+			email: "sam@example.com",
+			email_verified: true,
+		});
+		expect(done.headers.get("location")).toContain("#access_token=");
+		expect(await app.platform.identity.directory.findByEmail("sam@example.com")).toEqual({
+			sub: "google:42",
+			email: "sam@example.com",
+		});
+		await signInWithGoogle(app.base, { aud: "google-id", sub: "43", email: "lee@example.com" });
+		expect(await app.platform.identity.directory.findByEmail("lee@example.com")).toBeNull();
+	});
+});

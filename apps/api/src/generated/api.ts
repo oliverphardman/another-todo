@@ -417,6 +417,43 @@ export interface paths {
         patch: operations["changeAccount"];
         trace?: never;
     };
+    "/auth/accounts/{kind}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Start signing in to an account with the server's own app registration */
+        get: operations["startAccountSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/accounts/{kind}/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Return the provider's authorization code to the app
+         * @description The app then sends the code and its PKCE verifier to POST /accounts
+         */
+        get: operations["finishAccountSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -742,16 +779,25 @@ export interface components {
                 expiresAt: number;
             };
         };
+        /** @description Either the credentials an app holds, or the authorization code of a sign-in the server started */
         ConnectAccount: {
             /** @description Optional client generated id that makes connecting idempotent */
             id?: string;
             receive?: boolean;
             send?: boolean;
-            credentials: components["schemas"]["ProviderCredentials"];
+            credentials?: components["schemas"]["ProviderCredentials"];
+            authorization?: components["schemas"]["AccountAuthorization"];
         };
         ChangeAccount: {
             receive?: boolean;
             send?: boolean;
+        };
+        AccountAuthorization: {
+            /** @enum {string} */
+            kind: "microsoft" | "google";
+            code: string;
+            /** @description The PKCE verifier of the challenge the sign-in was started with */
+            codeVerifier: string;
         };
     };
     responses: {
@@ -1385,7 +1431,7 @@ export interface operations {
                     "application/json": {
                         /** @enum {string} */
                         authentication: "none" | "password" | "external";
-                        providers: "Microsoft"[];
+                        providers: ("Microsoft" | "Google")[];
                         notice: string | null;
                         realtimeUrl: string | null;
                         defaultSettings: components["schemas"]["DefaultSettings"];
@@ -1402,6 +1448,8 @@ export interface operations {
                         providerLinks: boolean;
                         /** @description Whether the server can keep provider accounts in step on the clients' behalf */
                         cloudSync: boolean;
+                        /** @description The accounts the server signs in to itself, as a confidential client */
+                        accountSignIn: ("microsoft" | "google")[];
                     };
                 };
             };
@@ -1669,6 +1717,76 @@ export interface operations {
                 };
             };
             default: components["responses"]["Error"];
+        };
+    };
+    startAccountSignIn: {
+        parameters: {
+            query: {
+                /** @description Where the app receives the result: anothertodo://auth/callback, or /auth/callback on an allowed origin */
+                redirect_uri: string;
+                /** @description S256 PKCE challenge. Only the app holding its verifier can finish the sign-in */
+                code_challenge: string;
+            };
+            header?: never;
+            path: {
+                kind: "microsoft" | "google";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To the provider's sign-in page */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The redirect or challenge is not acceptable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The server cannot sign in to this provider */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    finishAccountSignIn: {
+        parameters: {
+            query: {
+                /** @description The redirect the sign-in was started with */
+                state: string;
+                code?: string;
+            };
+            header?: never;
+            path: {
+                kind: "microsoft" | "google";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To the app, with code or error in the fragment */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The redirect is not allowed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
 }

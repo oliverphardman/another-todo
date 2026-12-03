@@ -25,10 +25,6 @@ export class BrowserAccountAuthorizer implements AccountAuthorizer {
 			...OAUTH_ENDPOINTS[this.kind],
 			...this.client,
 			redirectPath: `auth/${this.kind}`,
-			parameters:
-				this.kind === "microsoft"
-					? { prompt: "select_account" }
-					: { access_type: "offline", prompt: "consent" },
 		});
 		return tokens === null ? null : { kind: this.kind, ...this.client, tokens };
 	}

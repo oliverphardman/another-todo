@@ -15,11 +15,13 @@ import type { ConnectedAccountRepository } from "../domain/connected-account-rep
 import { EntityId } from "../domain/entity-id";
 import { NotFoundError, UnavailableError, ValidationError } from "../domain/errors";
 import type { SyncStateRepository } from "../domain/sync-state-repository";
+import type { AccountAuthorization, AuthorizationGrant } from "./account-authorization";
 import type { CredentialVault } from "./credential-vault";
 
 export interface AccountInput extends AccountDirection {
 	readonly id?: unknown;
 	readonly credentials?: unknown;
+	readonly authorization?: AuthorizationGrant;
 }
 
 export const MAX_ACCOUNTS = 10;
@@ -46,6 +48,7 @@ export class AccountSecrets {
 
 export class AccountService {
 	constructor(
+		private readonly authorization: AccountAuthorization,
 		private readonly accounts: ConnectedAccountRepository,
 		private readonly state: SyncStateRepository,
 		private readonly secrets: AccountSecrets,
@@ -62,11 +65,7 @@ export class AccountService {
 
 	async connect(ownerId: string, input: AccountInput): Promise<ConnectedAccount> {
 		const requested = input.id === undefined ? undefined : EntityId.parse(input.id);
-		const credentials = CredentialsReader.read(input.credentials);
-		if (credentials === null) {
-			throw new ValidationError("credentials are incomplete");
-		}
-		const { providerId, credentials: verified } = await this.verify(credentials);
+		const { providerId, credentials: verified } = await this.verify(await this.submitted(input));
 		const connected = await this.accounts.list(ownerId);
 		const existing = AccountService.reconnecting(connected, requested, verified.kind, providerId);
 		if (existing === undefined && connected.length >= MAX_ACCOUNTS) {
@@ -100,6 +99,27 @@ export class AccountService {
 			throw new NotFoundError(`Account ${id} not found`);
 		}
 		return account;
+	}
+
+	private async submitted({
+		credentials,
+		authorization,
+	}: AccountInput): Promise<ProviderCredentials> {
+		if ((credentials === undefined) === (authorization === undefined)) {
+			throw new ValidationError("Send either credentials or an authorization");
+		}
+		if (authorization !== undefined) {
+			return this.authorization.redeem(authorization);
+		}
+		const read = CredentialsReader.read(credentials);
+		if (read === null) {
+			throw new ValidationError("credentials are incomplete");
+		}
+		if (read.kind === "todoist") {
+			return read;
+		}
+		const { registered: _registered, ...unregistered } = read;
+		return unregistered;
 	}
 
 	private async verify(credentials: ProviderCredentials): Promise<SignedIn> {

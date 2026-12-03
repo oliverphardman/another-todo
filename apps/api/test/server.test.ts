@@ -40,6 +40,7 @@ describe("self-hosted server entry point", () => {
 			presetThemes: true,
 			providerLinks: true,
 			cloudSync: true,
+			accountSignIn: [],
 			defaultSettings: {},
 		});
 		expect((await fetch(`${base}/tasks`)).status).toBe(401);

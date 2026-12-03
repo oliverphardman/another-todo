@@ -19,10 +19,13 @@ import { TodoistProvider } from "./todoist/todoist-provider";
 
 export type CredentialSink = (credentials: ProviderCredentials) => Promise<void>;
 
+export type ClientSecrets = (credentials: OAuthCredentials) => string | undefined;
+
 export class ProviderFactory {
 	constructor(
 		private readonly clock: Clock,
 		private readonly fetcher: Fetcher = GLOBAL_FETCHER,
+		private readonly secrets: ClientSecrets = (credentials) => credentials.clientSecret,
 	) {}
 
 	create(
@@ -56,7 +59,7 @@ export class ProviderFactory {
 			{
 				tokenUrl: token,
 				clientId: credentials.clientId,
-				clientSecret: credentials.clientSecret,
+				clientSecret: this.secrets(credentials),
 				scope: credentials.kind === "microsoft" ? scopes.join(" ") : undefined,
 			},
 			this.clock,

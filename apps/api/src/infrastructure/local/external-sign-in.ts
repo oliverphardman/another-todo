@@ -1,25 +1,76 @@
-import type { Clock } from "@atd/core";
+import { OAUTH_ENDPOINTS, type Clock } from "@atd/core";
+import type { RedirectPolicy } from "../../application/redirect-policy";
 import { Router, type Response as ExpressResponse } from "express";
 import { ValidationError } from "../../domain/errors";
 import { RouteSupport } from "../../http/route-support";
 import { Jwt } from "./jwt";
 import type { LocalAccounts } from "./password-identity";
 
-export const NATIVE_REDIRECT = "anothertodo://auth/callback";
-const STATE_AUDIENCE = "microsoft-state";
 const STATE_SECONDS = 600;
 
-export interface MicrosoftSignInConfig {
-	readonly clientId: string;
-	readonly clientSecret: string;
-	readonly tenant: string;
-	readonly publicUrl: string;
-	readonly origins: readonly string[];
+export interface IdentitySubject {
+	readonly subject: string;
+	readonly email: string | null;
 }
 
-export class MicrosoftSignIn {
+export type IdentityClaims = Readonly<Record<string, unknown>>;
+
+export interface IdentityService {
+	readonly name: string;
+	readonly authorization: string;
+	readonly token: string;
+	readonly parameters: Readonly<Record<string, string>>;
+	read(claims: IdentityClaims): IdentitySubject | null;
+}
+
+export class IdentityServices {
+	static microsoft(tenant: string): IdentityService {
+		const endpoint = `https://login.microsoftonline.com/${tenant}/oauth2/v2.0`;
+		return {
+			name: "Microsoft",
+			authorization: `${endpoint}/authorize`,
+			token: `${endpoint}/token`,
+			parameters: { response_mode: "query" },
+			read: (claims) =>
+				IdentityServices.subject(
+					claims.oid ?? claims.sub,
+					claims.email ?? claims.preferred_username,
+				),
+		};
+	}
+
+	static google(): IdentityService {
+		return {
+			name: "Google",
+			authorization: OAUTH_ENDPOINTS.google.authorization,
+			token: OAUTH_ENDPOINTS.google.token,
+			parameters: {},
+			read: (claims) =>
+				IdentityServices.subject(
+					claims.sub,
+					claims.email_verified === true ? claims.email : undefined,
+				),
+		};
+	}
+
+	private static subject(subject: unknown, email: unknown): IdentitySubject | null {
+		return typeof subject === "string"
+			? { subject, email: typeof email === "string" ? email : null }
+			: null;
+	}
+}
+
+export interface ExternalSignInConfig {
+	readonly clientId: string;
+	readonly clientSecret: string;
+	readonly publicUrl: string;
+}
+
+export class ExternalSignIn {
 	constructor(
-		private readonly config: MicrosoftSignInConfig,
+		private readonly service: IdentityService,
+		private readonly config: ExternalSignInConfig,
+		private readonly redirects: RedirectPolicy,
 		private readonly accounts: LocalAccounts,
 		private readonly jwt: Jwt,
 		private readonly clock: Clock,
@@ -29,17 +80,29 @@ export class MicrosoftSignIn {
 		) => fetch(input, init),
 	) {}
 
+	get name(): string {
+		return this.service.name;
+	}
+
+	private get slug(): string {
+		return this.service.name.toLowerCase();
+	}
+
+	private get audience(): string {
+		return `${this.slug}-state`;
+	}
+
 	router(): Router {
 		const router = Router();
 		router.get(
-			"/auth/microsoft/start",
+			`/auth/${this.slug}/start`,
 			RouteSupport.wrap(async (request, response) => {
 				const redirect = String(request.query.redirect_uri ?? "");
-				if (!this.allowed(redirect)) {
+				if (!this.redirects.allows(redirect)) {
 					throw new ValidationError("redirect_uri is not allowed");
 				}
 				const state = this.jwt.sign({
-					aud: STATE_AUDIENCE,
+					aud: this.audience,
 					exp: this.expiry(),
 					redirect,
 				});
@@ -47,11 +110,11 @@ export class MicrosoftSignIn {
 			}),
 		);
 		router.get(
-			"/auth/microsoft/callback",
+			`/auth/${this.slug}/callback`,
 			RouteSupport.wrap(async (request, response) => {
 				const claims = this.jwt.verify(
 					String(request.query.state ?? ""),
-					STATE_AUDIENCE,
+					this.audience,
 					this.clock.now(),
 				);
 				if (claims === null) {
@@ -69,15 +132,15 @@ export class MicrosoftSignIn {
 			response.redirect(`${redirect}#error=sign_in_failed`);
 			return;
 		}
-		const grant = this.accounts.external("microsoft", identity.subject, identity.email);
+		const grant = this.accounts.external(this.slug, identity.subject, identity.email);
 		response.redirect(
 			`${redirect}#access_token=${encodeURIComponent(grant.accessToken)}&expires_in=${grant.expiresIn}`,
 		);
 	}
 
-	private async exchange(code: string): Promise<{ subject: string; email: string | null } | null> {
+	private async exchange(code: string): Promise<IdentitySubject | null> {
 		try {
-			const reply = await this.fetcher(`${this.endpoint()}/token`, {
+			const reply = await this.fetcher(this.service.token, {
 				method: "POST",
 				headers: { "content-type": "application/x-www-form-urlencoded" },
 				body: new URLSearchParams({
@@ -89,31 +152,13 @@ export class MicrosoftSignIn {
 				}),
 			});
 			const body = (await reply.json()) as { id_token?: string };
-			const payload = JSON.parse(
+			const claims = JSON.parse(
 				Buffer.from(body.id_token!.split(".")[1]!, "base64url").toString(),
-			) as {
-				aud?: string;
-				oid?: string;
-				sub?: string;
-				email?: string;
-				preferred_username?: string;
-			};
-			const subject = payload.oid ?? payload.sub;
-			if (!reply.ok || payload.aud !== this.config.clientId || subject === undefined) {
-				return null;
-			}
-			return { subject, email: payload.email ?? payload.preferred_username ?? null };
+			) as IdentityClaims;
+			return reply.ok && claims.aud === this.config.clientId ? this.service.read(claims) : null;
 		} catch {
 			return null;
 		}
-	}
-
-	private allowed(redirect: string): boolean {
-		const origins = [new URL(this.config.publicUrl).origin, ...this.config.origins];
-		return (
-			redirect === NATIVE_REDIRECT ||
-			origins.some((origin) => redirect === `${origin}/auth/callback`)
-		);
 	}
 
 	private authorizeUrl(state: string): string {
@@ -121,19 +166,15 @@ export class MicrosoftSignIn {
 			client_id: this.config.clientId,
 			response_type: "code",
 			redirect_uri: this.callbackUrl(),
-			response_mode: "query",
+			...this.service.parameters,
 			scope: "openid email profile",
 			state,
 		});
-		return `${this.endpoint()}/authorize?${query.toString()}`;
+		return `${this.service.authorization}?${query.toString()}`;
 	}
 
 	private callbackUrl(): string {
-		return `${this.config.publicUrl}/auth/microsoft/callback`;
-	}
-
-	private endpoint(): string {
-		return `https://login.microsoftonline.com/${this.config.tenant}/oauth2/v2.0`;
+		return `${this.config.publicUrl}/auth/${this.slug}/callback`;
 	}
 
 	private expiry(): number {
