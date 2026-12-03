@@ -25,7 +25,6 @@ package "apps/core" {
 package "apps/client" {
   interface CompleteTodoProvider
   class AnotherToDoProvider
-  class EncryptedProvider
   class SyncEngine
   class TodoStoreHub
   class LinkLedger
@@ -55,7 +54,5 @@ LinkStore <|.. LinkLedger
 LinkStore <|.. AccountLinkStore
 
 CompleteTodoProvider <|.. AnotherToDoProvider
-CompleteTodoProvider <|.. EncryptedProvider
-EncryptedProvider o-- CompleteTodoProvider
 SyncEngine --> CompleteTodoProvider
 @enduml

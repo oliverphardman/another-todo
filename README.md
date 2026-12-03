@@ -11,11 +11,11 @@ Check out the [live demo](https://itsanothertodo.app/).
 
 ## How it works
 
-You do not need a server. The apps keep your tasks on the device and bring in your Microsoft To Do, Todoist and Google Tasks accounts, as many as you like, into one place. For each you choose whether to receive its tasks and whether to send tasks to it.
+The iOS, Android, macOS and Windows apps do not need a server. They keep your tasks on the device and bring in your Microsoft To Do, Todoist and Google Tasks accounts, as many as you like, into one place. For each you choose whether to receive its tasks and whether to send tasks to it.
 
 An optional **ATD Server** adds:
 
-- **Cloud Store:** your tasks on all your devices, optionally end-to-end encrypted
+- **Cloud Store:** your tasks on all your devices
 - **Cloud Sync:** the server takes over your accounts and keeps them in step, so you sign in to them only once
 - Sharing, attachments, photo themes, live updates and MCP
 

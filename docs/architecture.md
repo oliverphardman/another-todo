@@ -15,7 +15,6 @@ Another To Do does not need a central server. The apps keep tasks on the device,
 | [multi-provider.puml](multi-provider.puml)           | Accounts and the local hub on a device    |
 | [multi-provider-sync.puml](multi-provider-sync.puml) | How an account is mirrored                |
 | [cloud-sync.puml](cloud-sync.puml)                   | Cloud Sync on the ATD Server              |
-| [encryption.puml](encryption.puml)                   | End-to-end encryption                     |
 | [providers.puml](providers.puml)                     | The server's infrastructure providers     |
 | [offline-sync.puml](offline-sync.puml)               | Offline editing and syncing with a server |
 
@@ -29,17 +28,17 @@ Anything that has to happen while no app is open is done by the server, using th
 
 ## Three ways to use it
 
-| Setup           | Where tasks are kept | Who talks to your accounts |
-| --------------- | -------------------- | -------------------------- |
-| No server       | On the device        | Each device                |
-| With Cloud Sync | On the ATD Server    | The ATD Server             |
-| Without it      | On the ATD Server    | Nobody                     |
+| Setup                      | Apps                         | Where tasks are kept | Who talks to your accounts |
+| -------------------------- | ---------------------------- | -------------------- | -------------------------- |
+| No server                  | iOS, Android, macOS, Windows | On the device        | Each device                |
+| ATD Server with Cloud Sync | All, including the web       | On the ATD Server    | The ATD Server             |
+| ATD Server without it      | All, including the web       | On the ATD Server    | Nobody                     |
 
-An app connected to an ATD Server never syncs with another service itself. A server with Cloud Sync off, or with end-to-end encryption on, therefore means no accounts are synced.
+An app connected to an ATD Server never syncs with another service itself. A server with Cloud Sync off therefore means no accounts are synced.
 
 ## Without a server
 
-Choose **Use without a server** at first start. Connecting an ATD Server later uploads everything on the device. The device's copy is not discarded, even if you change your mind about which server, until everything has reached one. Attachments, uploaded photo themes, sharing and live updates need a server.
+In the iOS, Android, macOS and Windows apps, choose **Use without a server** at first start. The web app requires a server. Connecting an ATD Server later uploads everything on the device. The device's copy is not discarded, even if you change your mind about which server, until everything has reached one. Attachments, uploaded photo themes, sharing and live updates need a server.
 
 ## Accounts
 
@@ -58,19 +57,3 @@ A connected ATD Server is the primary store: changes are queued on the device, s
 - A completed repeating task gets its next occurrence during the sync, so it reaches your services without an app. The server counts days in its own time zone (UTC unless `TZ` says otherwise).
 - An account is connected once. If its sign-in expires, an app that can add it signs in to it again.
 - Microsoft accounts must be added from a mobile or desktop app: a sign-in made in a browser cannot be renewed by a server.
-
-## End-to-end encryption
-
-Under **Settings > ATD Server**, one device turns encryption on and receives a 256 bit recovery key. Every other device asks for it. Text is sealed on the device with XChaCha20-Poly1305 before it is sent.
-
-| Encrypted                                                   | Visible to the server                                                   |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Task titles, notes, step titles, list names and group names | Dates, reminders, repeats, completion, importance, order, ids and sizes |
-
-- Cloud Sync, sharing, attached files and MCP are refused, because the server would have to read the tasks. Turn them off or remove them before encrypting.
-- The server refuses new readable text with `423 Locked`. A device without the key keeps its changes queued until the key is entered.
-- Photos used as themes are not encrypted.
-- Database backups made before encryption was turned on still hold readable copies until they expire.
-- A lost recovery key cannot be recovered. A device that still has it can show it again, or turn encryption off.
-- The web app and the desktop apps keep the key in their ordinary storage; iOS and Android use the system's secure storage. Each device keeps its own copy of the tasks readable, so that it works offline.
-- Someone who controls the server can still delete or replay data, and a web app served by them could capture the key. Use an app build you trust.

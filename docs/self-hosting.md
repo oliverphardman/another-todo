@@ -46,8 +46,7 @@ Everything is an environment variable. Set them in your shell, in a `.env` file 
 | Server    | `DATA_DIR`                                                                                  | `/data`                                               | Where the database and photos are stored.                                                                                                                     |
 | Server    | `DATA_PROVIDER`, `MEDIA_PROVIDER`, `AUTH_PROVIDER`, `REALTIME_PROVIDER`, `SECRETS_PROVIDER` | `sqlite`, `disk`, `password`, `websocket`, `key-file` | Which providers the server uses. See below.                                                                                                                   |
 | Web       | `WEB_PORT`                                                                                  | `8080`                                                | Port the web app is published on by Docker Compose; the container listens on `PORT`, 8080.                                                                    |
-| Web       | `ENFORCED_SERVER_URL`                                                                       | none                                                  | Locks the web app to a server. Blank lets people choose one, or use none.                                                                                     |
-| Web       | `MICROSOFT_CLIENT_ID`                                                                       | none                                                  | Your app registration for adding Microsoft To Do accounts in the browser. See [accounts.md](accounts.md).                                                     |
+| Web       | `ENFORCED_SERVER_URL`                                                                       | none                                                  | Locks the web app to a server. Blank lets people choose one.                                                                                                  |
 | Web       | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                                  | none                                                  | Your OAuth client for adding Google Tasks accounts. The secret is visible to the browser. See [accounts.md](accounts.md).                                     |
 | Web       | `WEB_DIR`                                                                                   | `/app/web`                                            | Folder holding the built web app.                                                                                                                             |
 
@@ -100,7 +99,7 @@ Lists are shared with other people by the email address (or username) of their a
 
 ## Clients
 
-- **Web:** served by the `web` container. Unless `ENFORCED_SERVER_URL` is set it asks for a server address, or works without one.
+- **Web:** served by the `web` container. It always needs a server: unless `ENFORCED_SERVER_URL` is set it asks for the address.
 - **iOS, Android, macOS, Windows:** use the builds attached to each GitHub release. At first start the app asks for your server address, or you can use it without one. The address is saved; **Change server** on the sign-in screen forgets it, and also removes the local copy of the previous server's tasks so they are never sent to the new one.
 - **Building a client yourself:** set `EXPO_PUBLIC_ENFORCED_SERVER_URL` at build time to lock the build to your server and skip the prompt.
 
