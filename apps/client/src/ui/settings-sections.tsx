@@ -131,6 +131,9 @@ function AccountEntry({ account }: { account: LinkedAccount }) {
 				checked={account.send}
 				onChange={(on) => account.setDirection("send", on)}
 			/>
+			{account.reconnect === null ? null : (
+				<SettingsButton label={account.reconnect.label} onPress={account.reconnect.run} />
+			)}
 			<SettingsButton
 				label={t("accounts.remove", { name: account.name })}
 				onPress={account.remove}

@@ -2,7 +2,8 @@ import { PROVIDER_KINDS, type ProviderKind } from "@atd/core";
 import { useEffect } from "react";
 import type { AccountStatus } from "../accounts/account-sync";
 import type { MessageKey } from "../i18n/en-us";
-import { useAccountController, type AccountPlace } from "./account-host";
+import type { AccountPlace } from "../accounts/account-linking";
+import { useAccountController, type AccountFailure } from "./account-host";
 import { useConfirm } from "./confirm";
 import { useContainer } from "./container-context";
 import { useObservable } from "./hooks";
@@ -24,7 +25,8 @@ export interface LinkedAccount {
 	readonly send: boolean;
 	readonly setDirection: (key: SyncDirectionKey, on: boolean) => void;
 	readonly remove: () => void;
-	readonly move: { readonly label: string; readonly run: () => void } | null;
+	readonly reconnect: AccountAction | null;
+	readonly move: AccountAction | null;
 }
 
 export interface DeviceAccount extends LinkedAccount {
@@ -56,6 +58,12 @@ export interface AccountSettingsState {
 	readonly failure: string | null;
 }
 
+const FAILURES: Readonly<Record<AccountFailure["outcome"], MessageKey>> = {
+	failed: "accounts.failed",
+	onServer: "accounts.alreadyOnServer",
+	otherAccount: "accounts.otherAccount",
+};
+
 const STATUS_NOTES: Readonly<Record<AccountStatus, MessageKey | null>> = {
 	idle: null,
 	syncing: null,
@@ -73,7 +81,7 @@ export function useAccountSettings(): AccountSettingsState {
 	const linked = useObservable(registry);
 	const statuses = useObservable(accounts);
 	const hosted = useObservable(cloud);
-	const { failed } = useObservable(controller);
+	const { failure } = useObservable(controller);
 	const defaultMinutes = useObservable(settings).sync.intervalMinutes;
 	useEffect(() => {
 		void cloud.refresh();
@@ -85,10 +93,27 @@ export function useAccountSettings(): AccountSettingsState {
 			? name
 			: t("accounts.numbered", { name, number: String(same.indexOf(account) + 1) });
 	};
-	const note = (status: AccountStatus) => {
+	const note = (status: AccountStatus, name: string, canReconnect: boolean) => {
+		if (status === "signInRequired" && !canReconnect) {
+			return t("accounts.signInElsewhere");
+		}
 		const key = STATUS_NOTES[status];
-		return key === null ? null : t(key);
+		return key === null ? null : t(key, { name });
 	};
+	const reconnecting = (
+		status: AccountStatus,
+		name: string,
+		kind: ProviderKind,
+		place: AccountPlace,
+		accountId: string,
+		possible: boolean,
+	): AccountAction | null =>
+		status === "signInRequired" && possible
+			? {
+					label: t("accounts.reconnect", { name }),
+					run: () => controller.begin({ kind, place, accountId }),
+				}
+			: null;
 	const confirmRemoval = async (name: string, remove: () => Promise<unknown>) => {
 		const accepted = await confirm({
 			title: t("accounts.removeTitle", { name }),
@@ -111,23 +136,39 @@ export function useAccountSettings(): AccountSettingsState {
 				kind,
 				label: t(label, { name }),
 				note: available ? null : t("accounts.unavailable", { name }),
-				add: available ? () => controller.begin(kind, place) : null,
+				add: available ? () => controller.begin({ kind, place }) : null,
 			};
 		});
 	const onServer = (kind: ProviderKind) =>
 		accounts.available(kind) && !(kind === "microsoft" && platform === "web");
+	const alsoHosted = (providerId: string | undefined) =>
+		serverSyncs &&
+		providerId !== undefined &&
+		hosted.accounts.some((account) => account.providerId === providerId);
 	return {
 		accounts: linked.map((account) => {
 			const name = nameOf(account, linked);
+			const status = statuses[account.id] ?? "idle";
+			const reconnect = reconnecting(
+				status,
+				name,
+				account.kind,
+				"device",
+				account.id,
+				accounts.available(account.kind),
+			);
 			return {
 				id: account.id,
 				name,
-				note: note(statuses[account.id] ?? "idle"),
+				note:
+					note(status, name, reconnect !== null) ??
+					(alsoHosted(account.providerId) ? t("accounts.alsoOnServer") : null),
+				reconnect,
 				receive: account.receive,
 				send: account.send,
 				setDirection: (key, on) => void registry.change(account.id, { [key]: on }),
 				intervalMinutes: account.intervalMinutes ?? defaultMinutes,
-				syncing: statuses[account.id] === "syncing",
+				syncing: status === "syncing",
 				setInterval: (minutes) => void registry.change(account.id, { intervalMinutes: minutes }),
 				syncNow: () => void accounts.syncNow(account.id),
 				remove: () => void confirmRemoval(name, () => accounts.disconnect(account.id)),
@@ -145,10 +186,19 @@ export function useAccountSettings(): AccountSettingsState {
 			? {
 					accounts: hosted.accounts.map((account) => {
 						const name = t("cloud.name", { name: nameOf(account, hosted.accounts) });
+						const reconnect = reconnecting(
+							account.status,
+							name,
+							account.kind,
+							"server",
+							account.id,
+							onServer(account.kind),
+						);
 						return {
 							id: account.id,
 							name,
-							note: note(account.status),
+							note: note(account.status, name, reconnect !== null),
+							reconnect,
 							receive: account.receive,
 							send: account.send,
 							setDirection: (key, on) => void cloud.change(account.id, { [key]: on }),
@@ -162,7 +212,10 @@ export function useAccountSettings(): AccountSettingsState {
 					syncNow: () => void cloud.syncNow(),
 				}
 			: null,
-		failure: failed === null ? null : t("accounts.failed", { name: t(`provider.${failed}`) }),
+		failure:
+			failure === null
+				? null
+				: t(FAILURES[failure.outcome], { name: t(`provider.${failure.kind}`) }),
 	};
 }
 

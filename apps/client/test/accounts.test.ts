@@ -4,7 +4,9 @@ import {
 	OAuthTokenRefresher,
 	ProviderFactory,
 	TaskContent,
+	type OAuthCredentials,
 	type ProviderCredentials,
+	type SignedIn,
 } from "@atd/core";
 import * as AuthSession from "expo-auth-session";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -14,6 +16,7 @@ import {
 	TodoistAccountAuthorizer,
 	UnavailableAccountAuthorizer,
 } from "../src/accounts/account-authorizer";
+import { AccountLinking } from "../src/accounts/account-linking";
 import { AccountRegistry } from "../src/accounts/account-registry";
 import { AccountSync } from "../src/accounts/account-sync";
 import { DesktopOAuthSignIn } from "../src/accounts/desktop-oauth-sign-in";
@@ -28,6 +31,9 @@ import { MicrosoftOffer } from "../src/accounts/microsoft-offer";
 import { TodoStoreHub } from "../src/accounts/todo-store-hub";
 import { AuthenticationService } from "../src/auth/authentication-service";
 import { TokenRepository } from "../src/auth/token-repository";
+import type { AuthStatus } from "../src/auth/authentication-service";
+import { CloudAccounts } from "../src/cloud/cloud-accounts";
+import { Observable } from "../src/state/observable";
 import { AppSettings } from "../src/state/app-settings";
 import { TodoStore } from "../src/state/todo-store";
 import { MemoryKeyValueStore } from "../src/storage/key-value-store";
@@ -38,6 +44,7 @@ import {
 	FakeProviderServices,
 	microsoftAccessToken,
 } from "./support/fake-accounts";
+import { FakeCloudGateway } from "./support/fake-cloud-gateway";
 import {
 	FakeAuthorizationServer,
 	FixedClock,
@@ -47,6 +54,7 @@ import {
 } from "./support/fakes";
 
 const todoist: ProviderCredentials = { kind: "todoist", token: "t" };
+const signedIn: SignedIn = { providerId: "provider", credentials: todoist };
 const both = { receive: true, send: true };
 
 function setup() {
@@ -90,7 +98,19 @@ function setup() {
 		settings,
 		refresh,
 	});
+	const gateway = new FakeCloudGateway();
+	const cloud = new CloudAccounts(
+		gateway,
+		new Observable<AuthStatus>("signedIn"),
+		ids,
+		async () => undefined,
+		true,
+	);
+	const linking = new AccountLinking({ accounts, registry, cloud, settings });
 	return {
+		gateway,
+		cloud,
+		linking,
 		data,
 		tokens,
 		clock,
@@ -117,8 +137,14 @@ afterEach(() => {
 describe("AccountRegistry", () => {
 	it("keeps accounts in data storage and their credentials with the tokens", async () => {
 		const { registry, data, tokens, settings, ids } = setup();
-		const account = await registry.add(todoist, { receive: true, send: false });
-		expect(account).toEqual({ id: "id-1", kind: "todoist", receive: true, send: false });
+		const account = await registry.add(signedIn, { receive: true, send: false });
+		expect(account).toEqual({
+			id: "id-1",
+			kind: "todoist",
+			providerId: "provider",
+			receive: true,
+			send: false,
+		});
 		expect(await data.get("atd.accounts")).not.toContain('"token"');
 		const again = new AccountRegistry(
 			data,
@@ -133,8 +159,8 @@ describe("AccountRegistry", () => {
 
 	it("changes, re-credentials and removes accounts", async () => {
 		const { registry, data, tokens } = setup();
-		const first = await registry.add(todoist, both);
-		const second = await registry.add(todoist, both);
+		const first = await registry.add(signedIn, both);
+		const second = await registry.add(signedIn, both);
 		await data.set(`atd.links.${first.id}`, "{}");
 		await registry.change(first.id, { send: false });
 		expect(registry.get().map((account) => account.send)).toEqual([false, true]);
@@ -177,7 +203,7 @@ describe("AccountRegistry", () => {
 
 	it("is discarded with the rest of the local data", async () => {
 		const { registry, data, tokens } = setup();
-		const account = await registry.add(todoist, both);
+		const account = await registry.add(signedIn, both);
 		await data.set(`atd.links.${account.id}`, "{}");
 		await LocalData.discard(data, tokens);
 		expect(await data.get("atd.accounts")).toBeNull();
@@ -488,9 +514,9 @@ describe("OAuth sign-in", () => {
 
 describe("AccountSync", () => {
 	it("mirrors every account after catching up with the server", async () => {
-		const { accounts, store, services, refresh, registry } = setup();
-		expect(await accounts.connect("todoist", "token")).toBe(true);
-		expect(await accounts.connect("google")).toBe(true);
+		const { linking, accounts, store, services, refresh, registry } = setup();
+		expect(await linking.link({ kind: "todoist", place: "device" }, "token")).toBe("done");
+		expect(await linking.link({ kind: "google", place: "device" })).toBe("done");
 		store.addTask("Mine");
 		await accounts.syncNow();
 		expect(refresh).toHaveBeenCalled();
@@ -503,9 +529,9 @@ describe("AccountSync", () => {
 	});
 
 	it("skips accounts turned off in both directions, and does nothing offline or without any", async () => {
-		const { accounts, refresh, connectivity, registry } = setup();
+		const { linking, accounts, refresh, connectivity, registry } = setup();
 		await accounts.syncNow();
-		await accounts.connect("todoist", "token");
+		await linking.link({ kind: "todoist", place: "device" }, "token");
 		await registry.change(registry.get()[0]!.id, { receive: false, send: false });
 		await accounts.syncNow();
 		expect(refresh).not.toHaveBeenCalled();
@@ -516,8 +542,8 @@ describe("AccountSync", () => {
 	});
 
 	it("runs once more when asked during a run", async () => {
-		const { accounts, refresh } = setup();
-		await accounts.connect("todoist", "token");
+		const { linking, accounts, refresh } = setup();
+		await linking.link({ kind: "todoist", place: "device" }, "token");
 		const first = accounts.syncNow();
 		const second = accounts.syncNow();
 		expect(second).toBe(first);
@@ -526,9 +552,9 @@ describe("AccountSync", () => {
 	});
 
 	it("reports each account's failure on its own", async () => {
-		const { accounts, services, tokens, registry } = setup();
-		await accounts.connect("todoist", "token");
-		await accounts.connect("google");
+		const { linking, accounts, services, tokens, registry } = setup();
+		await linking.link({ kind: "todoist", place: "device" }, "token");
+		await linking.link({ kind: "google", place: "device" });
 		const [first, second] = registry.get();
 		await tokens.remove(`atd.account.${first!.id}`);
 		services.status = 503;
@@ -541,12 +567,12 @@ describe("AccountSync", () => {
 	});
 
 	it("saves renewed credentials", async () => {
-		const { accounts, oauth, registry } = setup();
+		const { linking, accounts, oauth, registry } = setup();
 		oauth.result = { accessToken: "old", refreshToken: "r", expiresAt: 0 };
-		await accounts.connect("google");
 		const refresher = vi
 			.spyOn(OAuthTokenRefresher.prototype, "refresh")
 			.mockResolvedValue({ accessToken: "new", refreshToken: null, expiresAt: 9e12 });
+		await linking.link({ kind: "google", place: "device" });
 		await accounts.syncNow();
 		expect(refresher).toHaveBeenCalled();
 		expect(await registry.credentials(registry.get()[0]!.id)).toMatchObject({
@@ -554,19 +580,54 @@ describe("AccountSync", () => {
 		});
 	});
 
+	it("saves credentials renewed while syncing", async () => {
+		const { linking, accounts, oauth, registry } = setup();
+		oauth.result = { accessToken: "old", refreshToken: "r", expiresAt: 9e12 };
+		await linking.link({ kind: "google", place: "device" });
+		const { id } = registry.get()[0]!;
+		const stored = (await registry.credentials(id)) as OAuthCredentials;
+		await registry.saveCredentials(id, {
+			...stored,
+			tokens: { ...stored.tokens, expiresAt: 0 },
+		});
+		vi.spyOn(OAuthTokenRefresher.prototype, "refresh").mockResolvedValue({
+			accessToken: "newer",
+			refreshToken: null,
+			expiresAt: 9e12,
+		});
+		await accounts.syncNow();
+		expect(await registry.credentials(id)).toMatchObject({ tokens: { accessToken: "newer" } });
+	});
+
+	it("reconnects only an account it holds, learning which one it is if it never knew", async () => {
+		const { accounts, registry, tokens, data } = setup();
+		await data.set(
+			"atd.accounts",
+			JSON.stringify([{ id: "early", kind: "todoist", receive: true, send: true }]),
+		);
+		await registry.load();
+		await registry.add(signedIn, both);
+		expect(await accounts.reconnect("gone", signedIn)).toBe(false);
+		expect(await accounts.reconnect("early", { ...signedIn, providerId: "learned" })).toBe(true);
+		expect(registry.get().map((account) => account.providerId)).toEqual(["learned", "provider"]);
+		expect(await tokens.get("atd.account.early")).not.toBeNull();
+		await accounts.syncNow();
+		expect(registry.get()[0]!.providerId).not.toBe("learned");
+	});
+
 	it("does not add what could not be authorized", async () => {
-		const { accounts, oauth, registry, services } = setup();
+		const { linking, accounts, oauth, registry, services } = setup();
 		oauth.result = null;
-		expect(await accounts.connect("google")).toBe(false);
+		expect(await linking.link({ kind: "google", place: "device" })).toBe("failed");
 		services.status = 500;
-		expect(await accounts.connect("todoist", "token")).toBe(false);
+		expect(await linking.link({ kind: "todoist", place: "device" }, "token")).toBe("failed");
 		expect(registry.get()).toEqual([]);
 		expect(accounts.available("google")).toBe(true);
 	});
 
 	it("forgets an account's links when it is disconnected", async () => {
-		const { accounts, registry, data } = setup();
-		await accounts.connect("todoist", "token");
+		const { linking, accounts, registry, data } = setup();
+		await linking.link({ kind: "todoist", place: "device" }, "token");
 		const { id } = registry.get()[0]!;
 		await accounts.syncNow();
 		expect(await data.get(`atd.links.${id}`)).not.toBeNull();
@@ -577,9 +638,9 @@ describe("AccountSync", () => {
 
 	it("gives each account its own schedule, and drops it with the account", async () => {
 		vi.useFakeTimers();
-		const { accounts, refresh, registry } = setup();
-		await accounts.connect("todoist", "token");
-		await accounts.connect("google");
+		const { linking, accounts, refresh, registry } = setup();
+		await linking.link({ kind: "todoist", place: "device" }, "token");
+		await linking.link({ kind: "google", place: "device" });
 		const [first, second] = registry.get();
 		await registry.change(first!.id, { intervalMinutes: 10 });
 		accounts.start();
@@ -599,9 +660,9 @@ describe("AccountSync", () => {
 	});
 
 	it("syncs only the account asked for, and skips one removed while waiting", async () => {
-		const { accounts, services, registry } = setup();
-		await accounts.connect("todoist", "token");
-		await accounts.connect("google");
+		const { linking, accounts, services, registry } = setup();
+		await linking.link({ kind: "todoist", place: "device" }, "token");
+		await linking.link({ kind: "google", place: "device" });
 		const [todoist, google] = registry.get();
 		services.requests.length = 0;
 		await accounts.syncNow(google!.id);
@@ -614,8 +675,8 @@ describe("AccountSync", () => {
 	});
 
 	it("marks an account as syncing as soon as it is queued", async () => {
-		const { accounts, registry } = setup();
-		await accounts.connect("todoist", "token");
+		const { linking, accounts, registry } = setup();
+		await linking.link({ kind: "todoist", place: "device" }, "token");
 		const { id } = registry.get()[0]!;
 		const running = accounts.syncNow(id);
 		expect(accounts.get()[id]).toBe("syncing");
@@ -625,9 +686,9 @@ describe("AccountSync", () => {
 
 	it("syncs on a schedule, on changes and on reconnecting until stopped", async () => {
 		vi.useFakeTimers();
-		const { accounts, settings, refresh, connectivity } = setup();
+		const { linking, accounts, settings, refresh, connectivity } = setup();
 		accounts.start();
-		await accounts.connect("todoist", "token");
+		await linking.link({ kind: "todoist", place: "device" }, "token");
 		await vi.advanceTimersByTimeAsync(0);
 		const runs = () => refresh.mock.calls.length;
 		let seen = runs();
@@ -656,7 +717,7 @@ describe("offering Microsoft To Do", () => {
 		const server = new FakeAuthorizationServer();
 		server.authorizeResult = { accessToken: token, refreshToken: "r", expiresAt: 9e12 };
 		const auth = new AuthenticationService(server, new TokenRepository(parts.tokens), parts.clock);
-		const offer = new MicrosoftOffer(auth, parts.registry, parts.accounts, parts.data);
+		const offer = new MicrosoftOffer(auth, parts.registry, parts.linking, parts.data);
 		return { ...parts, auth, offer };
 	}
 
@@ -696,7 +757,7 @@ describe("offering Microsoft To Do", () => {
 		await other.auth.signIn();
 		other.offer.watch();
 		const connected = offering();
-		await connected.accounts.connect("microsoft");
+		await connected.linking.link({ kind: "microsoft", place: "device" });
 		await connected.auth.signIn();
 		connected.offer.watch();
 		await new Promise((resolve) => setTimeout(resolve));

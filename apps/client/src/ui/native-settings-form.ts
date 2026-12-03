@@ -210,6 +210,9 @@ export class NativeSettingsForm {
 						account.send,
 						(on) => account.setDirection("send", on),
 					),
+					...(account.reconnect === null
+						? []
+						: [action(`${key}.reconnect`, account.reconnect.label, account.reconnect.run)]),
 					action(`${key}.remove`, t("accounts.remove", { name: account.name }), account.remove),
 				];
 			});
@@ -243,7 +246,8 @@ export class NativeSettingsForm {
 					detail: account.note,
 					receiveLabel: t("accounts.receive", { name: account.name }),
 					sendLabel: t("accounts.send", { name: account.name }),
-					moveLabel: account.move === null ? null : account.move.label,
+					reconnectLabel: account.reconnect?.label ?? null,
+					moveLabel: account.move?.label ?? null,
 					receive: account.receive,
 					send: account.send,
 					intervalMinutes: account.intervalMinutes,
@@ -289,6 +293,8 @@ export class NativeSettingsForm {
 			account.remove();
 		} else if (action === "sync") {
 			account.syncNow();
+		} else if (action === "reconnect") {
+			account.reconnect?.run();
 		} else if (action === "move") {
 			account.move?.run();
 		} else if (action === "receive" || action === "send") {

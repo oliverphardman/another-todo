@@ -81,7 +81,7 @@ describe("accounts kept by the server", () => {
 		];
 		const settings = await openSettings();
 		await vi.waitFor(() => settings.getByLabelText("Remove Google Tasks (2) on the server"));
-		settings.getByText("Sign-in has expired. Remove this account and add it again.");
+		settings.getByText("Sign-in has expired. Sign in again to keep syncing.");
 		settings.getByText("The last sync did not finish. It will be tried again.");
 		await press(
 			settings.getByLabelText("Send tasks and updates to Google Tasks (1) on the server"),

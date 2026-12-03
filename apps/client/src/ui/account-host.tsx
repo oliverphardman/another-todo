@@ -1,58 +1,44 @@
 import type { ProviderKind } from "@atd/core";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { View } from "react-native";
-import type { AccountSync } from "../accounts/account-sync";
-import type { CloudAccounts } from "../cloud/cloud-accounts";
-import type { AppSettings } from "../state/app-settings";
+import type { AccountLinking, LinkOutcome, LinkRequest } from "../accounts/account-linking";
 import { Observable } from "../state/observable";
 import { useContainer } from "./container-context";
 import { useObservable } from "./hooks";
 import { useI18n } from "../i18n/i18n-context";
 import { PromptDialog } from "./prompt-dialog";
 
-export type AccountPlace = "device" | "server";
+export interface AccountFailure {
+	readonly kind: ProviderKind;
+	readonly outcome: Exclude<LinkOutcome, "done">;
+}
 
 export interface AccountPrompt {
-	readonly asking: AccountPlace | null;
-	readonly failed: ProviderKind | null;
+	readonly asking: LinkRequest | null;
+	readonly failure: AccountFailure | null;
 }
 
-export interface AccountDestinations {
-	readonly accounts: Pick<AccountSync, "connect" | "authorize">;
-	readonly cloud: Pick<CloudAccounts, "connect">;
-	readonly settings: Pick<AppSettings, "get">;
-}
-
-const IDLE: AccountPrompt = { asking: null, failed: null };
+const IDLE: AccountPrompt = { asking: null, failure: null };
 
 export class AccountController extends Observable<AccountPrompt> {
-	constructor(private readonly destinations: AccountDestinations) {
+	constructor(private readonly linking: Pick<AccountLinking, "link">) {
 		super(IDLE);
 	}
 
-	begin(kind: ProviderKind, place: AccountPlace = "device"): void {
-		if (kind === "todoist") {
-			this.set({ asking: place, failed: null });
+	begin(request: LinkRequest): void {
+		if (request.kind === "todoist") {
+			this.set({ asking: request, failure: null });
 			return;
 		}
-		void this.finish(kind, place);
+		void this.finish(request);
 	}
 
-	async finish(kind: ProviderKind, place: AccountPlace, secret?: string): Promise<void> {
+	async finish(request: LinkRequest, secret?: string): Promise<void> {
 		this.set(IDLE);
-		const { accounts, cloud, settings } = this.destinations;
-		if (place === "device") {
-			if (!(await accounts.connect(kind, secret))) {
-				this.set({ ...this.get(), failed: kind });
-			}
-			return;
+		const outcome = await this.linking.link(request, secret);
+		if (outcome !== "done") {
+			this.set({ ...this.get(), failure: { kind: request.kind, outcome } });
 		}
-		const credentials = await accounts.authorize(kind, secret);
-		if (credentials === null) {
-			this.set({ ...this.get(), failed: kind });
-			return;
-		}
-		await cloud.connect(credentials, settings.get().sync);
 	}
 
 	cancel(): void {
@@ -67,11 +53,8 @@ export function useAccountController(): AccountController {
 }
 
 export function AccountHost({ children }: { children: ReactNode }) {
-	const { accounts, cloud, settings } = useContainer();
-	const controller = useMemo(
-		() => new AccountController({ accounts, cloud, settings }),
-		[accounts, cloud, settings],
-	);
+	const { linking } = useContainer();
+	const controller = useMemo(() => new AccountController(linking), [linking]);
 	const { asking } = useObservable(controller);
 	const { t } = useI18n();
 	return (
@@ -86,7 +69,7 @@ export function AccountHost({ children }: { children: ReactNode }) {
 						confirmLabel={t("accounts.tokenConnect")}
 						cancelLabel={t("accounts.cancel")}
 						secure
-						onSubmit={(token) => void controller.finish("todoist", asking, token)}
+						onSubmit={(token) => void controller.finish(asking, token)}
 						onClose={() => controller.cancel()}
 					/>
 				)}

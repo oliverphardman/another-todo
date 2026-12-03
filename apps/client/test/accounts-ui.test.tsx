@@ -91,6 +91,8 @@ describe("accounts in settings", () => {
 		const app = await start();
 		const settings = await openSettings();
 		await addAccount(settings, "Google Tasks");
+		await vi.waitFor(() => expect(app.container.registry.get()).toHaveLength(1));
+		app.services.googleUser = "second";
 		await addAccount(settings, "Google Tasks");
 		await vi.waitFor(() => expect(settings.getByLabelText("Google Tasks (2)")).toBeTruthy());
 		const send = () => settings.getByLabelText("Send tasks and updates to Google Tasks (1)");
@@ -111,6 +113,8 @@ describe("accounts in settings", () => {
 		const app = await start();
 		const settings = await openSettings();
 		await addAccount(settings, "Google Tasks");
+		await vi.waitFor(() => expect(app.container.registry.get()).toHaveLength(1));
+		app.services.googleUser = "second";
 		await addAccount(settings, "Google Tasks");
 		await vi.waitFor(() => expect(app.container.registry.get()).toHaveLength(2));
 		const field = () => settings.getByLabelText("Minutes between syncs") as HTMLInputElement;
@@ -190,8 +194,46 @@ describe("accounts in settings", () => {
 		app.services.status = 401;
 		await act(() => app.container.accounts.syncNow());
 		await vi.waitFor(() =>
-			settings.getByText("Sign-in has expired. Remove this account and add it again."),
+			settings.getByText("Sign-in has expired. Sign in again to keep syncing."),
 		);
+	});
+
+	it("signs an expired account in again, keeping its place and settings", async () => {
+		const app = await start();
+		const settings = await openSettings();
+		await addAccount(settings, "Google Tasks");
+		await vi.waitFor(() => expect(app.container.registry.get()).toHaveLength(1));
+		const [before] = app.container.registry.get();
+		app.services.status = 401;
+		await act(() => app.container.accounts.syncNow());
+		const again = () => settings.getByLabelText("Sign in to Google Tasks again");
+		await vi.waitFor(again);
+		app.services.status = 200;
+		app.services.googleUser = "someone else";
+		await press(again());
+		await vi.waitFor(() =>
+			settings.getByText(
+				"That is a different Google Tasks account. Sign in to the one you are reconnecting.",
+			),
+		);
+		app.services.googleUser = "primary";
+		await press(again());
+		await vi.waitFor(() =>
+			expect(settings.queryByLabelText("Sign in to Google Tasks again")).toBeNull(),
+		);
+		expect(app.container.registry.get()).toEqual([before]);
+	});
+
+	it("keeps one connection when the same account is added twice", async () => {
+		const app = await start();
+		const settings = await openSettings();
+		await addAccount(settings, "Google Tasks");
+		await vi.waitFor(() => expect(app.container.registry.get()).toHaveLength(1));
+		app.oauth.requests.length = 0;
+		await addAccount(settings, "Google Tasks");
+		await vi.waitFor(() => expect(app.oauth.requests).toHaveLength(1));
+		await act(() => app.container.accounts.syncNow());
+		expect(app.container.registry.get()).toHaveLength(1);
 	});
 
 	it("explains which accounts cannot be added here", async () => {

@@ -14,6 +14,7 @@ import {
 } from "./accounts/account-authorizer";
 import { AccountKeys } from "./accounts/account-keys";
 import { AccountRegistry } from "./accounts/account-registry";
+import { AccountLinking } from "./accounts/account-linking";
 import { AccountSync } from "./accounts/account-sync";
 import { ExpoOAuthSignIn } from "./accounts/expo-oauth-sign-in";
 import { LEGACY_ACCOUNT_ID, LegacyMicrosoftAccount } from "./accounts/legacy-microsoft-account";
@@ -106,6 +107,7 @@ export interface Container {
 	readonly encryption: EncryptionService;
 	readonly accounts: AccountSync;
 	readonly microsoftOffer: MicrosoftOffer;
+	readonly linking: AccountLinking;
 	readonly motion: Motion;
 	readonly realtime: RealtimeClient;
 }
@@ -276,8 +278,18 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		settings,
 		refresh: () => sync.syncNow(),
 	});
+	const cloud = new CloudAccounts(
+		overrides.cloudGateway ??
+			new HttpCloudAccountGateway(new AuthorizedHttp(config.apiUrl, auth, overrides.fetcher)),
+		auth,
+		ids,
+		() => sync.syncNow(),
+		config.cloudSync,
+	);
+	const linking = new AccountLinking({ accounts, registry, cloud, settings });
 	return {
 		platform: overrides.platform,
+		linking,
 		settings,
 		config,
 		server,
@@ -287,15 +299,8 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 		registry,
 		accounts,
 		encryption,
-		cloud: new CloudAccounts(
-			overrides.cloudGateway ??
-				new HttpCloudAccountGateway(new AuthorizedHttp(config.apiUrl, auth, overrides.fetcher)),
-			auth,
-			ids,
-			() => sync.syncNow(),
-			config.cloudSync,
-		),
-		microsoftOffer: new MicrosoftOffer(auth, registry, accounts, dataStore),
+		cloud,
+		microsoftOffer: new MicrosoftOffer(auth, registry, linking, dataStore),
 		sync,
 		photos,
 		presetPhotos: config.presetThemes ? PRESET_PHOTOS : [],

@@ -160,7 +160,7 @@ describe("the macOS settings window", () => {
 
 	it("ignores read only and unknown rows", async () => {
 		const app = await start();
-		const connect = vi.spyOn(app.container.accounts, "connect");
+		const connect = vi.spyOn(app.container.linking, "link");
 		await native.change("serverUrl", "https://elsewhere.test");
 		await native.change("nothing", "true");
 		await native.nothing();
@@ -191,6 +191,7 @@ describe("the macOS settings window", () => {
 		expect(listed()).toMatchObject({
 			receiveLabel: "Receive tasks and updates from Microsoft To Do",
 			sendLabel: "Send tasks and updates to Microsoft To Do",
+			reconnectLabel: null,
 			moveLabel: null,
 			receive: true,
 			send: true,
@@ -229,9 +230,9 @@ describe("the macOS settings window", () => {
 			),
 		);
 		app.oauth.result = { accessToken: "a", refreshToken: null, expiresAt: 4_000_000_000_000 };
-		app.services.status = 503;
 		await native.change("accounts.add.microsoft", "");
 		await vi.waitFor(() => expect(app.container.registry.get()).toHaveLength(1));
+		app.services.status = 503;
 		await act(async () => app.connectivity.setOnline(true));
 		await act(() => app.container.accounts.syncNow());
 		await vi.waitFor(() =>

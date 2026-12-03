@@ -35,12 +35,11 @@ export class FakeCloudGateway implements CloudAccountGateway {
 		direction: SyncDirection,
 	): Promise<void> {
 		this.guard(`connect:${id}`);
-		this.accounts.push(
-			FakeCloudGateway.account(id, credentials.kind, {
-				receive: direction.receive,
-				send: direction.send,
-			}),
-		);
+		const connected = FakeCloudGateway.account(id, credentials.kind, {
+			receive: direction.receive,
+			send: direction.send,
+		});
+		this.accounts = [...this.accounts.filter((account) => account.id !== id), connected];
 	}
 
 	async change(id: string, direction: Partial<SyncDirection>): Promise<void> {

@@ -343,7 +343,15 @@ export const EN_US = {
 	"accounts.unavailable":
 		"{name} cannot be added here. Try a desktop or mobile app, or set up a client ID.",
 	"accounts.syncFailed": "The last sync did not finish. It will be tried again.",
-	"accounts.signInAgain": "Sign-in has expired. Remove this account and add it again.",
+	"accounts.signInAgain": "Sign-in has expired. Sign in again to keep syncing.",
+	"accounts.signInElsewhere":
+		"Sign-in has expired. Sign in to it again from an app that can add it.",
+	"accounts.reconnect": "Sign in to {name} again",
+	"accounts.alreadyOnServer":
+		"The server already syncs this {name} account, so this device does not need to sign in to it.",
+	"accounts.otherAccount":
+		"That is a different {name} account. Sign in to the one you are reconnecting.",
+	"accounts.alsoOnServer": "The server also syncs this account, so this device does not need it.",
 	"accounts.tokenHelp":
 		"Paste your API token from Todoist. You can find it in Settings, Integrations, Developer.",
 	"accounts.tokenLabel": "API token",

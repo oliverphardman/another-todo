@@ -116,7 +116,7 @@ describe("createContainer", () => {
 		);
 		await container.registry.load();
 		await container.accounts.syncNow();
-		await container.accounts.connect("todoist", "token");
+		await container.linking.link({ kind: "todoist", place: "device" }, "token");
 		await container.accounts.syncNow();
 		expect(await dataStore.get("atd.links.microsoft")).toContain("providerId");
 		expect(services.requests.some((call) => call.includes("graph.microsoft.com"))).toBe(true);

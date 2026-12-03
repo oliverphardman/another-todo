@@ -1,11 +1,15 @@
 import {
-	type SyncDirection,
 	AuthRequiredError,
+	MirrorFailures,
 	ProviderMirror,
+	ProviderSignIn,
+	type MirrorFailure,
 	type MirrorHub,
 	type ProviderCredentials,
 	type ProviderFactory,
 	type ProviderKind,
+	type SignedIn,
+	type SyncDirection,
 } from "@atd/core";
 import type { AppSettings } from "../state/app-settings";
 import type { Connectivity } from "../state/connectivity";
@@ -19,7 +23,7 @@ export interface CloudDestination {
 	connect(credentials: ProviderCredentials, direction: SyncDirection, id: string): Promise<boolean>;
 }
 
-export type AccountStatus = "idle" | "syncing" | "failed" | "signInRequired";
+export type AccountStatus = "idle" | "syncing" | MirrorFailure;
 
 export type AccountStatuses = Readonly<Record<string, AccountStatus>>;
 
@@ -92,22 +96,36 @@ export class AccountSync extends Observable<AccountStatuses> {
 		}
 	}
 
-	async authorize(kind: ProviderKind, secret?: string): Promise<ProviderCredentials | null> {
+	async signIn(kind: ProviderKind, secret?: string): Promise<SignedIn | null> {
+		const { authorizers, factory } = this.dependencies;
 		try {
-			return await this.dependencies.authorizers.for(kind).authorize(secret);
+			const credentials = await authorizers.for(kind).authorize(secret);
+			return credentials === null ? null : await ProviderSignIn.verify(factory, credentials);
 		} catch {
 			return null;
 		}
 	}
 
-	async connect(kind: ProviderKind, secret?: string): Promise<boolean> {
+	async link(signedIn: SignedIn): Promise<void> {
 		const { registry, settings } = this.dependencies;
-		const credentials = await this.authorize(kind, secret);
-		if (credentials === null) {
+		const existing = registry.holding(signedIn.providerId);
+		if (existing === undefined) {
+			const { receive, send } = settings.get().sync;
+			await registry.add(signedIn, { receive, send });
+		} else {
+			await this.renew(existing.id, signedIn);
+		}
+	}
+
+	async reconnect(accountId: string, signedIn: SignedIn): Promise<boolean> {
+		const account = this.dependencies.registry.get().find(({ id }) => id === accountId);
+		if (
+			account === undefined ||
+			(account.providerId ?? signedIn.providerId) !== signedIn.providerId
+		) {
 			return false;
 		}
-		const { receive, send } = settings.get().sync;
-		await registry.add(credentials, { receive, send });
+		await this.renew(accountId, signedIn);
 		return true;
 	}
 
@@ -152,6 +170,14 @@ export class AccountSync extends Observable<AccountStatuses> {
 		return this.running ?? Promise.resolve();
 	}
 
+	private async renew(accountId: string, { credentials, providerId }: SignedIn): Promise<void> {
+		const { registry } = this.dependencies;
+		await registry.saveCredentials(accountId, credentials);
+		await registry.identify(accountId, providerId);
+		this.mirrors.delete(accountId);
+		void this.syncNow(accountId);
+	}
+
 	private async drain(): Promise<void> {
 		const { registry, refresh } = this.dependencies;
 		while (this.queued.size > 0) {
@@ -164,10 +190,10 @@ export class AccountSync extends Observable<AccountStatuses> {
 					continue;
 				}
 				try {
-					await (await this.mirror(account)).run(account);
+					await registry.identify(id, await (await this.mirror(account)).run(account));
 					this.mark(id, "idle");
 				} catch (error) {
-					this.mark(id, error instanceof AuthRequiredError ? "signInRequired" : "failed");
+					this.mark(id, MirrorFailures.of(error));
 				}
 			}
 		}

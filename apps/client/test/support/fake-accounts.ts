@@ -20,6 +20,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 export class FakeProviderServices {
 	requests: string[] = [];
 	status = 200;
+	googleUser = "primary";
 	private gate: Promise<void> | null = null;
 
 	hold(gate: Promise<void>): void {
@@ -47,7 +48,7 @@ export class FakeProviderServices {
 				? json({ results: [{ id: "inbox", name: "Inbox", inbox_project: true }] })
 				: json({ results: [], items: [] });
 		}
-		return json({ id: "primary", items: [] });
+		return json({ id: this.googleUser, items: [] });
 	};
 }
 
