@@ -294,9 +294,17 @@ export function McpSection() {
 	if (state === null) {
 		return null;
 	}
-	const { enabled, setEnabled, connection, failure } = state;
+	const { serverAddress, enabled, setEnabled, connection, failure } = state;
 	return (
 		<SettingsSection title={t("settings.mcp")}>
+			{serverAddress === null ? null : (
+				<>
+					<AppText size={14} weight="600" style={{ marginBottom: 6 }}>
+						{t("mcp.useServer")}
+					</AppText>
+					<ReadOnlyField label={t("mcp.serverAddress")} value={serverAddress} />
+				</>
+			)}
 			<Note text={t("mcp.intro")} />
 			<Checkbox label={t("mcp.enable")} checked={enabled} onChange={setEnabled} />
 			{connection === null ? null : (

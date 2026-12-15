@@ -387,7 +387,7 @@ export class NativeSettingsForm {
 			return [];
 		}
 		const { t } = i18n;
-		const { enabled, setEnabled, connection, failure } = mcp;
+		const { serverAddress, enabled, setEnabled, connection, failure } = mcp;
 		const text = (key: string, label: string, value: string): Field => ({
 			row: { kind: "text", key, label, value },
 		});
@@ -396,6 +396,12 @@ export class NativeSettingsForm {
 				key: "mcp",
 				title: t("settings.mcp"),
 				fields: [
+					...(serverAddress === null
+						? []
+						: [
+								NativeSettingsForm.note("mcp.useServer", t("mcp.useServer")),
+								text("mcp.serverAddress", t("mcp.serverAddress"), serverAddress),
+							]),
 					NativeSettingsForm.note("mcp.intro", t("mcp.intro")),
 					NativeSettingsForm.toggle("mcp.enable", t("mcp.enable"), enabled, setEnabled),
 					...(connection === null

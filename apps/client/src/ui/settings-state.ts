@@ -267,6 +267,7 @@ export function useAccountAction(): AccountAction | null {
 }
 
 export interface McpSettingsState {
+	readonly serverAddress: string | null;
 	readonly enabled: boolean;
 	readonly setEnabled: (enabled: boolean) => void;
 	readonly connection: {
@@ -278,13 +279,14 @@ export interface McpSettingsState {
 }
 
 export function useMcpSettings(): McpSettingsState | null {
-	const { localMcp } = useContainer();
+	const { config, localMcp } = useContainer();
 	const { t } = useI18n();
 	const { enabled, status, token } = useObservable(localMcp);
 	if (!localMcp.available) {
 		return null;
 	}
 	return {
+		serverAddress: config.hosted ? `${config.apiUrl}/mcp` : null,
 		enabled,
 		setEnabled: (next) => void localMcp.setEnabled(next),
 		connection:

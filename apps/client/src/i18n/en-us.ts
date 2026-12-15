@@ -391,6 +391,9 @@ export const EN_US = {
 	"settings.mcp": "AI tools (MCP)",
 	"mcp.intro":
 		"AI tools on this computer can read and change your tasks while this app is open. Only give the token to tools you trust.",
+	"mcp.useServer":
+		"Strongly recommended: connect your AI tools to your ATD Server's MCP server instead. It keeps working when this app is closed.",
+	"mcp.serverAddress": "Server MCP address",
 	"mcp.enable": "Allow AI tools to connect",
 	"mcp.address": "Address",
 	"mcp.token": "Token",

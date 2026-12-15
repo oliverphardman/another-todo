@@ -4,7 +4,7 @@ Another To Do speaks the [Model Context Protocol](https://modelcontextprotocol.i
 
 ## The macOS and Windows apps
 
-The desktop apps can serve MCP themselves, with or without an ATD Server.
+The desktop apps can serve MCP themselves, with or without an ATD Server. If you are connected to one, we strongly recommend using [its MCP server](#the-atd-server) instead: it keeps working when the app is closed. Settings shows its address.
 
 1. Open Settings and turn on **Allow AI tools to connect** under **AI tools (MCP)**.
 2. Give your tool the address and token shown there. It must support MCP over HTTP with a custom header. In Claude Code:

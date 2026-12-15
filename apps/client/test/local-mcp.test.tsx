@@ -272,6 +272,10 @@ describe("local MCP settings", () => {
 		await press(screen.getByLabelText("Settings", { selector: "[role=button]" }));
 		const settings = within(screen.getByRole("dialog", { name: "Settings" }));
 		expect(settings.queryByLabelText("Token")).toBeNull();
+		expect(settings.getByText(/Strongly recommended/)).toBeTruthy();
+		expect((settings.getByLabelText("Server MCP address") as HTMLInputElement).value).toBe(
+			"https://api.test/mcp",
+		);
 		await press(settings.getByLabelText("Allow AI tools to connect"));
 		expect((settings.getByLabelText("Address") as HTMLInputElement).value).toBe(MCP_URL);
 		const token = () => (settings.getByLabelText("Token") as HTMLInputElement).value;
@@ -286,7 +290,24 @@ describe("local MCP settings", () => {
 		app.stop();
 	});
 
-	it("is part of the macOS settings window", async () => {
+	it("does not recommend a server when none is connected", async () => {
+		const app = await renderApp({
+			platform: "windows",
+			mcpListener: new FakeMcpListener(),
+			saved: SAVED,
+			config: { hosted: false },
+		});
+		await press(screen.getByLabelText("Settings", { selector: "[role=button]" }));
+		const settings = within(screen.getByRole("dialog", { name: "Settings" }));
+		expect(settings.getByLabelText("Allow AI tools to connect")).toBeTruthy();
+		expect(settings.queryByLabelText("Server MCP address")).toBeNull();
+		app.stop();
+	});
+
+	it.each([
+		{ hosted: true, addresses: ["https://api.test/mcp"] },
+		{ hosted: false, addresses: [] },
+	])("is part of the macOS settings window (server: $hosted)", async ({ hosted, addresses }) => {
 		const platform = Platform.OS;
 		const bridge = NativeSettings.bridge;
 		Platform.OS = "macos";
@@ -298,10 +319,20 @@ describe("local MCP settings", () => {
 			nextChange: () => new Promise((resolve) => (change = resolve)),
 		};
 		const listener = new FakeMcpListener();
-		const app = await renderApp({ platform: "macos", mcpListener: listener, saved: SAVED });
+		const app = await renderApp({
+			platform: "macos",
+			mcpListener: listener,
+			saved: SAVED,
+			config: { hosted },
+		});
 		await act(() => app.container.localMcp.start());
 		const rows = () => models.at(-1)!.sections.find(({ key }) => key === "mcp")!.rows;
 		const apply = (key: string, value = "") => act(async () => change({ key, value }));
+		expect(
+			rows()
+				.filter(({ key }) => key === "mcp.serverAddress")
+				.map(({ value }) => value),
+		).toEqual(addresses);
 		await apply("mcp.enable", "true");
 		await vi.waitFor(() =>
 			expect(rows()).toContainEqual(
