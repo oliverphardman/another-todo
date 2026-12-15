@@ -1,16 +1,7 @@
-export class DomainError extends Error {
-	constructor(message: string) {
-		super(message);
-		this.name = new.target.name;
-	}
-}
+import { DomainError } from "@atd/core";
 
-export class ValidationError extends DomainError {}
-
-export class NotFoundError extends DomainError {}
+export { DomainError, ForbiddenError, NotFoundError, ValidationError } from "@atd/core";
 
 export class UnauthorizedError extends DomainError {}
-
-export class ForbiddenError extends DomainError {}
 
 export class UnavailableError extends DomainError {}

@@ -1,4 +1,5 @@
 import {
+	EntityId,
 	AuthRequiredError,
 	CredentialsReader,
 	ProviderSignIn,
@@ -12,7 +13,6 @@ import {
 } from "@atd/core";
 import { ConnectedAccount, type AccountDirection } from "../domain/connected-account";
 import type { ConnectedAccountRepository } from "../domain/connected-account-repository";
-import { EntityId } from "../domain/entity-id";
 import { NotFoundError, UnavailableError, ValidationError } from "../domain/errors";
 import type { SyncStateRepository } from "../domain/sync-state-repository";
 import type { AccountAuthorization, AuthorizationGrant } from "./account-authorization";

@@ -1,5 +1,6 @@
+import packageJson from "../package.json";
 import type { ProviderSource } from "@atd/core";
-import { GLOBAL_FETCHER, SystemClock, ProviderFactory } from "@atd/core";
+import { McpServer, GLOBAL_FETCHER, SystemClock, ProviderFactory } from "@atd/core";
 import express, { type Express, type RequestHandler } from "express";
 import * as OpenApiValidator from "express-openapi-validator";
 import type { OpenAPIV3 } from "express-openapi-validator/dist/framework/types";
@@ -51,8 +52,7 @@ import { TaskController } from "./http/task-controller";
 import { TaskPresenter } from "./http/task-presenter";
 import { UnavailableController } from "./http/unavailable-controller";
 import { McpController } from "./mcp/mcp-controller";
-import { McpServer } from "./mcp/mcp-server";
-import { createTools } from "./mcp/tools";
+import { ServiceTaskBackend } from "./mcp/service-task-backend";
 
 export interface ApiConfig {
 	readonly publicUrl: string;
@@ -156,7 +156,10 @@ export function createApp(
 	);
 	app.use(
 		"/mcp",
-		new McpController(new McpServer(createTools(services.tasks, services.lists))).router(),
+		new McpController(
+			new McpServer(packageJson.version),
+			(ownerId) => new ServiceTaskBackend(ownerId, services.tasks, services.lists),
+		).router(),
 	);
 	app.use(express.json());
 	app.use(

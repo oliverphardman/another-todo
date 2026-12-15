@@ -1,5 +1,4 @@
-import type { Clock, IdGenerator } from "@atd/core";
-import { EntityId } from "../domain/entity-id";
+import { EntityId, type Clock, type IdGenerator } from "@atd/core";
 import { NotFoundError, ValidationError } from "../domain/errors";
 import { Group } from "../domain/group";
 import type { GroupRepository } from "../domain/group-repository";

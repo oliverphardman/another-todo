@@ -1,6 +1,6 @@
-import packageJson from "../../package.json";
-import { DomainError } from "../domain/errors";
-import type { McpTool, ToolArguments } from "./tools";
+import { DomainError } from "../errors";
+import type { TaskBackend } from "./task-backend";
+import { createTools, type McpTool, type ToolArguments } from "./tools";
 
 const PARSE_ERROR = -32700;
 const INVALID_REQUEST = -32600;
@@ -29,11 +29,14 @@ class RpcError extends Error {
 export class McpServer {
 	private readonly tools: ReadonlyMap<string, McpTool>;
 
-	constructor(tools: readonly McpTool[]) {
+	constructor(
+		private readonly version: string,
+		tools: readonly McpTool[] = createTools(),
+	) {
 		this.tools = new Map(tools.map((tool) => [tool.name, tool]));
 	}
 
-	async process(ownerId: string, text: string): Promise<McpResponse | null> {
+	async process(backend: TaskBackend, text: string): Promise<McpResponse | null> {
 		let request: RpcRequest;
 		try {
 			request = McpServer.parse(text);
@@ -41,7 +44,7 @@ export class McpServer {
 			return McpServer.failure(null, error as RpcError);
 		}
 		try {
-			const result = await this.dispatch(ownerId, request);
+			const result = await this.dispatch(backend, request);
 			return request.id === undefined ? null : { jsonrpc: "2.0", id: request.id, result };
 		} catch (error) {
 			if (error instanceof RpcError) {
@@ -75,13 +78,13 @@ export class McpServer {
 		return { jsonrpc: "2.0", id, error: { code: error.code, message: error.message } };
 	}
 
-	private async dispatch(ownerId: string, request: RpcRequest): Promise<unknown> {
+	private async dispatch(backend: TaskBackend, request: RpcRequest): Promise<unknown> {
 		switch (request.method) {
 			case "initialize":
 				return {
 					protocolVersion: "2025-03-26",
 					capabilities: { tools: {} },
-					serverInfo: { name: "another-todo", version: packageJson.version },
+					serverInfo: { name: "another-todo", version: this.version },
 				};
 			case "notifications/initialized":
 			case "ping":
@@ -95,13 +98,13 @@ export class McpServer {
 					})),
 				};
 			case "tools/call":
-				return this.callTool(ownerId, request.params);
+				return this.callTool(backend, request.params);
 			default:
 				throw new RpcError(METHOD_NOT_FOUND, `Method not found: ${request.method}`);
 		}
 	}
 
-	private async callTool(ownerId: string, params: unknown): Promise<unknown> {
+	private async callTool(backend: TaskBackend, params: unknown): Promise<unknown> {
 		const { name, arguments: args = {} } = (params ?? {}) as {
 			name?: unknown;
 			arguments?: unknown;
@@ -114,7 +117,7 @@ export class McpServer {
 			throw new RpcError(INVALID_PARAMS, "arguments must be an object");
 		}
 		try {
-			const output = await tool.execute(ownerId, args as ToolArguments);
+			const output = await tool.execute(backend, args as ToolArguments);
 			return { content: [{ type: "text", text: JSON.stringify(output) }], isError: false };
 		} catch (error) {
 			if (error instanceof DomainError) {
