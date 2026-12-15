@@ -151,8 +151,9 @@ export class TodoStore extends Observable<TodoState> {
 
 	get selectedView(): TaskView {
 		const { views, selectedViewId, searchQuery } = this.get();
-		if (searchQuery !== "") {
-			return new SearchView(searchQuery);
+		const query = searchQuery.trim();
+		if (query !== "") {
+			return new SearchView(query);
 		}
 		return views.find((view) => view.id === selectedViewId)!;
 	}
@@ -325,7 +326,7 @@ export class TodoStore extends Observable<TodoState> {
 	}
 
 	search(query: string): void {
-		this.set({ ...this.get(), searchQuery: query.trim(), ...TodoStore.selection([], null) });
+		this.set({ ...this.get(), searchQuery: query, ...TodoStore.selection([], null) });
 	}
 
 	startRenaming(listId: string): void {
