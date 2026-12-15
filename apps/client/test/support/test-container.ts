@@ -3,6 +3,7 @@ import type { BrowserSession } from "../../src/auth/browser-session";
 import type { CloudAccountGateway } from "../../src/cloud/cloud-account-gateway";
 import { FakeOAuthSignIn, FakeProviderServices } from "./fake-accounts";
 import { NO_MOTION, type Motion } from "../../src/ui/motion";
+import type { McpListener } from "../../src/mcp/mcp-listener";
 import { MemoryKeyValueStore } from "../../src/storage/key-value-store";
 import type { AppConfig } from "../../src/config/app-config";
 import type { ServerControls } from "../../src/config/server-session";
@@ -81,6 +82,7 @@ export function createTestContainer(
 	platform = "web",
 	cloudGateway?: CloudAccountGateway,
 	browserSession?: BrowserSession,
+	mcpListener?: McpListener,
 ): TestContainer {
 	const clock = new FixedClock();
 	const connectivity = new ManualConnectivity();
@@ -125,6 +127,7 @@ export function createTestContainer(
 			oauthSignIn: oauth,
 			cloudGateway,
 			browserSession,
+			mcpListener,
 			providerFetcher: services.fetcher,
 			sockets: (url) => {
 				const socket = new FakeSocket(url);

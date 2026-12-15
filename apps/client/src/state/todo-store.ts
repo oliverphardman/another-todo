@@ -711,6 +711,14 @@ export class TodoStore extends Observable<TodoState> {
 	}
 
 	addList(name: string): string | null {
+		const listId = this.createList(name);
+		if (listId !== null) {
+			this.select(listId);
+		}
+		return listId;
+	}
+
+	createList(name: string): string | null {
 		const trimmed = name.trim();
 		if (trimmed.length === 0) {
 			return null;
@@ -725,7 +733,6 @@ export class TodoStore extends Observable<TodoState> {
 				list: list.data,
 			}),
 		}));
-		this.select(list.id);
 		return list.id;
 	}
 

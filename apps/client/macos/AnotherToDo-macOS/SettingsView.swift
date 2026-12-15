@@ -136,6 +136,10 @@ private struct SettingsRowView: View {
         NSApp.keyWindow?.performClose(nil)
         change("")
       }
+    case "command":
+      Button(row.label) {
+        change("")
+      }
     case "button":
       HStack {
         Spacer()

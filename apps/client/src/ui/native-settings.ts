@@ -35,6 +35,7 @@ export interface NativeSettingsRow {
 		| "note"
 		| "action"
 		| "button"
+		| "command"
 		| "accounts";
 	readonly key: string;
 	readonly label: string;
