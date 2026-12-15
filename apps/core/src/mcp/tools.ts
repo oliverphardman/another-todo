@@ -1,10 +1,8 @@
-import type { ListService } from "../application/list-service";
-import type { TaskInput } from "../application/task-changes";
-import type { TaskService } from "../application/task-service";
-import { ValidationError } from "../domain/errors";
-import type { Task } from "../domain/task";
+import { ValidationError } from "../errors";
+import { TaskFieldParser } from "../tasks/task-fields";
+import type { TaskBackend } from "./task-backend";
 
-export type ToolArguments = Record<string, unknown>;
+export type ToolArguments = Readonly<Record<string, unknown>>;
 
 const TASK_PROPERTIES = {
 	title: { type: "string", description: "Task title" },
@@ -55,12 +53,7 @@ export abstract class McpTool {
 	abstract readonly description: string;
 	abstract readonly inputSchema: Record<string, unknown>;
 
-	constructor(
-		protected readonly tasks: TaskService,
-		protected readonly lists: ListService,
-	) {}
-
-	abstract execute(ownerId: string, args: ToolArguments): Promise<unknown>;
+	abstract execute(backend: TaskBackend, args: ToolArguments): Promise<unknown>;
 
 	protected requireId(args: ToolArguments): string {
 		if (typeof args.id !== "string" || args.id.length === 0) {
@@ -69,18 +62,15 @@ export abstract class McpTool {
 		return args.id;
 	}
 
-	protected async advanced(change: Promise<Task>): Promise<Task> {
-		const task = await change;
-		return (await this.tasks.advance(task))?.completed ?? task;
-	}
-
-	protected changes(args: ToolArguments): TaskInput {
-		const { id: _id, ...rest } = args;
-		return rest;
+	protected requireName(args: ToolArguments): string {
+		if (typeof args.name !== "string") {
+			throw new ValidationError("name must be a string");
+		}
+		return args.name;
 	}
 }
 
-export class ListTasksTool extends McpTool {
+class ListTasksTool extends McpTool {
 	readonly name = "list_tasks";
 	readonly description = "List the user's tasks, optionally only those in one list";
 	readonly inputSchema = {
@@ -88,33 +78,36 @@ export class ListTasksTool extends McpTool {
 		properties: { listId: { type: "string", description: "Only tasks in this list" } },
 	};
 
-	execute(ownerId: string, args: ToolArguments): Promise<unknown> {
-		const listId = typeof args.listId === "string" ? args.listId : undefined;
-		return this.tasks.list(ownerId, listId);
+	execute(backend: TaskBackend, args: ToolArguments): Promise<unknown> {
+		return backend.listTasks(typeof args.listId === "string" ? args.listId : undefined);
 	}
 }
 
-export class GetTaskTool extends McpTool {
+class GetTaskTool extends McpTool {
 	readonly name = "get_task";
 	readonly description = "Get a task by id";
 	readonly inputSchema = { type: "object", properties: ID_PROPERTY, required: ["id"] };
 
-	execute(ownerId: string, args: ToolArguments): Promise<unknown> {
-		return this.tasks.get(ownerId, this.requireId(args));
+	execute(backend: TaskBackend, args: ToolArguments): Promise<unknown> {
+		return backend.getTask(this.requireId(args));
 	}
 }
 
-export class CreateTaskTool extends McpTool {
+class CreateTaskTool extends McpTool {
 	readonly name = "create_task";
 	readonly description = "Create a task";
 	readonly inputSchema = { type: "object", properties: TASK_PROPERTIES, required: ["title"] };
 
-	execute(ownerId: string, args: ToolArguments): Promise<unknown> {
-		return this.advanced(this.tasks.create(ownerId, this.changes(args)));
+	async execute(backend: TaskBackend, args: ToolArguments): Promise<unknown> {
+		const fields = TaskFieldParser.parse(args);
+		if (fields.title === undefined) {
+			throw new ValidationError("title is required");
+		}
+		return backend.createTask({ ...fields, title: fields.title });
 	}
 }
 
-export class UpdateTaskTool extends McpTool {
+class UpdateTaskTool extends McpTool {
 	readonly name = "update_task";
 	readonly description = "Update fields of a task, including moving it to another list";
 	readonly inputSchema = {
@@ -123,53 +116,53 @@ export class UpdateTaskTool extends McpTool {
 		required: ["id"],
 	};
 
-	execute(ownerId: string, args: ToolArguments): Promise<unknown> {
-		return this.advanced(this.tasks.update(ownerId, this.requireId(args), this.changes(args)));
+	async execute(backend: TaskBackend, args: ToolArguments): Promise<unknown> {
+		return backend.updateTask(this.requireId(args), TaskFieldParser.parse(args));
 	}
 }
 
-export class CompleteTaskTool extends McpTool {
+class CompleteTaskTool extends McpTool {
 	readonly name = "complete_task";
 	readonly description = "Mark a task as completed";
 	readonly inputSchema = { type: "object", properties: ID_PROPERTY, required: ["id"] };
 
-	execute(ownerId: string, args: ToolArguments): Promise<unknown> {
-		return this.advanced(this.tasks.update(ownerId, this.requireId(args), { completed: true }));
+	execute(backend: TaskBackend, args: ToolArguments): Promise<unknown> {
+		return backend.updateTask(this.requireId(args), { completed: true });
 	}
 }
 
-export class DeleteTaskTool extends McpTool {
+class DeleteTaskTool extends McpTool {
 	readonly name = "delete_task";
 	readonly description = "Delete a task";
 	readonly inputSchema = { type: "object", properties: ID_PROPERTY, required: ["id"] };
 
-	async execute(ownerId: string, args: ToolArguments): Promise<unknown> {
-		await this.tasks.delete(ownerId, this.requireId(args));
+	async execute(backend: TaskBackend, args: ToolArguments): Promise<unknown> {
+		await backend.deleteTask(this.requireId(args));
 		return { deleted: true };
 	}
 }
 
-export class ListListsTool extends McpTool {
+class ListListsTool extends McpTool {
 	readonly name = "list_lists";
 	readonly description = "List the user's task lists";
 	readonly inputSchema = { type: "object", properties: {} };
 
-	execute(ownerId: string): Promise<unknown> {
-		return this.lists.list(ownerId);
+	execute(backend: TaskBackend): Promise<unknown> {
+		return backend.listLists();
 	}
 }
 
-export class CreateListTool extends McpTool {
+class CreateListTool extends McpTool {
 	readonly name = "create_list";
 	readonly description = "Create a task list";
 	readonly inputSchema = { type: "object", properties: NAME_PROPERTY, required: ["name"] };
 
-	execute(ownerId: string, args: ToolArguments): Promise<unknown> {
-		return this.lists.create(ownerId, args);
+	async execute(backend: TaskBackend, args: ToolArguments): Promise<unknown> {
+		return backend.createList(this.requireName(args));
 	}
 }
 
-export class RenameListTool extends McpTool {
+class RenameListTool extends McpTool {
 	readonly name = "rename_list";
 	readonly description = "Rename a task list";
 	readonly inputSchema = {
@@ -178,33 +171,33 @@ export class RenameListTool extends McpTool {
 		required: ["id", "name"],
 	};
 
-	execute(ownerId: string, args: ToolArguments): Promise<unknown> {
-		return this.lists.update(ownerId, this.requireId(args), args);
+	async execute(backend: TaskBackend, args: ToolArguments): Promise<unknown> {
+		return backend.renameList(this.requireId(args), this.requireName(args));
 	}
 }
 
-export class DeleteListTool extends McpTool {
+class DeleteListTool extends McpTool {
 	readonly name = "delete_list";
 	readonly description = "Delete a task list and all tasks in it";
 	readonly inputSchema = { type: "object", properties: ID_PROPERTY, required: ["id"] };
 
-	async execute(ownerId: string, args: ToolArguments): Promise<unknown> {
-		await this.lists.delete(ownerId, this.requireId(args));
+	async execute(backend: TaskBackend, args: ToolArguments): Promise<unknown> {
+		await backend.deleteList(this.requireId(args));
 		return { deleted: true };
 	}
 }
 
-export function createTools(tasks: TaskService, lists: ListService): McpTool[] {
+export function createTools(): McpTool[] {
 	return [
-		new ListTasksTool(tasks, lists),
-		new GetTaskTool(tasks, lists),
-		new CreateTaskTool(tasks, lists),
-		new UpdateTaskTool(tasks, lists),
-		new CompleteTaskTool(tasks, lists),
-		new DeleteTaskTool(tasks, lists),
-		new ListListsTool(tasks, lists),
-		new CreateListTool(tasks, lists),
-		new RenameListTool(tasks, lists),
-		new DeleteListTool(tasks, lists),
+		new ListTasksTool(),
+		new GetTaskTool(),
+		new CreateTaskTool(),
+		new UpdateTaskTool(),
+		new CompleteTaskTool(),
+		new DeleteTaskTool(),
+		new ListListsTool(),
+		new CreateListTool(),
+		new RenameListTool(),
+		new DeleteListTool(),
 	];
 }

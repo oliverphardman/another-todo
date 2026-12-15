@@ -1,5 +1,6 @@
 import { AccountKeys, ACCOUNTS_KEY } from "../accounts/account-keys";
 import { AccountRegistry } from "../accounts/account-registry";
+import { MCP_SETTINGS_KEY, MCP_TOKEN_KEY } from "../mcp/mcp-keys";
 import type { Operation } from "../sync/operation";
 import type { KeyValueStore } from "./key-value-store";
 import { LocalDatabase, type Snapshot } from "./local-database";
@@ -19,8 +20,9 @@ const DATA_KEYS = [
 	"atd.msPrefs",
 	"atd.googlePrefs",
 	ACCOUNTS_KEY,
+	MCP_SETTINGS_KEY,
 ];
-const TOKEN_KEYS = ["atd.tokens", "atd.msTokens"];
+const TOKEN_KEYS = ["atd.tokens", "atd.msTokens", MCP_TOKEN_KEY];
 
 export class LocalData {
 	static async upload(data: KeyValueStore): Promise<void> {

@@ -5,7 +5,7 @@ import { useExportActions } from "./export-host";
 import { useObservable } from "./hooks";
 import { NativeSettings } from "./native-settings";
 import { NativeSettingsForm } from "./native-settings-form";
-import { useAccountAction, useAccountSettings } from "./settings-state";
+import { useAccountAction, useAccountSettings, useMcpSettings } from "./settings-state";
 
 function useSignedOutMessage(): () => void {
 	const { t } = useI18n();
@@ -41,6 +41,7 @@ function NativeSettingsWindow() {
 	const { today } = useObservable(store);
 	const accounts = useAccountSettings();
 	const account = useAccountAction();
+	const mcp = useMcpSettings();
 	const signedOut = useSignedOutMessage();
 	const exportLists = useExportActions()?.exportLists ?? null;
 	const form = new NativeSettingsForm({
@@ -52,6 +53,7 @@ function NativeSettingsWindow() {
 		accounts,
 		account,
 		exportLists,
+		mcp,
 	});
 	const latest = useRef(form);
 	latest.current = form;

@@ -1,10 +1,12 @@
 import {
+	McpServer,
 	SystemClock,
 	type Clock,
 	ProviderFactory,
 	type Fetcher as ProviderFetcher,
 	type IdGenerator,
 } from "@atd/core";
+import app from "../app.json";
 import {
 	AccountAuthorizers,
 	BrowserAccountAuthorizer,
@@ -67,6 +69,11 @@ import { ExpoAuthorizationServer } from "./auth/expo-authorization-server";
 import { TokenRepository } from "./auth/token-repository";
 import type { AppConfig } from "./config/app-config";
 import type { ServerControls } from "./config/server-session";
+import { LocalMcp } from "./mcp/local-mcp";
+import { McpEndpoint } from "./mcp/mcp-endpoint";
+import type { McpListener } from "./mcp/mcp-listener";
+import { createMcpListener } from "./mcp/mcp-listener-factory";
+import { StoreTaskBackend } from "./mcp/store-task-backend";
 import { RandomIdGenerator } from "./domain/ports";
 import { AppSettings } from "./state/app-settings";
 import { NetInfoConnectivity, type Connectivity } from "./state/connectivity";
@@ -111,6 +118,7 @@ export interface Container {
 	readonly linking: AccountLinking;
 	readonly motion: Motion;
 	readonly realtime: RealtimeClient;
+	readonly localMcp: LocalMcp;
 }
 
 export interface ContainerOverrides {
@@ -140,6 +148,7 @@ export interface ContainerOverrides {
 	readonly providerFetcher?: ProviderFetcher;
 	readonly motion?: Motion;
 	readonly sockets?: SocketFactory;
+	readonly mcpListener?: McpListener;
 }
 
 export function createContainer(config: AppConfig, overrides: ContainerOverrides): Container {
@@ -327,6 +336,16 @@ export function createContainer(config: AppConfig, overrides: ContainerOverrides
 			sync,
 			overrides.sockets ?? ((url) => new WebSocket(url) as SocketLike),
 		),
+		localMcp: new LocalMcp({
+			listener: overrides.mcpListener ?? createMcpListener(),
+			endpoint: new McpEndpoint(
+				new McpServer(app.expo.version),
+				new StoreTaskBackend(store, ids, clock),
+			),
+			auth,
+			data: dataStore,
+			tokens: tokenStore,
+		}),
 	};
 }
 

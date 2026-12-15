@@ -14,6 +14,7 @@ import {
 	ExportSection,
 	GeneralSection,
 	ListsSection,
+	McpSection,
 	MyDaySection,
 	ServerSection,
 } from "./settings-sections";
@@ -87,6 +88,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 				<AppearanceSection />
 				<AccountsSection />
 				<ServerSection />
+				<McpSection />
 				<ListsSection />
 				<MyDaySection />
 				<ExportSection />

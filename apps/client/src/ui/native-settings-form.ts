@@ -15,6 +15,7 @@ import type {
 	AccountSettingsState,
 	DeviceSettingsState,
 	LinkedAccount,
+	McpSettingsState,
 	ServerSettingsState,
 } from "./settings-state";
 
@@ -27,6 +28,7 @@ export interface NativeSettingsContext {
 	readonly accounts: AccountSettingsState;
 	readonly account: AccountAction | null;
 	readonly exportLists: (() => void) | null;
+	readonly mcp: McpSettingsState | null;
 }
 
 interface Field {
@@ -50,6 +52,7 @@ export class NativeSettingsForm {
 			NativeSettingsForm.appearance(context),
 			NativeSettingsForm.accounts(context),
 			NativeSettingsForm.server(context),
+			...NativeSettingsForm.mcp(context),
 			NativeSettingsForm.lists(context),
 			NativeSettingsForm.myDay(context),
 			...NativeSettingsForm.export(context),
@@ -377,6 +380,44 @@ export class NativeSettingsForm {
 				),
 			],
 		};
+	}
+
+	private static mcp({ i18n, mcp }: NativeSettingsContext): FieldSection[] {
+		if (mcp === null) {
+			return [];
+		}
+		const { t } = i18n;
+		const { serverAddress, enabled, setEnabled, connection, failure } = mcp;
+		const text = (key: string, label: string, value: string): Field => ({
+			row: { kind: "text", key, label, value },
+		});
+		return [
+			{
+				key: "mcp",
+				title: t("settings.mcp"),
+				fields: [
+					...(serverAddress === null
+						? []
+						: [
+								NativeSettingsForm.note("mcp.useServer", t("mcp.useServer")),
+								text("mcp.serverAddress", t("mcp.serverAddress"), serverAddress),
+							]),
+					NativeSettingsForm.note("mcp.intro", t("mcp.intro")),
+					NativeSettingsForm.toggle("mcp.enable", t("mcp.enable"), enabled, setEnabled),
+					...(connection === null
+						? []
+						: [
+								text("mcp.address", t("mcp.address"), connection.url),
+								text("mcp.token", t("mcp.token"), connection.token),
+								{
+									row: { kind: "command" as const, key: "mcp.newToken", label: t("mcp.newToken") },
+									apply: () => connection.reset(),
+								},
+							]),
+					...(failure === null ? [] : [NativeSettingsForm.note("mcp.failure", failure)]),
+				],
+			},
+		];
 	}
 
 	private static lists({ settings, i18n }: NativeSettingsContext): FieldSection {

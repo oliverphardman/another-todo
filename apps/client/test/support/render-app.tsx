@@ -6,6 +6,7 @@ import { ContainerProvider } from "../../src/ui/container-context";
 import { ThemeProvider } from "../../src/ui/theme-context";
 import { createTestContainer, type TestContainer } from "./test-container";
 import type { AppConfig } from "../../src/config/app-config";
+import type { McpListener } from "../../src/mcp/mcp-listener";
 import type { BrowserSession } from "../../src/auth/browser-session";
 import type { CloudAccountGateway } from "../../src/cloud/cloud-account-gateway";
 import type { ServerControls } from "../../src/config/server-session";
@@ -37,6 +38,7 @@ export interface RenderOptions {
 	readonly cloudGateway?: CloudAccountGateway;
 	readonly server?: ServerControls;
 	readonly browser?: BrowserSession;
+	readonly mcpListener?: McpListener;
 	readonly saved?: Readonly<Record<string, string>>;
 	readonly providers?: readonly IdentityProvider[];
 	readonly respond?: (method: string, url: string, body: unknown) => Response | Promise<Response>;
@@ -52,6 +54,7 @@ export async function renderApp(options: RenderOptions = {}) {
 		options.platform,
 		options.cloudGateway,
 		options.browser,
+		options.mcpListener,
 	);
 	for (const [key, value] of Object.entries(options.saved ?? {})) {
 		await test.dataStore.set(key, value);

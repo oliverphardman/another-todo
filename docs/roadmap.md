@@ -99,6 +99,8 @@ The list was clipped after "Rearrange lists by dragging them around"; the remain
 - [ ] Let people change their password
 - [ ] Create configured users on AWS
 - [ ] Try the server's account sign-in against the real Microsoft and Google services
+- [x] The macOS and Windows apps serve MCP to AI tools on the same computer
+- [ ] Try the local MCP server inside built macOS and Windows apps
 - [ ] Mirror groups, and moves between lists
 
 ## Dependencies

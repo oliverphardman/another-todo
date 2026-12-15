@@ -6,6 +6,7 @@ import { useAccountController, type AccountFailure } from "./account-host";
 import { useConfirm } from "./confirm";
 import { useContainer } from "./container-context";
 import { useObservable } from "./hooks";
+import { MCP_PORT, MCP_URL } from "../mcp/mcp-endpoint";
 import { sidebarActions } from "./sidebar-actions";
 import { useLogOut } from "./use-log-out";
 import { useI18n } from "../i18n/i18n-context";
@@ -263,4 +264,35 @@ export function useAccountAction(): AccountAction | null {
 		signOut: auth.automatic ? null : { label: t("signOut.button"), run: () => void auth.signOut() },
 	};
 	return actions[sidebarActions().accountAction];
+}
+
+export interface McpSettingsState {
+	readonly serverAddress: string | null;
+	readonly enabled: boolean;
+	readonly setEnabled: (enabled: boolean) => void;
+	readonly connection: {
+		readonly url: string;
+		readonly token: string;
+		readonly reset: () => void;
+	} | null;
+	readonly failure: string | null;
+}
+
+export function useMcpSettings(): McpSettingsState | null {
+	const { config, localMcp } = useContainer();
+	const { t } = useI18n();
+	const { enabled, status, token } = useObservable(localMcp);
+	if (!localMcp.available) {
+		return null;
+	}
+	return {
+		serverAddress: config.hosted ? `${config.apiUrl}/mcp` : null,
+		enabled,
+		setEnabled: (next) => void localMcp.setEnabled(next),
+		connection:
+			enabled && token !== null
+				? { url: MCP_URL, token, reset: () => void localMcp.resetToken() }
+				: null,
+		failure: status === "failed" ? t("mcp.failed", { port: String(MCP_PORT) }) : null,
+	};
 }

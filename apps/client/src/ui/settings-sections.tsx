@@ -14,6 +14,7 @@ import { Checkbox, Choice, SettingsSection } from "./settings-controls";
 import {
 	useAccountAction,
 	useAccountSettings,
+	useMcpSettings,
 	type AccountOffer,
 	type LinkedAccount,
 	type ServerSettingsState,
@@ -103,6 +104,37 @@ function SettingsButton({ label, onPress }: { label: string; onPress: () => void
 				{label}
 			</AppText>
 		</PressableSurface>
+	);
+}
+
+function ReadOnlyField({ label, value }: { label: string; value: string }) {
+	const palette = useTheme();
+	return (
+		<>
+			<AppText size={14} style={{ marginBottom: 6 }}>
+				{label}
+			</AppText>
+			<TextField
+				accessibilityLabel={label}
+				editable={false}
+				value={value}
+				style={
+					{
+						marginBottom: 6,
+						paddingVertical: 8,
+						paddingHorizontal: 10,
+						borderRadius: 4,
+						borderWidth: 1,
+						borderColor: palette.border,
+						backgroundColor: palette.surfaceHover,
+						...fontStyle(),
+						fontSize: 14,
+						color: palette.textSecondary,
+						outlineStyle: "none",
+					} as object
+				}
+			/>
+		</>
 	);
 }
 
@@ -227,7 +259,6 @@ export function AccountsSection() {
 export function ServerSection() {
 	const { config, settings, server: controls } = useContainer();
 	const { t } = useI18n();
-	const palette = useTheme();
 	const { server } = useObservable(settings);
 	if (!config.hosted) {
 		return (
@@ -242,28 +273,7 @@ export function ServerSection() {
 	}
 	return (
 		<SettingsSection title={t("settings.server")}>
-			<AppText size={14} style={{ marginBottom: 6 }}>
-				{t("settings.serverUrl")}
-			</AppText>
-			<TextField
-				accessibilityLabel={t("settings.serverUrl")}
-				editable={false}
-				value={config.serverUrl}
-				style={
-					{
-						paddingVertical: 8,
-						paddingHorizontal: 10,
-						borderRadius: 4,
-						borderWidth: 1,
-						borderColor: palette.border,
-						backgroundColor: palette.surfaceHover,
-						...fontStyle(),
-						fontSize: 14,
-						color: palette.textSecondary,
-						outlineStyle: "none",
-					} as object
-				}
-			/>
+			<ReadOnlyField label={t("settings.serverUrl")} value={config.serverUrl} />
 			<Checkbox
 				label={t("settings.serverReceive")}
 				checked={server.receive}
@@ -274,6 +284,37 @@ export function ServerSection() {
 				checked={server.send}
 				onChange={(send) => settings.changeServer({ send })}
 			/>
+		</SettingsSection>
+	);
+}
+
+export function McpSection() {
+	const { t } = useI18n();
+	const state = useMcpSettings();
+	if (state === null) {
+		return null;
+	}
+	const { serverAddress, enabled, setEnabled, connection, failure } = state;
+	return (
+		<SettingsSection title={t("settings.mcp")}>
+			{serverAddress === null ? null : (
+				<>
+					<AppText size={14} weight="600" style={{ marginBottom: 6 }}>
+						{t("mcp.useServer")}
+					</AppText>
+					<ReadOnlyField label={t("mcp.serverAddress")} value={serverAddress} />
+				</>
+			)}
+			<Note text={t("mcp.intro")} />
+			<Checkbox label={t("mcp.enable")} checked={enabled} onChange={setEnabled} />
+			{connection === null ? null : (
+				<>
+					<ReadOnlyField label={t("mcp.address")} value={connection.url} />
+					<ReadOnlyField label={t("mcp.token")} value={connection.token} />
+					<SettingsButton label={t("mcp.newToken")} onPress={connection.reset} />
+				</>
+			)}
+			{failure === null ? null : <Failure text={failure} />}
 		</SettingsSection>
 	);
 }

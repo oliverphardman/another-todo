@@ -37,6 +37,7 @@ function Application({ config, session }: { config: AppConfig; session: ServerSe
 			container.database.load(),
 			container.paneWidths.load(),
 			container.settings.load(),
+			container.localMcp.load(),
 		])
 			.then(() => container.registry.load())
 			.then(() => container.auth.restore())
@@ -44,6 +45,7 @@ function Application({ config, session }: { config: AppConfig; session: ServerSe
 				if (active) {
 					container.accountHome.start();
 					unwatchOffer = container.accountOffer.watch();
+					void container.localMcp.start();
 				}
 			});
 		container.sync.start();
@@ -60,6 +62,7 @@ function Application({ config, session }: { config: AppConfig; session: ServerSe
 			container.cloud.stop();
 			container.realtime.stop();
 			container.reminders.stop();
+			void container.localMcp.stop();
 			unwatchOffer();
 			container.accountHome.stop();
 		};

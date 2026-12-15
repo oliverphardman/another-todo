@@ -1,3 +1,4 @@
+import { Names } from "@atd/core";
 import { ValidationError } from "./errors";
 import { ProviderLinks, type ProviderLinksRecord } from "./provider-links";
 
@@ -28,7 +29,7 @@ export class TodoList {
 		return new TodoList({
 			ownerId,
 			id,
-			name: TodoList.validateName(name),
+			name: Names.list(name),
 			createdAt,
 			providers: ProviderLinks.NONE,
 			position: createdAt.getTime(),
@@ -47,14 +48,6 @@ export class TodoList {
 			position: record.position ?? createdAt.getTime(),
 			groupId: record.groupId ?? null,
 		});
-	}
-
-	private static validateName(name: string): string {
-		const trimmed = name.trim();
-		if (trimmed.length === 0) {
-			throw new ValidationError("List name must not be empty");
-		}
-		return trimmed;
 	}
 
 	get ownerId(): string {
@@ -86,7 +79,7 @@ export class TodoList {
 	}
 
 	rename(name: string): TodoList {
-		return new TodoList({ ...this.fields, name: TodoList.validateName(name) });
+		return new TodoList({ ...this.fields, name: Names.list(name) });
 	}
 
 	moveTo(position: number): TodoList {

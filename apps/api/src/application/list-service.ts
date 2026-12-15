@@ -1,6 +1,5 @@
-import type { Clock, IdGenerator } from "@atd/core";
+import { EntityId, type Clock, type IdGenerator } from "@atd/core";
 import type { AttachmentPurger } from "./attachment-service";
-import { EntityId } from "../domain/entity-id";
 import { ForbiddenError, NotFoundError, ValidationError } from "../domain/errors";
 import type { GroupRepository } from "../domain/group-repository";
 import type { TaskRepository } from "../domain/task-repository";

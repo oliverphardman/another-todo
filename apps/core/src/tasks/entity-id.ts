@@ -1,4 +1,4 @@
-import { ValidationError } from "./errors";
+import { ValidationError } from "../errors";
 
 const ENTITY_ID = /^[A-Za-z0-9_-]{1,64}$/;
 

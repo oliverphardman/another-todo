@@ -1,8 +1,15 @@
-import { DueDay, RepeatSeries, TaskSteps, type RepeatRule, type TaskStep } from "@atd/core";
-import { ValidationError } from "./errors";
+import {
+	DueDay,
+	Names,
+	RepeatSeries,
+	TaskSteps,
+	type RepeatRule,
+	type TaskImportance,
+	type TaskStep,
+} from "@atd/core";
 import { ProviderLinks, type ProviderLinksRecord } from "./provider-links";
 
-export type Importance = "normal" | "high";
+export type Importance = TaskImportance;
 
 export interface TaskProps {
 	readonly ownerId: string;
@@ -49,7 +56,7 @@ export class Task {
 		return new Task({
 			ownerId,
 			id,
-			title: Task.validateTitle(title),
+			title: Names.task(title),
 			completed: false,
 			importance: "normal",
 			listId: null,
@@ -85,14 +92,6 @@ export class Task {
 			providers: ProviderLinks.restore(record.providers),
 			createdAt: new Date(record.createdAt),
 		});
-	}
-
-	private static validateTitle(title: string): string {
-		const trimmed = title.trim();
-		if (trimmed.length === 0) {
-			throw new ValidationError("Task title must not be empty");
-		}
-		return trimmed;
 	}
 
 	get ownerId(): string {
@@ -160,7 +159,7 @@ export class Task {
 	}
 
 	rename(title: string): Task {
-		return new Task({ ...this.props, title: Task.validateTitle(title) });
+		return new Task({ ...this.props, title: Names.task(title) });
 	}
 
 	complete(): Task {

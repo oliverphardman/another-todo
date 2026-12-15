@@ -1,6 +1,5 @@
-import { DueDay, type Clock, type IdGenerator } from "@atd/core";
+import { DueDay, EntityId, TaskFieldParser, type Clock, type IdGenerator } from "@atd/core";
 import type { AttachmentPurger } from "./attachment-service";
-import { EntityId } from "../domain/entity-id";
 import { NotFoundError, ValidationError } from "../domain/errors";
 import { Task } from "../domain/task";
 import type { TaskRepository } from "../domain/task-repository";
@@ -33,7 +32,7 @@ export class TaskService {
 		if (existing !== null) {
 			return existing;
 		}
-		const created = Task.create(ownerId, id, TaskChanges.title(input.title), this.clock.now());
+		const created = Task.create(ownerId, id, TaskFieldParser.title(input.title), this.clock.now());
 		const task = TaskChanges.apply(created, { ...input, id: undefined, title: undefined });
 		await this.repository.save(task);
 		return task;
@@ -111,7 +110,7 @@ export class TaskService {
 	}
 
 	private async ownerForInput(userId: string, input: TaskInput): Promise<string> {
-		const listId = input.listId === undefined ? null : TaskChanges.listId(input.listId);
+		const listId = input.listId === undefined ? null : TaskFieldParser.listId(input.listId);
 		if (listId === null) {
 			return userId;
 		}
