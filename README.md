@@ -19,6 +19,8 @@ An optional **ATD Server** adds:
 - **Cloud Sync:** the server takes over your accounts and keeps them in step, so you sign in to them only once
 - Sharing, attachments, photo themes, live updates and MCP
 
+The macOS and Windows apps can also [serve MCP to AI tools](docs/mcp.md) on the same computer, without a server.
+
 See [docs/architecture.md](docs/architecture.md).
 
 ## Components
@@ -28,7 +30,7 @@ See [docs/architecture.md](docs/architecture.md).
 | [apps/client](apps/client) | Expo/React Native app for web, iOS, Android, [macOS](https://microsoft.github.io/react-native-macos/) and [Windows](https://microsoft.github.io/react-native-windows/) |
 | [apps/api](apps/api)       | The headless ATD Server: Express on Amazon Lambda Web Functions, or a container                                                                                        |
 | [apps/web](apps/web)       | The web app's own server and container image                                                                                                                           |
-| [apps/core](apps/core)     | Todo providers and mirroring, shared by the app and the server                                                                                                         |
+| [apps/core](apps/core)     | Todo providers, mirroring and MCP, shared by the app and server                                                                                                        |
 
 The server's logic is independent of where it runs: databases, file storage, authentication and real time delivery are swappable providers (DynamoDB, S3, Cognito and API Gateway on AWS; SQLite, local disk and WebSockets in Docker).
 

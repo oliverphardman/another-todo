@@ -32,7 +32,7 @@ interface Reply {
 async function call(tasks: TaskBackend, name: string, args?: unknown) {
 	const reply = await server.process(tasks, rpc("tools/call", { name, arguments: args }));
 	const { content, isError } = (reply as unknown as Reply).result;
-	return { isError, body: isError ? content[0]!.text : JSON.parse(content[0].text) };
+	return { isError, body: isError ? content[0]!.text : JSON.parse(content[0]!.text) };
 }
 
 const code = async (text: string) =>

@@ -16,6 +16,7 @@ package "State" {
   component "TodoStore\n(views, selection, commands)" as Store
   component "TaskView\nImportant / Planned / All / Default / Custom" as Views
   component "AuthenticationService" as Auth
+  component "LocalMcp\n(macOS and Windows, see mcp.puml)" as LocalMcp
 }
 
 package "Offline sync" {
@@ -65,4 +66,5 @@ OwnApi --> Auth : access token
 OwnApi --> Api : REST, client generated ids
 Auth --> AuthServer
 AuthServer --> Cognito
+LocalMcp --> Store
 @enduml

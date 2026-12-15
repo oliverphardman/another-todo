@@ -1,0 +1,71 @@
+@startuml mcp
+title MCP on the desktop apps and the ATD Server
+
+package "apps/core" {
+  class McpServer {
+    +process(backend, text)
+  }
+  abstract class McpTool {
+    +execute(backend, args)
+  }
+  class TaskFieldParser
+  interface TaskBackend
+  McpServer o-- McpTool
+  McpTool ..> TaskFieldParser : validates input
+  McpTool ..> TaskBackend
+}
+
+package "apps/api" {
+  class McpController
+  class ServiceTaskBackend
+  class "TaskService / ListService" as Services
+  McpController --> McpServer
+  ServiceTaskBackend ..|> TaskBackend
+  ServiceTaskBackend --> Services
+}
+
+package "apps/client (macOS, Windows)" {
+  class LocalMcp <<Observable>>
+  class McpEndpoint
+  interface McpListener
+  class DesktopMcpListener
+  class StoreTaskBackend
+  class TodoStore
+  class "AnotherToDoMcp\n(native, 127.0.0.1 only)" as Native
+  LocalMcp --> McpListener
+  LocalMcp --> McpEndpoint
+  McpEndpoint --> McpServer
+  DesktopMcpListener ..|> McpListener
+  DesktopMcpListener --> Native
+  StoreTaskBackend ..|> TaskBackend
+  StoreTaskBackend --> TodoStore
+}
+@enduml
+
+@startuml local-mcp-request
+title A tool call to the desktop app
+
+actor "AI tool" as Tool
+participant "Native listener" as Native
+participant LocalMcp
+participant McpEndpoint
+participant McpServer
+participant StoreTaskBackend
+participant TodoStore
+participant "Sync" as Sync
+
+Tool -> Native : POST /mcp (127.0.0.1:47823)
+Native -> LocalMcp : request head and body
+LocalMcp -> McpEndpoint : answer(request, token)
+alt wrong Host, or any Origin
+  McpEndpoint --> Tool : 403
+else wrong token
+  McpEndpoint --> Tool : 401
+else
+  McpEndpoint -> McpServer : process(backend, body)
+  McpServer -> StoreTaskBackend : tool call
+  StoreTaskBackend -> TodoStore : change
+  TodoStore -> Sync : queue operation
+  McpServer --> Tool : 200 JSON-RPC result
+end
+@enduml

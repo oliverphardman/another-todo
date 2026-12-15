@@ -14,7 +14,7 @@ cloud "AWS" {
     component "express-openapi-validator\n(openapi.json)" as Validator
     component "TaskController\n/tasks" as Tasks
     component "ListController\n/lists" as Lists
-    component "McpController\n/mcp" as Mcp
+    component "McpController\n/mcp\n(McpServer from apps/core)" as Mcp
     component "AccountController\n/accounts" as AccountRoutes
     component "DiscoveryController\n/.well-known" as Discovery
     component "TaskService / ListService" as Service
