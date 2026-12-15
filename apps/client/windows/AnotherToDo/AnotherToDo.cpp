@@ -9,6 +9,7 @@
 #include "NativeModules.h"
 #include "DeepLinks.h"
 #include "NativeExport.h"
+#include "NativeMcp.h"
 #include "NativeMenu.h"
 #include "NativeReminders.h"
 
