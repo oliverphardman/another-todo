@@ -1412,6 +1412,19 @@ describe("search", () => {
 		expect(screen.getByRole("heading", { name: "My Day" })).toBeTruthy();
 	});
 
+	it("keeps spaces while typing and ignores surrounding ones when matching", async () => {
+		const app = await start();
+		app.container.store.select("tasks");
+		app.container.store.addTask("Buy milk");
+		const field = screen.getByLabelText<HTMLInputElement>("Search");
+		fireEvent.change(field, { target: { value: "buy " } });
+		expect(field.value).toBe("buy ");
+		expect(screen.getByLabelText("Open Buy milk")).toBeTruthy();
+		fireEvent.change(field, { target: { value: " buy milk " } });
+		expect(field.value).toBe(" buy milk ");
+		expect(screen.getByLabelText("Open Buy milk")).toBeTruthy();
+	});
+
 	it("returns to the results from the narrow sidebar when submitted", async () => {
 		await start({ width: 400 });
 		fireEvent.click(screen.getByLabelText("Show lists"));
