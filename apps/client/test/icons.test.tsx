@@ -1,6 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { CheckedCircle, Icon, type IconGlyph } from "../src/ui/icon";
+import { DARK } from "../src/ui/theme";
 import { IconArtwork } from "../src/ui/icon-artwork";
 
 const GLYPHS: IconGlyph[] = [
@@ -53,7 +54,7 @@ const GLYPHS: IconGlyph[] = [
 ];
 
 describe("CheckedCircle", () => {
-	it("draws a filled circle with a white check", () => {
+	it("draws a filled circle with a check", () => {
 		const { container } = render(<CheckedCircle color="#6074c3" />);
 		const paths = container.querySelectorAll("path");
 		expect(paths).toHaveLength(2);
@@ -61,6 +62,15 @@ describe("CheckedCircle", () => {
 		expect(
 			render(<CheckedCircle color="#000" size={30} />).container.querySelector("svg"),
 		).toBeTruthy();
+	});
+
+	it.each([
+		["a dark fill", "#2564cf", "#ffffff"],
+		["a light fill", "#fbf1ec", "#1b1a19"],
+		["the dark mode accent", DARK.accent, "#1b1a19"],
+	])("draws a visible tick on %s", (_, color, tick) => {
+		const { container } = render(<CheckedCircle color={color} />);
+		expect(container.querySelectorAll("path")[1]?.getAttribute("stroke")).toBe(tick);
 	});
 });
 

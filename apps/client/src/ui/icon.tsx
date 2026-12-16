@@ -1,5 +1,6 @@
 import Svg, { Path } from "react-native-svg";
 
+import { ColorMath } from "./color-math";
 import { IconArtwork, type IconGlyph } from "./icon-artwork";
 
 export type { IconGlyph } from "./icon-artwork";
@@ -16,7 +17,7 @@ export function CheckedCircle({
 			<Path d={IconArtwork.path("circle").d} fill={color} stroke={color} strokeWidth={1.3} />
 			<Path
 				d="M7.8 12.4l3 3 5.4-5.8"
-				stroke="#ffffff"
+				stroke={ColorMath.readableOn(color)}
 				strokeWidth={1.8}
 				strokeLinecap="round"
 				strokeLinejoin="round"
