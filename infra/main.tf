@@ -446,7 +446,7 @@ resource "aws_s3_bucket_policy" "code" {
 
 resource "aws_s3_object" "api" {
   bucket      = aws_s3_bucket.code.id
-  key         = "api/${data.archive_file.api.output_base64sha256}.zip"
+  key         = "api/${data.archive_file.api.output_sha256}.zip"
   source      = data.archive_file.api.output_path
   source_hash = data.archive_file.api.output_base64sha256
 
