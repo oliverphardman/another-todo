@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.1.0](https://github.com/oliverphardman/another-todo/compare/v3.0.0...v3.1.0) (2026-12-16)
+
+
+### Features
+
+* serve MCP locally from the desktop apps ([#43](https://github.com/oliverphardman/another-todo/issues/43)) ([319ae0a](https://github.com/oliverphardman/another-todo/commit/319ae0a882377684cd557b60dfc76ac32ec171d8))
+
+
+### Fixes
+
+* **client:** allow spaces in the search field ([205d77c](https://github.com/oliverphardman/another-todo/commit/205d77ca649eb7aaae9b1acea7a2296ccbdc23b6))
+* **client:** allow spaces in the search field ([#41](https://github.com/oliverphardman/another-todo/issues/41)) ([b625e1f](https://github.com/oliverphardman/another-todo/commit/b625e1fcf38367030ca528ffe05850ebc6393ae5))
+* **infra:** key the API bundle by its hex hash ([#45](https://github.com/oliverphardman/another-todo/issues/45)) ([8099317](https://github.com/oliverphardman/another-todo/commit/8099317525d05094d2a1e9d035ebe8e943e3bea5))
+
 ## [3.0.0](https://github.com/oliverphardman/another-todo/compare/v2.2.0...v3.0.0) (2026-12-03)
 
 
