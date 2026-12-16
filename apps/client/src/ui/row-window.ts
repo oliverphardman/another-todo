@@ -36,15 +36,20 @@ export function useRowWindow(
 	rowHeight: number,
 	items: readonly MovingItem[],
 	kept: ReadonlySet<string>,
+	reach: string | null,
 ) {
 	const window = useWindowDimensions();
 	const [viewport, setViewport] = useState(0);
 	const [shown, setShown] = useState({ scope, pages: 1 });
-	const pages = shown.scope === scope ? shown.pages : 1;
-	if (shown.scope !== scope && shown.pages > 1) {
+	const rows = RowWindow.covering(viewport || window.height, rowHeight);
+	const reached = items.findIndex((item) => item.key === reach) + 1 + SPARE_ROWS;
+	const pages = Math.max(
+		shown.scope === scope ? shown.pages : 1,
+		Math.ceil(reached / rows.pageSize),
+	);
+	if (pages !== shown.pages) {
 		setShown({ scope, pages });
 	}
-	const rows = RowWindow.covering(viewport || window.height, rowHeight);
 	return {
 		items: rows.slice(items, pages, kept),
 		onLayout: ({ nativeEvent }: LayoutChangeEvent) => setViewport(nativeEvent.layout.height),

@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import { View } from "react-native";
 import type { CustomListView, IconName, TaskView } from "../domain/task-view";
 import { useI18n } from "../i18n/i18n-context";
@@ -29,6 +30,7 @@ export interface SidebarRowProps {
 	readonly indented: boolean;
 	readonly marker: "before" | "after" | null;
 	readonly reorder: RowReorder | null;
+	readonly rowRef?: RefObject<View | null>;
 }
 
 export interface ListActions {
@@ -55,6 +57,7 @@ export function SidebarRow({
 	indented,
 	marker,
 	reorder,
+	rowRef,
 }: SidebarRowProps) {
 	const i18n = useI18n();
 	const { t } = i18n;
@@ -62,7 +65,14 @@ export function SidebarRow({
 	const menu = useContextMenuTrigger(t("ctx.listMenu"), () => listActions!.buildMenu());
 	return (
 		<PressableSurface
-			ref={reorder?.ref}
+			ref={
+				rowRef === undefined
+					? reorder?.ref
+					: (row) => {
+							reorder?.ref(row);
+							rowRef.current = row;
+						}
+			}
 			accessibilityRole="button"
 			accessibilityLabel={i18n.viewTitle(view)}
 			accessibilityState={{ selected }}

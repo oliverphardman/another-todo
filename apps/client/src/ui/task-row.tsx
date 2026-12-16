@@ -1,4 +1,5 @@
 import { useI18n } from "../i18n/i18n-context";
+import type { Ref } from "react";
 import { View } from "react-native";
 import type { Task } from "../domain/task";
 import { AppText } from "./app-text";
@@ -23,6 +24,7 @@ export interface TaskRowProps {
 	readonly marker: "before" | "after" | null;
 	readonly onDragStart: ((event: unknown) => void) | null;
 	readonly buildMenu: () => readonly ContextMenuEntry[];
+	readonly rowRef?: Ref<View>;
 }
 
 export function TaskRow({
@@ -37,6 +39,7 @@ export function TaskRow({
 	marker,
 	onDragStart,
 	buildMenu,
+	rowRef,
 }: TaskRowProps) {
 	const palette = useTheme();
 	const { t } = useI18n();
@@ -44,6 +47,7 @@ export function TaskRow({
 	const metrics = rowMetrics(rowStyle);
 	return (
 		<View
+			ref={rowRef}
 			{...({
 				dataSet: { taskRow: task.completed ? undefined : task.id, dropMarker: marker ?? "none" },
 			} as object)}

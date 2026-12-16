@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { TextField } from "./text-field";
 import type { Group } from "../domain/group";
-import type { CustomListView, TaskView } from "../domain/task-view";
+import type { TaskView } from "../domain/task-view";
 import { AppText } from "./app-text";
 import { useContainer } from "./container-context";
 import { useObservable } from "./hooks";
@@ -17,6 +17,7 @@ import { SidebarRow } from "./sidebar-row";
 import { useMenuMetrics } from "./use-menu-metrics";
 import { useSettingsController } from "./settings-host";
 import { useTouchReorder } from "./use-touch-reorder";
+import { useReveal } from "./use-reveal";
 import { useContextMenuTrigger, type ContextMenuEntry } from "./context-menu";
 import { Pointer } from "./pointer";
 import { PressableSurface } from "./pressable-surface";
@@ -102,16 +103,12 @@ export function Sidebar({ onSelected }: SidebarProps) {
 		onDrop: (listId, index) => store.moveList(listId, index),
 	});
 	const drag = touch.drag ?? pointerDrag;
-	const customViews = state.views.filter((view): view is CustomListView => view.isCustomList);
-	const knownGroups = new Set(state.groups.map((group) => group.id));
-	const ungrouped = customViews.filter(
-		(view) => view.list.groupId === null || !knownGroups.has(view.list.groupId),
-	);
-	const builtIns = state.views.filter((view) => !view.isCustomList);
-	const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+	const { builtIns, ungrouped, groups } = store.sidebarSections();
+	const reveal = useReveal(state.selectedViewId);
 	const renderRow = (view: TaskView, indented: boolean) => (
 		<SidebarRow
 			key={view.id}
+			rowRef={state.selectedViewId === view.id ? reveal.row : undefined}
 			metrics={metrics}
 			view={view}
 			selected={state.selectedViewId === view.id}
@@ -260,64 +257,58 @@ export function Sidebar({ onSelected }: SidebarProps) {
 					</PressableSurface>
 				)}
 			</View>
-			<ScrollView
-				keyboardShouldPersistTaps="handled"
-				scrollEnabled={touch.lifted === null}
-				contentContainerStyle={{ flexGrow: 1 }}
-			>
-				<View style={{ flexGrow: 1 }} {...touch.panHandlers}>
-					{builtIns.map((view) => renderRow(view, false))}
-					{ungrouped.length === 0 && state.groups.length === 0 ? null : (
-						<View
-							style={{
-								height: 1,
-								backgroundColor: palette.border,
-								marginVertical: 8,
-								marginHorizontal: 16,
-							}}
+			<View ref={reveal.frame} style={{ flex: 1 }}>
+				<ScrollView
+					ref={reveal.scroller}
+					onScroll={reveal.onScroll}
+					scrollEventThrottle={16}
+					keyboardShouldPersistTaps="handled"
+					scrollEnabled={touch.lifted === null}
+					contentContainerStyle={{ flexGrow: 1 }}
+				>
+					<View style={{ flexGrow: 1 }} {...touch.panHandlers}>
+						{builtIns.map((view) => renderRow(view, false))}
+						{ungrouped.length === 0 && groups.length === 0 ? null : (
+							<View
+								style={{
+									height: 1,
+									backgroundColor: palette.border,
+									marginVertical: 8,
+									marginHorizontal: 16,
+								}}
+							/>
+						)}
+						{ungrouped.map((view) => renderRow(view, false))}
+						{groups.map(({ group, views: members }) => {
+							const open = !state.collapsed.has(group.id);
+							return (
+								<View key={group.id}>
+									<GroupHeader
+										metrics={metrics}
+										group={group}
+										open={open}
+										count={members.length}
+										renaming={state.renamingGroupId === group.id}
+										onToggle={() => store.toggleCollapsed(group.id)}
+										onRename={(name) => {
+											store.renameGroup(group.id, name);
+											store.stopRenamingGroup();
+										}}
+										buildMenu={() => groupEntries(group.id)}
+									/>
+									{open ? members.map((view) => renderRow(view, true)) : null}
+								</View>
+							);
+						})}
+						<PressableSurface
+							accessibilityLabel={t("sidebar.blank")}
+							onContextMenu={blankMenu.onContextMenu}
+							onLongPress={blankMenu.onLongPress}
+							style={{ flexGrow: 1, minHeight: 24 }}
 						/>
-					)}
-					{ungrouped.map((view) => renderRow(view, false))}
-					{state.groups.map((group) => {
-						const members = customViews.filter((view) => view.list.groupId === group.id);
-						const open = !collapsed.has(group.id);
-						return (
-							<View key={group.id}>
-								<GroupHeader
-									metrics={metrics}
-									group={group}
-									open={open}
-									count={members.length}
-									renaming={state.renamingGroupId === group.id}
-									onToggle={() =>
-										setCollapsed((previous) => {
-											const next = new Set(previous);
-											if (next.has(group.id)) {
-												next.delete(group.id);
-											} else {
-												next.add(group.id);
-											}
-											return next;
-										})
-									}
-									onRename={(name) => {
-										store.renameGroup(group.id, name);
-										store.stopRenamingGroup();
-									}}
-									buildMenu={() => groupEntries(group.id)}
-								/>
-								{open ? members.map((view) => renderRow(view, true)) : null}
-							</View>
-						);
-					})}
-					<PressableSurface
-						accessibilityLabel={t("sidebar.blank")}
-						onContextMenu={blankMenu.onContextMenu}
-						onLongPress={blankMenu.onLongPress}
-						style={{ flexGrow: 1, minHeight: 24 }}
-					/>
-				</View>
-			</ScrollView>
+					</View>
+				</ScrollView>
+			</View>
 			<View style={{ paddingHorizontal: FOOTER_INSET, paddingVertical: 8 }}>
 				{creating ? (
 					<NewListField

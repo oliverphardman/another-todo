@@ -1,6 +1,8 @@
 import { DueDay } from "@atd/core";
 import { useI18n } from "../i18n/i18n-context";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { COMPLETED_SECTION, YESTERDAY_SECTION } from "../state/todo-store";
+import { useReveal } from "./use-reveal";
 import { Pressable, ScrollView, View } from "react-native";
 import { TextField } from "./text-field";
 import type { Task } from "../domain/task";
@@ -52,9 +54,10 @@ export function TaskListPane({ mode, onShowSidebar }: TaskListPaneProps) {
 	const i18n = useI18n();
 	const { t } = i18n;
 	const state = useObservable(store);
+	const showDone = !state.collapsed.has(COMPLETED_SECTION);
+	const showYesterday = !state.collapsed.has(YESTERDAY_SECTION);
+	const reveal = useReveal(state.selectedTaskId);
 	const metrics = rowMetrics(rowStyle);
-	const [showDone, setShowDone] = useState(true);
-	const [showYesterday, setShowYesterday] = useState(true);
 	const [panel, setPanel] = useState<ListPanel | null>(null);
 	const { image } = useListTheme();
 	const view = store.selectedView;
@@ -133,6 +136,7 @@ export function TaskListPane({ mode, onShowSidebar }: TaskListPaneProps) {
 	const row = (task: Task) => (
 		<TaskRow
 			rowStyle={rowStyle}
+			rowRef={task.id === state.selectedTaskId ? reveal.row : undefined}
 			marker={markerFor(task.id)}
 			onDragStart={
 				manualOrder && open.includes(task) && !task.completed
@@ -210,24 +214,30 @@ export function TaskListPane({ mode, onShowSidebar }: TaskListPaneProps) {
 	const items: MovingItem[] = [
 		...rows(open),
 		...section(
-			"section-yesterday",
+			YESTERDAY_SECTION,
 			t("list.yesterday"),
 			showYesterday,
 			showYesterday ? t("list.hideYesterdaySection") : t("list.showYesterdaySection"),
-			() => setShowYesterday((value) => !value),
+			() => store.toggleCollapsed(YESTERDAY_SECTION),
 			yesterday,
 		),
 		...section(
-			"section-completed",
+			COMPLETED_SECTION,
 			t("list.completed", { count: done.length }),
 			showDone,
 			showDone ? t("list.hideCompletedSection") : t("list.showCompletedSection"),
-			() => setShowDone((value) => !value),
+			() => store.toggleCollapsed(COMPLETED_SECTION),
 			done,
 		),
 	];
-	const shownRows = useRowWindow(view.id, metrics.pitch, items, moved.current.ids);
-	const scroller = useRef<ScrollView>(null);
+	const shownRows = useRowWindow(
+		view.id,
+		metrics.pitch,
+		items,
+		moved.current.ids,
+		state.selectedTaskId,
+	);
+	const { scroller } = reveal;
 	useLayoutEffect(() => {
 		scroller.current?.scrollTo({ y: 0, animated: false });
 	}, [view.id]);
@@ -305,32 +315,37 @@ export function TaskListPane({ mode, onShowSidebar }: TaskListPaneProps) {
 				</PressableSurface>
 			</View>
 			<SortChip />
-			<ScrollView
-				ref={scroller}
-				onScroll={shownRows.onScroll}
-				onLayout={shownRows.onLayout}
-				scrollEventThrottle={16}
-				keyboardShouldPersistTaps="handled"
-				contentContainerStyle={{
-					flexGrow: 1,
-					paddingHorizontal: metrics.listPadding,
-					paddingBottom: compact ? 16 : 32,
-				}}
-			>
-				<Pressable
-					accessibilityLabel={t("list.background")}
-					onPress={() => store.selectTask(null)}
-					style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
-				/>
-				{view.allowsAdding && addTaskPosition === "top" ? addBar : null}
-				<MovingList
-					scope={view.id}
-					trigger={trigger}
-					raised={moved.current.ids}
-					duration={motion.travelMs}
-					items={shownRows.items}
-				/>
-			</ScrollView>
+			<View ref={reveal.frame} style={{ flex: 1 }}>
+				<ScrollView
+					ref={scroller}
+					onScroll={(event) => {
+						reveal.onScroll(event);
+						shownRows.onScroll(event);
+					}}
+					onLayout={shownRows.onLayout}
+					scrollEventThrottle={16}
+					keyboardShouldPersistTaps="handled"
+					contentContainerStyle={{
+						flexGrow: 1,
+						paddingHorizontal: metrics.listPadding,
+						paddingBottom: compact ? 16 : 32,
+					}}
+				>
+					<Pressable
+						accessibilityLabel={t("list.background")}
+						onPress={() => store.selectTask(null)}
+						style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+					/>
+					{view.allowsAdding && addTaskPosition === "top" ? addBar : null}
+					<MovingList
+						scope={view.id}
+						trigger={trigger}
+						raised={moved.current.ids}
+						duration={motion.travelMs}
+						items={shownRows.items}
+					/>
+				</ScrollView>
+			</View>
 			{view.allowsAdding && addTaskPosition === "bottom" ? (
 				<View
 					style={{

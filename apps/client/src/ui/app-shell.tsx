@@ -11,6 +11,7 @@ import { Layout } from "./theme";
 import { ConfirmHost, useConfirm } from "./confirm";
 import { ContextMenuHost } from "./context-menu";
 import { ExportHost } from "./export-host";
+import { KeyboardNavigation } from "./keyboard-navigation";
 import { MenuBarSync } from "./menu-bar-sync";
 import { NativeSettingsSync } from "./native-settings-sync";
 import { NoticeBanner } from "./notice-banner";
@@ -69,7 +70,9 @@ export function AppShell({ providers }: AppShellProps) {
 							<NativeSettingsSync />
 							<KeyboardSafe>
 								<NoticeBanner>
-									<MainLayout />
+									<KeyboardNavigation>
+										<MainLayout />
+									</KeyboardNavigation>
 								</NoticeBanner>
 							</KeyboardSafe>
 						</SettingsHost>

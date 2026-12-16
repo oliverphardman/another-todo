@@ -11,7 +11,7 @@ import type { SoundPlayer } from "../audio/sound-player";
 import { Task, type TaskChanges } from "../domain/task";
 import { TaskSorter } from "../domain/task-sorter";
 import { Group } from "../domain/group";
-import { SearchView, TaskView, ViewCatalog } from "../domain/task-view";
+import { SearchView, TaskView, ViewCatalog, type CustomListView } from "../domain/task-view";
 import { TodoList } from "../domain/todo-list";
 import { ViewSettings, type ViewSettingsChanges } from "../domain/view-settings";
 import type { LocalDatabase, Snapshot } from "../storage/local-database";
@@ -37,6 +37,7 @@ export interface TodoState {
 	readonly anchorTaskId: string | null;
 	readonly renamingViewId: string | null;
 	readonly searchQuery: string;
+	readonly collapsed: ReadonlySet<string>;
 	readonly pendingChanges: number;
 	readonly today: string;
 }
@@ -45,6 +46,31 @@ export interface VisibleTasks {
 	readonly open: readonly Task[];
 	readonly done: readonly Task[];
 	readonly yesterday: readonly Task[];
+}
+
+export type Direction = -1 | 1;
+
+export interface SidebarGroup {
+	readonly group: Group;
+	readonly views: readonly CustomListView[];
+}
+
+export interface SidebarSections {
+	readonly builtIns: readonly TaskView[];
+	readonly ungrouped: readonly CustomListView[];
+	readonly groups: readonly SidebarGroup[];
+}
+
+export const YESTERDAY_SECTION = "section-yesterday";
+export const COMPLETED_SECTION = "section-completed";
+
+function neighbor<T extends { readonly id: string }>(
+	items: readonly T[],
+	id: string | null,
+	direction: Direction,
+): T | undefined {
+	const index = items.findIndex((item) => item.id === id);
+	return index === -1 ? undefined : items[index + direction];
 }
 
 export class TodoStore extends Observable<TodoState> {
@@ -83,6 +109,7 @@ export class TodoStore extends Observable<TodoState> {
 			renamingViewId,
 			renamingGroupId,
 			searchQuery,
+			collapsed,
 		} = this.get();
 		this.set({
 			...TodoStore.derive(
@@ -96,6 +123,7 @@ export class TodoStore extends Observable<TodoState> {
 			renamingViewId,
 			renamingGroupId,
 			searchQuery,
+			collapsed,
 		});
 	}
 
@@ -128,6 +156,7 @@ export class TodoStore extends Observable<TodoState> {
 				.map((data) => new Group(data))
 				.sort((a, b) => a.position - b.position || a.id.localeCompare(b.id)),
 			searchQuery: "",
+			collapsed: new Set(),
 			pendingChanges: snapshot.outbox.length,
 			today,
 		};
@@ -190,6 +219,63 @@ export class TodoStore extends Observable<TodoState> {
 			.tasks.filter((task) => view.carriesOver(task, today))
 			.sort(this.comparator(view));
 		return { open, yesterday, done: this.settingsFor(view.id).hideCompleted ? [] : done };
+	}
+
+	shownTasks(): readonly Task[] {
+		const { open, yesterday, done } = this.visibleTasks();
+		const { collapsed } = this.get();
+		return [
+			...open,
+			...(collapsed.has(YESTERDAY_SECTION) ? [] : yesterday),
+			...(collapsed.has(COMPLETED_SECTION) ? [] : done),
+		];
+	}
+
+	sidebarSections(): SidebarSections {
+		const { views, groups } = this.get();
+		const custom = views.filter((view): view is CustomListView => view.isCustomList);
+		const known = new Set(groups.map((group) => group.id));
+		return {
+			builtIns: views.filter((view) => !view.isCustomList),
+			ungrouped: custom.filter(
+				(view) => view.list.groupId === null || !known.has(view.list.groupId),
+			),
+			groups: groups.map((group) => ({
+				group,
+				views: custom.filter((view) => view.list.groupId === group.id),
+			})),
+		};
+	}
+
+	toggleCollapsed(id: string): void {
+		const collapsed = new Set(this.get().collapsed);
+		if (!collapsed.delete(id)) {
+			collapsed.add(id);
+		}
+		this.set({ ...this.get(), collapsed });
+	}
+
+	selectAdjacentView(direction: Direction): void {
+		const { builtIns, ungrouped, groups } = this.sidebarSections();
+		const { selectedViewId, collapsed } = this.get();
+		const shown = [
+			...builtIns,
+			...ungrouped,
+			...groups.flatMap(({ group, views }) =>
+				collapsed.has(group.id) ? views.filter((view) => view.id === selectedViewId) : views,
+			),
+		];
+		const next = neighbor(shown, selectedViewId, direction);
+		if (next !== undefined) {
+			this.select(next.id);
+		}
+	}
+
+	selectAdjacentTask(direction: Direction): void {
+		const next = neighbor(this.shownTasks(), this.get().selectedTaskId, direction);
+		if (next !== undefined) {
+			this.selectTask(next.id);
+		}
 	}
 
 	tasksIn(view: TaskView): Pick<VisibleTasks, "open" | "done"> {
