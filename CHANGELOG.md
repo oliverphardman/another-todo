@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.2.0](https://github.com/oliverphardman/another-todo/compare/v3.1.0...v3.2.0) (2026-12-17)
+
+
+### Features
+
+* **client:** navigate lists and tasks with the arrow keys ([10a00d5](https://github.com/oliverphardman/another-todo/commit/10a00d50941d35af5419c6669b2ef086333af2f9))
+* **client:** navigate lists and tasks with the arrow keys ([#48](https://github.com/oliverphardman/another-todo/issues/48)) ([a2c46de](https://github.com/oliverphardman/another-todo/commit/a2c46de5fa0e1ab2a58a5ccba56b57458ed8d77f))
+
+
+### Fixes
+
+* **client:** build the Windows app through pnpm ([9fa09d9](https://github.com/oliverphardman/another-todo/commit/9fa09d9ee54e1102eeef5838aae123b4a9764e5f))
+* **client:** compile the Windows MCP listener ([7149a9d](https://github.com/oliverphardman/another-todo/commit/7149a9d371448ab4be20cce350814dc465025249))
+* **client:** keep the completed tick visible in dark mode ([#46](https://github.com/oliverphardman/another-todo/issues/46)) ([80d5f89](https://github.com/oliverphardman/another-todo/commit/80d5f898de249925c568906f4f88adbc6ce6ede1))
+
 ## [3.1.0](https://github.com/oliverphardman/another-todo/compare/v3.0.0...v3.1.0) (2026-12-16)
 
 
