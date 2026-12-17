@@ -286,9 +286,8 @@ describe("revealing the selection", () => {
 		Object.defineProperty(HTMLElement.prototype, "scroll", { configurable: true, value: scroll });
 		fireEvent.click(screen.getByLabelText("Open One"));
 		down();
-		await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 		expect(app.selected()).toBe("Two");
-		expect(scrolled.length).toBeGreaterThan(0);
+		await vi.waitFor(() => expect(scrolled.length).toBeGreaterThan(0));
 		Reflect.deleteProperty(HTMLElement.prototype, "offsetHeight");
 		Reflect.deleteProperty(HTMLElement.prototype, "scroll");
 	});
