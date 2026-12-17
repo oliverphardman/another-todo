@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ComponentRef } from "react";
 import { codegenNativeCommands, View, type HostComponent } from "react-native";
 import type { DialogKeysProps } from "./dialog-keys";
+import { dialogStack } from "./dialog-stack";
 
 interface FocusCommands {
 	focus(view: ComponentRef<HostComponent<object>>): void;
@@ -11,9 +12,9 @@ const HANDLED = [{ key: "Enter" }, { key: "Escape" }];
 export function DialogKeys({ onAccept, onDismiss, children }: DialogKeysProps) {
 	const scope = useRef<View>(null);
 	useEffect(() => {
-		codegenNativeCommands<FocusCommands>({ supportedCommands: ["focus"] }).focus(
-			scope.current as unknown as ComponentRef<HostComponent<object>>,
-		);
+		const view = scope.current as unknown as ComponentRef<HostComponent<object>>;
+		codegenNativeCommands<FocusCommands>({ supportedCommands: ["focus"] }).focus(view);
+		return dialogStack.push(view);
 	}, []);
 	const keys = {
 		focusable: true,

@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { View } from "react-native";
+import { dialogStack } from "./dialog-stack";
 
 export interface DialogKeysProps {
 	readonly onAccept: () => void;
@@ -12,8 +13,6 @@ interface Focusable {
 	contains?(target: unknown): boolean;
 }
 
-const open: Focusable[] = [];
-
 export function DialogKeys({ onAccept, onDismiss, children }: DialogKeysProps) {
 	const scope = useRef<View>(null);
 	useEffect(() => {
@@ -22,9 +21,9 @@ export function DialogKeys({ onAccept, onDismiss, children }: DialogKeysProps) {
 		}
 		const element = scope.current as unknown as Focusable;
 		element.focus?.();
-		open.push(element);
+		const close = dialogStack.push(element);
 		const press = (event: KeyboardEvent) => {
-			if (open.at(-1) !== element) {
+			if (!dialogStack.isTop(element)) {
 				return;
 			}
 			const onControl =
@@ -39,7 +38,7 @@ export function DialogKeys({ onAccept, onDismiss, children }: DialogKeysProps) {
 		};
 		window.addEventListener("keydown", press, true);
 		return () => {
-			open.splice(open.lastIndexOf(element), 1);
+			close();
 			window.removeEventListener("keydown", press, true);
 		};
 	}, [onAccept, onDismiss]);

@@ -148,7 +148,7 @@ class Server : public std::enable_shared_from_this<Server> {
     } else if (m_listener == INVALID_SOCKET) {
       promise.Resolve(winrt::Microsoft::ReactNative::JSValue{});
     } else {
-      m_waiting = std::move(promise);
+      m_waiting.emplace(std::move(promise));
     }
   }
 
