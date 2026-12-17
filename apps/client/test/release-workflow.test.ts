@@ -22,4 +22,14 @@ describe("release workflow", () => {
 			expect(line).toContain("--config.allow-unused-patches=true");
 		}
 	});
+
+	it.each([
+		["AutolinkCommand", "autolink-windows"],
+		["BundleCliCommand", "bundle"],
+		["CodegenCommand", "codegen-windows"],
+	])("runs the Windows %s without npx, which newer npm cannot run there", (property, command) => {
+		expect(read("windows/AnotherToDo/AnotherToDo.vcxproj")).toContain(
+			`<${property}>pnpm exec react-native ${command}</${property}>`,
+		);
+	});
 });
