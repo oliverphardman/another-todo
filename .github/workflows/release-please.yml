@@ -46,7 +46,7 @@ jobs:
           echo "::warning::No RELEASE_PLEASE_APP_PRIVATE_KEY, so this runs as GITHUB_TOKEN. The release" \
             "pull request will not run CI. Releases still build and publish from this workflow."
 
-      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a  # v5.0.2
+      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759  # v5.0.3
         id: release
         with:
           config-file: release-please-config.json
