@@ -158,6 +158,7 @@ describe("DrawerLayout", () => {
 		const app = await renderApp({ width: 1280 });
 		stop = app.stop;
 		act(() => {
+			app.connectivity.setOnline(false);
 			app.container.store.select("tasks");
 			app.container.store.selectTask(app.container.store.addTask("Open"));
 		});
