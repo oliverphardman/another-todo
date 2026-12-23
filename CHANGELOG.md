@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.2.1](https://github.com/oliverphardman/another-todo/compare/v3.2.0...v3.2.1) (2026-12-23)
+
+
+### Fixes
+
+* **client:** make the Android side menu follow and fling smoothly ([#51](https://github.com/oliverphardman/another-todo/issues/51)) ([d134f64](https://github.com/oliverphardman/another-todo/commit/d134f646bf385c5b4a56b96459ec8450571c6c47))
+
 ## [3.2.0](https://github.com/oliverphardman/another-todo/compare/v3.1.0...v3.2.0) (2026-12-17)
 
 
