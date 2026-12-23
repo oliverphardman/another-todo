@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Linking } from "react-native";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { renderApp } from "./support/render-app";
+import { renderApp, isParked } from "./support/render-app";
 import { EN_US } from "../src/i18n/en-us";
 import { PRESET_PHOTOS } from "../src/photos/preset-photos";
 
@@ -646,10 +646,10 @@ describe("expanded layout", () => {
 describe("compact layout", () => {
 	it("navigates between lists, tasks and details", async () => {
 		await start({ width: 400 });
-		expect(screen.queryByLabelText("Lists")).toBeNull();
+		expect(isParked(screen.getByLabelText("Lists"))).toBe(true);
 		addTask("Phone task");
 		fireEvent.click(screen.getByLabelText("Show lists"));
-		expect(screen.getByLabelText("Lists")).toBeTruthy();
+		expect(isParked(screen.getByLabelText("Lists"))).toBe(false);
 		fireEvent.click(screen.getByLabelText("Important"));
 		expect(screen.getByRole("heading", { name: "Important" })).toBeTruthy();
 		fireEvent.click(screen.getByLabelText("Show lists"));

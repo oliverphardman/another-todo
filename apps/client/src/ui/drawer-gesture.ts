@@ -25,10 +25,14 @@ export class DrawerGesture {
 	}
 
 	endsOpen(open: boolean, drag: Drag): boolean {
-		const travelled = this.progressMade(open, drag.dx);
-		const flicked =
-			travelled > DrawerGesture.SLOP && this.progressMade(open, drag.vx) > DrawerGesture.FLICK;
-		return travelled >= DrawerGesture.DISTANCE || flicked ? !open : open;
+		if (Math.abs(drag.vx) > DrawerGesture.FLICK) {
+			return this.towardsOpen(drag.vx) > 0;
+		}
+		return this.progressMade(open, drag.dx) >= DrawerGesture.DISTANCE ? !open : open;
+	}
+
+	velocity(vx: number, width: number): number {
+		return (this.towardsOpen(vx) * 1000) / width;
 	}
 
 	private progressMade(open: boolean, movement: number): number {

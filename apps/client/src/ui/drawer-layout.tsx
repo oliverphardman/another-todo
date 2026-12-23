@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, Keyboard, PanResponder, View } from "react-native";
+import { Animated, Keyboard, PanResponder, View } from "react-native";
 import { useContainer } from "./container-context";
 import { DrawerGesture, type Drag, type DrawerSide } from "./drawer-gesture";
+import { usesNativeDriver } from "./native-driver";
 
 export interface DrawerSpec {
 	readonly open: boolean;
@@ -19,6 +20,8 @@ export interface DrawerLayoutProps {
 
 const FILL = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 } as const;
 
+const SPRING = { stiffness: 500, damping: 45, mass: 1, overshootClamping: true } as const;
+
 class DrawerMotion {
 	readonly progress: Animated.Value;
 	readonly gesture: DrawerGesture;
@@ -31,17 +34,17 @@ class DrawerMotion {
 		this.gesture = new DrawerGesture(side);
 	}
 
-	settle(open: boolean, duration: number, done: () => void): void {
-		if (duration === 0) {
+	settle(open: boolean, animated: boolean, velocity: number, done: () => void): void {
+		if (!animated) {
 			this.progress.setValue(open ? 1 : 0);
 			done();
 			return;
 		}
-		Animated.timing(this.progress, {
+		Animated.spring(this.progress, {
+			...SPRING,
 			toValue: open ? 1 : 0,
-			duration,
-			easing: Easing.out(Easing.cubic),
-			useNativeDriver: false,
+			velocity,
+			useNativeDriver: usesNativeDriver(),
 		}).start(({ finished }) => {
 			if (finished) {
 				done();
@@ -59,15 +62,16 @@ function useDrawer(side: DrawerSide, spec: DrawerSpec) {
 	if (spec.open && !shown) {
 		setShown(true);
 	}
-	const settle = (open: boolean) =>
-		drawer.settle(open, motion.slideMs, () => {
+	const settle = (open: boolean, velocity = 0) => {
+		previous.current = open;
+		setResting(false);
+		drawer.settle(open, motion.slideMs > 0, velocity, () => {
 			setShown(open);
 			setResting(open);
 		});
+	};
 	useEffect(() => {
 		if (previous.current !== spec.open) {
-			previous.current = spec.open;
-			setResting(false);
 			settle(spec.open);
 		}
 	}, [spec.open]);
@@ -106,9 +110,8 @@ export function DrawerLayout({ width, left, right, children }: DrawerLayoutProps
 			dragged.current = null;
 			const open =
 				drag === null ? target.spec.open : target.drawer.gesture.endsOpen(target.spec.open, drag);
-			if (open === target.spec.open) {
-				target.settle(open);
-			} else {
+			target.settle(open, target.drawer.gesture.velocity(drag?.vx ?? 0, span.current));
+			if (open !== target.spec.open) {
 				target.spec.onChange(open);
 			}
 		};
@@ -138,11 +141,12 @@ export function DrawerLayout({ width, left, right, children }: DrawerLayoutProps
 			importantForAccessibility: covered ? "no-hide-descendants" : "auto",
 		}) as object;
 	const panel = ({ drawer, shown, spec }: DrawerHandle, covered: boolean) =>
-		shown ? (
+		shown || spec.opensBySwipe === true ? (
 			<Animated.View
-				{...hidden(covered)}
+				{...hidden(covered || !shown)}
 				style={{
 					...FILL,
+					...((shown ? null : { visibility: "hidden" }) as object),
 					transform: [
 						{
 							translateX: drawer.progress.interpolate({
