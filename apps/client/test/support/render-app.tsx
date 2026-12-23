@@ -97,3 +97,7 @@ export async function renderApp(options: RenderOptions = {}) {
 		},
 	} as ReturnType<typeof render> & TestContainer & { stop: () => void };
 }
+
+export function isParked(element: HTMLElement): boolean {
+	return element.closest("[style*=visibility]") !== null;
+}
