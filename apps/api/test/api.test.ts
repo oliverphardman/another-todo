@@ -82,6 +82,7 @@ describe("REST API", () => {
 		);
 		expect(reply.body.resource).toBe("https://api.example.com/mcp");
 		expect(reply.body.authorization_servers).toEqual([TEST_ISSUER]);
+		expect(reply.body.scopes_supported).toEqual(["openid", "email", "profile"]);
 		expect(reply.body.bearer_methods_supported).toEqual(["header"]);
 	});
 
