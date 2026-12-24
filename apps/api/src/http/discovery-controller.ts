@@ -1,7 +1,5 @@
 import { Router } from "express";
 
-// The scopes the app client allows (infra/main.tf). Without this list clients ask
-// for every scope the issuer offers, and Cognito refuses the sign-in.
 const SCOPES = ["openid", "email", "profile"];
 
 export class DiscoveryController {
