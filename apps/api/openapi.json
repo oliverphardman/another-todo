@@ -1605,6 +1605,12 @@
 							"type": "string"
 						}
 					},
+					"scopes_supported": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
 					"bearer_methods_supported": {
 						"type": "array",
 						"items": {

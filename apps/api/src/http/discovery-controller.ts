@@ -1,5 +1,7 @@
 import { Router } from "express";
 
+const SCOPES = ["openid", "email", "profile"];
+
 export class DiscoveryController {
 	constructor(
 		private readonly issuer: string,
@@ -13,6 +15,7 @@ export class DiscoveryController {
 				resource: `${this.publicUrl}/mcp`,
 				authorization_servers: [this.issuer],
 				bearer_methods_supported: ["header"],
+				scopes_supported: SCOPES,
 			});
 		});
 		return router;
