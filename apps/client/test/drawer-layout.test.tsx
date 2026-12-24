@@ -5,15 +5,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ContainerProvider } from "../src/ui/container-context";
 import { DrawerLayout } from "../src/ui/drawer-layout";
 import { ThemeProvider } from "../src/ui/theme-context";
-import { renderApp, setViewport } from "./support/render-app";
+import { isParked, renderApp, setViewport } from "./support/render-app";
 import { createTestContainer } from "./support/test-container";
 
 let gestures: PanResponderCallbacks;
 let finishers: ((result: { finished: boolean }) => void)[] = [];
+let velocities: number[] = [];
 let stop: (() => void) | undefined;
 
 beforeEach(() => {
 	finishers = [];
+	velocities = [];
 });
 
 afterEach(() => {
@@ -57,10 +59,13 @@ function show(slideMs: number) {
 		gestures = callbacks;
 		return { panHandlers: {} } as ReturnType<typeof PanResponder.create>;
 	});
-	vi.spyOn(Animated, "timing").mockImplementation(
-		() =>
+	vi.spyOn(Animated, "spring").mockImplementation(
+		(_, config) =>
 			({
-				start: (done: (result: { finished: boolean }) => void) => void finishers.push(done),
+				start: (done: (result: { finished: boolean }) => void) => {
+					finishers.push(done);
+					velocities.push(config.velocity as number);
+				},
 			}) as unknown as Animated.CompositeAnimation,
 	);
 	return render(<Harness slideMs={slideMs} />);
@@ -71,9 +76,11 @@ const drag = (dx: number, vx = 0) => ({ dx, dy: 0, vx }) as never;
 const claims = (dx: number) => gestures.onMoveShouldSetPanResponderCapture!(event, drag(dx));
 const grant = () => act(() => gestures.onPanResponderGrant!(event, drag(0)));
 const move = (dx: number) => act(() => gestures.onPanResponderMove!(event, drag(dx)));
-const release = (dx: number) => act(() => gestures.onPanResponderRelease!(event, drag(dx)));
+const release = (dx: number, vx = 0) =>
+	act(() => gestures.onPanResponderRelease!(event, drag(dx, vx)));
 const finish = (finished = true) => act(() => finishers.at(-1)!({ finished }));
 const covered = (text: string) => screen.getByText(text).closest("[aria-hidden=true]") !== null;
+const parked = () => isParked(screen.getByText("Lists"));
 
 describe("DrawerLayout", () => {
 	it("drags the lists in with the finger, then slides them the rest of the way", () => {
@@ -82,11 +89,12 @@ describe("DrawerLayout", () => {
 			(value) => void values.push(value),
 		);
 		show(180);
-		expect(screen.queryByText("Lists")).toBeNull();
+		expect(parked()).toBe(true);
+		expect(covered("Lists")).toBe(true);
 		expect(claims(-40)).toBe(false);
 		expect(claims(40)).toBe(true);
 		grant();
-		expect(screen.getByText("Lists")).toBeTruthy();
+		expect(parked()).toBe(false);
 		move(100);
 		expect(values.at(-1)).toBe(0.25);
 		expect(covered("Tasks")).toBe(false);
@@ -99,8 +107,22 @@ describe("DrawerLayout", () => {
 		grant();
 		release(-120);
 		finish();
-		expect(screen.queryByText("Lists")).toBeNull();
+		expect(parked()).toBe(true);
 		expect(covered("Tasks")).toBe(false);
+	});
+
+	it("carries the speed of a flick into a single settling animation", () => {
+		show(180);
+		grant();
+		release(30, 0.8);
+		expect(velocities).toEqual([2]);
+		finish();
+		expect(covered("Tasks")).toBe(true);
+		grant();
+		release(-90, 0.8);
+		expect(velocities).toEqual([2, 2]);
+		finish();
+		expect(covered("Tasks")).toBe(true);
 	});
 
 	it("springs back after a short or interrupted drag", () => {
@@ -108,11 +130,11 @@ describe("DrawerLayout", () => {
 		grant();
 		release(20);
 		finish();
-		expect(screen.queryByText("Lists")).toBeNull();
+		expect(parked()).toBe(true);
 		grant();
 		act(() => gestures.onPanResponderTerminate!(event, drag(0)));
 		finish();
-		expect(screen.queryByText("Lists")).toBeNull();
+		expect(parked()).toBe(true);
 		expect(gestures.onPanResponderTerminationRequest!(event, drag(0))).toBe(false);
 	});
 
@@ -136,6 +158,7 @@ describe("DrawerLayout", () => {
 		const app = await renderApp({ width: 1280 });
 		stop = app.stop;
 		act(() => {
+			app.connectivity.setOnline(false);
 			app.container.store.select("tasks");
 			app.container.store.selectTask(app.container.store.addTask("Open"));
 		});
@@ -168,8 +191,8 @@ describe("DrawerLayout", () => {
 			fireEvent.touchEnd(element, { touches: [], changedTouches: [touch(to)] });
 		};
 		await act(() => swipe(screen.getByLabelText("Add a Task"), 20, 260));
-		expect(screen.getByLabelText("Lists")).toBeTruthy();
+		expect(isParked(screen.getByLabelText("Lists"))).toBe(false);
 		await act(() => swipe(screen.getByLabelText("My Day"), 300, 40));
-		expect(screen.queryByLabelText("Lists")).toBeNull();
+		expect(isParked(screen.getByLabelText("Lists"))).toBe(true);
 	});
 });

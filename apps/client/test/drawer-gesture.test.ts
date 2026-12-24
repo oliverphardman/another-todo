@@ -31,11 +31,16 @@ describe("DrawerGesture", () => {
 		expect(left.endsOpen(false, drag(60))).toBe(true);
 		expect(left.endsOpen(false, drag(59))).toBe(false);
 		expect(left.endsOpen(false, drag(30, 0, 0.8))).toBe(true);
-		expect(left.endsOpen(false, drag(5, 0, 0.8))).toBe(false);
-		expect(left.endsOpen(false, drag(30, 0, -0.8))).toBe(false);
+		expect(left.endsOpen(false, drag(5, 0, 0.8))).toBe(true);
+		expect(left.endsOpen(false, drag(90, 0, -0.8))).toBe(false);
 		expect(left.endsOpen(true, drag(-80))).toBe(false);
 		expect(left.endsOpen(true, drag(-20))).toBe(true);
 		expect(right.endsOpen(true, drag(80))).toBe(false);
 		expect(right.endsOpen(true, drag(30, 0, 0.8))).toBe(false);
+	});
+
+	it("measures the finger's speed in drawer widths per second towards open", () => {
+		expect(left.velocity(0.8, 400)).toBe(2);
+		expect(right.velocity(0.8, 400)).toBe(-2);
 	});
 });
