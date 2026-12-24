@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.2.2](https://github.com/oliverphardman/another-todo/compare/v3.2.1...v3.2.2) (2026-12-24)
+
+
+### Fixes
+
+* **api:** advertise the MCP scopes the app client allows ([#50](https://github.com/oliverphardman/another-todo/issues/50)) ([d658ff4](https://github.com/oliverphardman/another-todo/commit/d658ff4a60b11c645fa3ae27d527f6424ebf2603))
+
 ## [3.2.1](https://github.com/oliverphardman/another-todo/compare/v3.2.0...v3.2.1) (2026-12-23)
 
 
