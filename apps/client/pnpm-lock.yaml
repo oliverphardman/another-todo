@@ -3424,8 +3424,8 @@ packages:
       encoding:
         optional: true
 
-  node-forge@1.4.4:
-    resolution: {integrity: sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==}
+  node-forge@1.5.0:
+    resolution: {integrity: sha512-tgu4P1sZf7VLoFb6MYApMTG1R2wEItBN7GFtY180fgwO7ePGH7yIzRK97YsRiRJJZZTwEFOHnz+naCvz8DJgMQ==}
     engines: {node: '>= 6.13.0'}
 
   node-int64@0.4.0:
@@ -5343,7 +5343,7 @@ snapshots:
       glob: 14.0.6
       lan-network: 0.2.1
       multitars: 1.0.2
-      node-forge: 1.4.4
+      node-forge: 1.5.0
       npm-package-arg: 11.0.3
       ora: 3.4.0
       picomatch: 4.0.7
@@ -5379,7 +5379,7 @@ snapshots:
 
   '@expo/code-signing-certificates@0.0.6':
     dependencies:
-      node-forge: 1.4.4
+      node-forge: 1.5.0
 
   '@expo/config-plugins@55.0.12(supports-color@10.2.2)':
     dependencies:
@@ -5555,7 +5555,7 @@ snapshots:
       metro-resolver: 0.83.8
       metro-runtime: 0.83.8
       metro-source-map: 0.83.8(supports-color@10.2.2)
-      metro-symbolicate: 0.83.8(supports-color@10.2.2)
+      metro-symbolicate: 0.83.8
       metro-transform-plugins: 0.83.8(supports-color@10.2.2)
       metro-transform-worker: 0.83.8(supports-color@10.2.2)
     transitivePeerDependencies:
@@ -8533,7 +8533,7 @@ snapshots:
       '@babel/types': 7.29.14
       flow-enums-runtime: 0.0.6
       invariant: 2.2.4
-      metro-symbolicate: 0.83.8(supports-color@10.2.2)
+      metro-symbolicate: 0.83.8
       nullthrows: 1.1.1
       ob1: 0.83.8
       source-map: 0.5.7
@@ -8541,7 +8541,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  metro-symbolicate@0.83.8(supports-color@10.2.2):
+  metro-symbolicate@0.83.8:
     dependencies:
       flow-enums-runtime: 0.0.6
       invariant: 2.2.4
@@ -8549,8 +8549,6 @@ snapshots:
       nullthrows: 1.1.1
       source-map: 0.5.7
       vlq: 1.0.1
-    transitivePeerDependencies:
-      - supports-color
 
   metro-transform-plugins@0.83.8(supports-color@10.2.2):
     dependencies:
@@ -8613,7 +8611,7 @@ snapshots:
       metro-resolver: 0.83.8
       metro-runtime: 0.83.8
       metro-source-map: 0.83.8(supports-color@10.2.2)
-      metro-symbolicate: 0.83.8(supports-color@10.2.2)
+      metro-symbolicate: 0.83.8
       metro-transform-plugins: 0.83.8(supports-color@10.2.2)
       metro-transform-worker: 0.83.8(supports-color@10.2.2)
       mime-types: 3.0.2
@@ -8704,7 +8702,7 @@ snapshots:
     dependencies:
       whatwg-url: 5.0.0
 
-  node-forge@1.4.4: {}
+  node-forge@1.5.0: {}
 
   node-int64@0.4.0: {}
 
